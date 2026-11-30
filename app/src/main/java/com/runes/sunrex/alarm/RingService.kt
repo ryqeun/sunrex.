@@ -1,0 +1,204 @@
+package com.runes.sunrex.alarm
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.media.ToneGenerator
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import com.runes.sunrex.R
+import com.runes.sunrex.data.AppDatabase
+import com.runes.sunrex.ui.RingActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/** Plays the alarm (sound ramp + vibration) until Stop is pressed. */
+class RingService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var player: MediaPlayer? = null
+    private var tone: ToneGenerator? = null
+    private var vibrator: Vibrator? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var savedVolume = -1
+    private var rampStep = 0
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val id = intent?.getLongExtra(AlarmScheduler.EXTRA_ID, 0) ?: 0
+        val at = intent?.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0) ?: 0
+        val label = intent?.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty()
+
+        ServiceCompat.startForeground(
+            this, NOTIFICATION_ID, buildNotification(label),
+            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
+        )
+        RingLog.markStarted(this, id, at)
+        RingState.label.value = label
+        if (!RingState.ringing.value) {
+            RingState.ringing.value = true
+            startRinging()
+        }
+        scope.launch { scheduleNext(id) }
+        return START_REDELIVER_INTENT
+    }
+
+    private suspend fun scheduleNext(id: Long) {
+        if (id == AlarmScheduler.TEST_ID) return
+        val dao = AppDatabase.get(this).alarmDao()
+        val alarm = dao.get(id) ?: return
+        if (alarm.repeats) {
+            AlarmScheduler(this).schedule(alarm)
+        } else {
+            dao.upsert(alarm.copy(enabled = false))
+            AlarmScheduler(this).cancel(id)
+        }
+    }
+
+    private fun startRinging() {
+        wakeLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sunrex:ring")
+            .apply { acquire(30 * 60 * 1000L) }
+
+        val audio = getSystemService(AudioManager::class.java)
+        try {
+            savedVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+        } catch (_: Exception) {
+            savedVolume = -1
+        }
+
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+        player = try {
+            MediaPlayer().apply {
+                setAudioAttributes(attrs)
+                setDataSource(this@RingService, uri!!)
+                isLooping = true
+                setVolume(RAMP_START, RAMP_START)
+                prepare()
+                start()
+            }
+        } catch (_: Exception) {
+            null
+        }
+        if (player == null) {
+            // No usable ringtone on this phone: fall back to a built-in beep.
+            tone = try { ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME) } catch (_: Exception) { null }
+            handler.post(beep)
+        } else {
+            rampStep = 0
+            handler.postDelayed(ramp, RAMP_INTERVAL_MS)
+        }
+
+        vibrator = if (Build.VERSION.SDK_INT >= 31) {
+            getSystemService(VibratorManager::class.java).defaultVibrator
+        } else {
+            @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        @Suppress("DEPRECATION")
+        vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 600), 0), attrs)
+    }
+
+    private val ramp = object : Runnable {
+        override fun run() {
+            rampStep++
+            val v = (RAMP_START + (1f - RAMP_START) * rampStep / RAMP_STEPS).coerceAtMost(1f)
+            player?.setVolume(v, v)
+            if (rampStep < RAMP_STEPS) handler.postDelayed(this, RAMP_INTERVAL_MS)
+        }
+    }
+
+    private val beep = object : Runnable {
+        override fun run() {
+            tone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 700)
+            handler.postDelayed(this, 1000)
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        player?.run { try { stop() } catch (_: Exception) {}; release() }
+        tone?.release()
+        vibrator?.cancel()
+        if (savedVolume >= 0) {
+            try {
+                getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, savedVolume, 0)
+            } catch (_: Exception) {}
+        }
+        wakeLock?.let { if (it.isHeld) it.release() }
+        RingState.ringing.value = false
+        super.onDestroy()
+    }
+
+    private fun buildNotification(label: String): Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Ringing alarms", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null) // the service plays the sound itself
+                enableVibration(false)
+            },
+        )
+        val ringScreen = PendingIntent.getActivity(
+            this, 0, Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, RingService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_alarm)
+            .setContentTitle(label.ifBlank { "Wake up" })
+            .setContentText("Rise and shine. Or at least rise.")
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setContentIntent(ringScreen)
+            .setFullScreenIntent(ringScreen, true)
+            .addAction(0, "Stop", stop)
+            .build()
+    }
+
+    companion object {
+        const val ACTION_STOP = "com.runes.sunrex.STOP"
+        private const val CHANNEL_ID = "ringing"
+        private const val NOTIFICATION_ID = 1
+        private const val RAMP_START = 0.15f
+        private const val RAMP_STEPS = 15
+        private const val RAMP_INTERVAL_MS = 2000L // full volume after ~30 s
+
+        fun stop(context: Context) {
+            context.startService(Intent(context, RingService::class.java).setAction(ACTION_STOP))
+        }
+    }
+}
