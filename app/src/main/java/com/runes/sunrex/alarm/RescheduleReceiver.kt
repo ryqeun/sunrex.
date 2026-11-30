@@ -1,0 +1,22 @@
+package com.runes.sunrex.alarm
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/** Reboot, clock change, time-zone change, app update: schedule everything again. */
+class RescheduleReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val result = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                AlarmScheduler(context).rescheduleAll()
+            } finally {
+                result.finish()
+            }
+        }
+    }
+}
