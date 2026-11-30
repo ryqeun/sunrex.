@@ -2,12 +2,33 @@ package com.runes.sunrex
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.material3.Text
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import com.runes.sunrex.ui.AlarmListScreen
+import com.runes.sunrex.ui.AlarmViewModel
+import com.runes.sunrex.ui.SettingsScreen
+import com.runes.sunrex.ui.SunrexTheme
 
 class MainActivity : ComponentActivity() {
+    private val vm: AlarmViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { Text("Sunrex") }
+        setContent {
+            SunrexTheme {
+                var settings by rememberSaveable { mutableStateOf(false) }
+                if (settings) {
+                    BackHandler { settings = false }
+                    SettingsScreen(onBack = { settings = false })
+                } else {
+                    AlarmListScreen(vm, onOpenSettings = { settings = true })
+                }
+            }
+        }
     }
 }

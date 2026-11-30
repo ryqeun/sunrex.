@@ -1,0 +1,183 @@
+package com.runes.sunrex.ui
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.runes.sunrex.data.Alarm
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
+
+internal val DAY_LETTERS = listOf("M", "T", "W", "T", "F", "S", "S")
+
+fun daysText(days: Int): String = when (days) {
+    0 -> "Once"
+    0b1111111 -> "Every day"
+    0b0011111 -> "Weekdays"
+    0b1100000 -> "Weekends"
+    else -> listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+        .filterIndexed { i, _ -> days and (1 shl i) != 0 }.joinToString(" ")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    val alarms by vm.alarms.collectAsState()
+    var editing by remember { mutableStateOf<Alarm?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    var notifOk by remember { mutableStateOf(Permissions.notificationsAllowed(context)) }
+    var fullScreenOk by remember { mutableStateOf(Permissions.fullScreenAllowed(context)) }
+    LifecycleResumeEffect(Unit) {
+        notifOk = Permissions.notificationsAllowed(context)
+        fullScreenOk = Permissions.fullScreenAllowed(context)
+        onPauseOrDispose {}
+    }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        notifOk = ok
+        if (!ok) Permissions.openNotificationSetting(context)
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Sunrex", fontWeight = FontWeight.Bold) },
+                actions = {
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, "Settings") }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+        floatingActionButton = {
+            LargeFloatingActionButton(
+                onClick = { editing = Alarm(hour = 7, minute = 0) },
+                containerColor = Gold,
+                contentColor = MaroonDeep,
+            ) { Icon(Icons.Filled.Add, "Add alarm", Modifier.padding(4.dp)) }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (!notifOk) item {
+                Banner("Sunrex needs notifications to ring and show the Stop screen.", "Allow") {
+                    if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            if (!fullScreenOk) item {
+                Banner("Let Sunrex show the alarm over your lock screen.", "Allow") {
+                    Permissions.openFullScreenSetting(context)
+                }
+            }
+            item {
+                OutlinedButton(
+                    onClick = {
+                        val at = vm.scheduleTest()
+                        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
+                        scope.launch { snackbar.showSnackbar("Test alarm at $time. Lock your phone and wait.") }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Test alarm in 1 minute") }
+            }
+            if (alarms.isEmpty()) item {
+                Text(
+                    "No alarms. Bold of you to trust your body clock.",
+                    Modifier.padding(top = 48.dp).fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            items(alarms, key = { it.id }) { alarm ->
+                AlarmRow(alarm, onClick = { editing = alarm }, onToggle = { vm.setEnabled(alarm, it) })
+            }
+        }
+    }
+
+    editing?.let { alarm ->
+        AlarmEditor(
+            initial = alarm,
+            onDismiss = { editing = null },
+            onSave = {
+                vm.save(it)
+                editing = null
+                if (!notifOk && Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            },
+            onDelete = if (alarm.id != 0L) ({ vm.delete(alarm); editing = null }) else null,
+        )
+    }
+}
+
+@Composable
+private fun Banner(text: String, action: String, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, Modifier.weight(1f))
+            TextButton(onClick = onClick) { Text(action) }
+        }
+    }
+}
+
+@Composable
+private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "%02d:%02d".format(alarm.hour, alarm.minute),
+                    fontSize = 40.sp, fontWeight = FontWeight.Bold,
+                    color = if (alarm.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                )
+                val sub = listOf(alarm.label, daysText(alarm.days)).filter { it.isNotBlank() }.joinToString(" · ")
+                Text(sub, style = MaterialTheme.typography.bodyMedium)
+            }
+            Switch(checked = alarm.enabled, onCheckedChange = onToggle)
+        }
+    }
+}
