@@ -33,6 +33,7 @@ import androidx.core.content.ContextCompat
 import com.runes.sunrex.alarm.AlarmReceiver
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.EventLog
+import com.runes.sunrex.alarm.RingLog
 import com.runes.sunrex.alarm.RingService
 import kotlinx.coroutines.delay
 import com.runes.sunrex.alarm.RingState
@@ -41,10 +42,18 @@ import java.time.format.DateTimeFormatter
 
 /** Full-screen ringing screen, shown over the lock screen. */
 class RingActivity : ComponentActivity() {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     override fun onResume() {
         super.onResume()
-        // Opened from the fallback notification: retry the service now that we are really on screen.
-        if (!RingState.ringing.value && intent.hasExtra(AlarmScheduler.EXTRA_ID)) {
+        // Opened by the alarm or the fallback notification: start the sound once per alarm.
+        val id = intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0)
+        val at = intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0)
+        if (intent.hasExtra(AlarmScheduler.EXTRA_ID) && !RingState.ringing.value && !RingLog.hasStarted(this, id, at)) {
+            EventLog.add(this, "ring screen opened #$id")
             try {
                 ContextCompat.startForegroundService(this, Intent(this, RingService::class.java).putExtras(intent))
                 getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
@@ -70,11 +79,15 @@ class RingActivity : ComponentActivity() {
             var waited by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { delay(3000); waited = true }
             val fallback = intent.hasExtra(AlarmScheduler.EXTRA_ID)
+            var seenRinging by remember { mutableStateOf(false) }
             SunrexTheme {
                 val ringing by RingState.ringing.collectAsState()
                 val label by RingState.label.collectAsState()
                 // In fallback mode the notification is ringing, so stay until Stop.
-                LaunchedEffect(ringing, waited) { if (!ringing && waited && !fallback) finish() }
+                LaunchedEffect(ringing, waited) {
+                    if (ringing) seenRinging = true
+                    else if (seenRinging || (waited && !fallback)) finish()
+                }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(
                         Modifier.fillMaxSize().padding(32.dp),

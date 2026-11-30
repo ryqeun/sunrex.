@@ -8,6 +8,7 @@ import android.util.Log
 import com.runes.sunrex.MainActivity
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
+import com.runes.sunrex.ui.RingActivity
 import java.time.ZonedDateTime
 
 /** Schedules each alarm with setAlarmClock(), plus a backup ring 60 s later. */
@@ -59,12 +60,19 @@ class AlarmScheduler(private val context: Context) {
     }
 
     private fun pending(id: Long, action: String, at: Long, label: String): PendingIntent {
-        val intent = Intent(context, AlarmReceiver::class.java)
+        val ring = action == AlarmReceiver.ACTION_RING
+        // Main ring opens the ring screen directly: Vivo holds broadcasts to frozen apps until they are opened.
+        // The backup stays a broadcast so the two take different routes.
+        val intent = Intent(context, if (ring) RingActivity::class.java else AlarmReceiver::class.java)
             .setAction(action)
             .putExtra(EXTRA_ID, id)
             .putExtra(EXTRA_TRIGGER_AT, at)
             .putExtra(EXTRA_LABEL, label)
-        val code = (id * 2 + if (action == AlarmReceiver.ACTION_BACKUP) 1 else 0).toInt()
+        val code = (id * 2 + if (ring) 0 else 1).toInt()
+        if (ring) return PendingIntent.getActivity(
+            context, code, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         return PendingIntent.getBroadcast(
             context, code, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
