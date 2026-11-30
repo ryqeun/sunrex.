@@ -1,0 +1,1 @@
+Vendored from github.com/mankidev/antialgorithm @ dd4c56a (MIT). CLAUDE.md rules win over this skill.
