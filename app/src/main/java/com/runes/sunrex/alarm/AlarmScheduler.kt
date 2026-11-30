@@ -23,6 +23,7 @@ class AlarmScheduler(private val context: Context) {
     fun scheduleTest(): Long {
         val at = System.currentTimeMillis() + 60_000
         scheduleAt(TEST_ID, at, "Test alarm")
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(TEST_AT, at).apply()
         return at
     }
 
@@ -33,6 +34,7 @@ class AlarmScheduler(private val context: Context) {
 
     suspend fun rescheduleAll() {
         AppDatabase.get(context).alarmDao().getAll().forEach { schedule(it) }
+        StandbyService.update(context)
     }
 
     private fun scheduleAt(id: Long, at: Long, label: String) {
@@ -73,6 +75,10 @@ class AlarmScheduler(private val context: Context) {
 
     companion object {
         const val TEST_ID = -1L
+        private const val PREFS = "scheduler"
+        private const val TEST_AT = "test_at"
+
+        fun pendingTest(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(TEST_AT, 0)
         const val BACKUP_DELAY_MS = 60_000L
         const val EXTRA_ID = "id"
         const val EXTRA_TRIGGER_AT = "trigger_at"

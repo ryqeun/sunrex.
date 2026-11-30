@@ -75,7 +75,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Text("Autostart", fontWeight = FontWeight.Bold)
                     Text(
                         "Xiaomi, Oppo, Vivo, Realme, Tecno and friends freeze closed apps and hold their alarms. " +
-                            "Vivo: set Sunrex to Allow in Background power consumption. " +
+                            "Vivo: set Sunrex to Allow in Background power consumption, then lock Sunrex in recent apps " +
+                            "(press and hold it there, or pull it down). " +
                             "Others: allow Autostart, or set Battery to Unrestricted.",
                     )
                     Button(onClick = { Permissions.openAutostartSetting(context) }) { Text("Open Autostart") }
@@ -111,6 +112,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 "Full-screen alerts: show the alarm over your lock screen.",
                 "Run at startup: set your alarms again after the phone restarts.",
                 "Foreground service: keep the sound playing until you press Stop.",
+                "Standby notification: show your next alarm and stop the phone freezing Sunrex.",
                 "Vibration: shake the phone while the alarm rings.",
                 "Keep awake: stop the phone sleeping mid-alarm.",
                 "Battery optimization request: ask to skip the battery saver so the alarm is not killed.",

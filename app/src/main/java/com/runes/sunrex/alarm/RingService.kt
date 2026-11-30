@@ -68,6 +68,10 @@ class RingService : Service() {
     }
 
     private suspend fun scheduleNext(id: Long) {
+        try { scheduleNextInner(id) } finally { StandbyService.update(this) }
+    }
+
+    private suspend fun scheduleNextInner(id: Long) {
         if (id == AlarmScheduler.TEST_ID) return
         val dao = AppDatabase.get(this).alarmDao()
         val alarm = dao.get(id) ?: return

@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.EventLog
+import com.runes.sunrex.alarm.RescheduleReceiver
+import com.runes.sunrex.alarm.StandbyService
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +29,7 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
         val newId = dao.upsert(alarm)
         val saved = if (alarm.id == 0L) alarm.copy(id = newId) else alarm
         scheduler.schedule(saved)
+        StandbyService.update(getApplication())
     }
 
     fun setEnabled(alarm: Alarm, enabled: Boolean) = save(alarm.copy(enabled = enabled))
@@ -34,7 +37,12 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
     fun delete(alarm: Alarm) = viewModelScope.launch {
         scheduler.cancel(alarm.id)
         dao.delete(alarm)
+        StandbyService.update(getApplication())
     }
 
-    fun scheduleTest(): Long = scheduler.scheduleTest()
+    fun scheduleTest(): Long = scheduler.scheduleTest().also { viewModelScope.launch { StandbyService.update(getApplication()) } }
+
+    /** Set when the phone force-stopped Sunrex (which erases alarms); shown as a warning banner. */
+    fun wasKilled() = RescheduleReceiver.wasKilled(getApplication())
+    fun clearKilled() = RescheduleReceiver.clearKilled(getApplication())
 }
