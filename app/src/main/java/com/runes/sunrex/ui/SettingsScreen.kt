@@ -74,8 +74,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Autostart", fontWeight = FontWeight.Bold)
                     Text(
-                        "Xiaomi, Oppo, Vivo, Realme, Tecno and friends kill closed apps and their alarms. " +
-                            "Allow Autostart for Sunrex (or set Battery to Unrestricted on the next screen).",
+                        "Xiaomi, Oppo, Vivo, Realme, Tecno and friends freeze closed apps and hold their alarms. " +
+                            "Vivo: set Sunrex to Allow in Background power consumption. " +
+                            "Others: allow Autostart, or set Battery to Unrestricted.",
                     )
                     Button(onClick = { Permissions.openAutostartSetting(context) }) { Text("Open Autostart") }
                 }

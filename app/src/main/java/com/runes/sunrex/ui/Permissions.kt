@@ -49,6 +49,9 @@ object Permissions {
 
     // shortcut: known OEM autostart screens only, add more brands in the battery-help milestone.
     private val AUTOSTART = listOf(
+        // Vivo: "Background power consumption" — without "Allow", Vivo freezes the app and holds its alarms.
+        "com.vivo.abe" to "com.vivo.applicationbehaviorengine.ui.ExcessivePowerManagerActivity",
+        "com.iqoo.powersaving" to "com.iqoo.powersaving.PowerSavingManagerActivity",
         "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
         "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
         "com.coloros.safecenter" to "com.coloros.safecenter.startupapp.StartupAppListActivity",
