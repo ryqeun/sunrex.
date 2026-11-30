@@ -30,6 +30,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import com.runes.sunrex.alarm.EventLog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +88,19 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
             CheckRow("Exact alarms", "Needed so the alarm rings on the exact minute.", Permissions.exactAlarmsAllowed(context)) {
                 Permissions.openExactAlarmSetting(context)
+            }
+
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Event log", fontWeight = FontWeight.Bold)
+                    Text("Alarm misbehaving? Copy this and send it to the developer.")
+                    val log = EventLog.read(context)
+                    Button(onClick = {
+                        context.getSystemService(ClipboardManager::class.java)
+                            .setPrimaryClip(ClipData.newPlainText("Sunrex log", log))
+                    }) { Text("Copy log") }
+                    Text(log.lines().takeLast(40).joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                }
             }
 
             Text("Why Sunrex asks for each permission", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))

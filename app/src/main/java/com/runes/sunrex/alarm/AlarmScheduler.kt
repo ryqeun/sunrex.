@@ -40,6 +40,7 @@ class AlarmScheduler(private val context: Context) {
             context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val time = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(at))
         try {
             alarmManager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(at, show),
@@ -49,9 +50,11 @@ class AlarmScheduler(private val context: Context) {
                 AlarmManager.AlarmClockInfo(at + BACKUP_DELAY_MS, show),
                 pending(id, AlarmReceiver.ACTION_BACKUP, at, label),
             )
+            EventLog.add(context, "scheduled #$id for $time")
         } catch (e: SecurityException) {
             // Exact-alarm permission revoked (Android 12). Settings screen shows the fix.
             Log.e("Sunrex", "Cannot schedule exact alarm", e)
+            EventLog.add(context, "FAILED to schedule #$id: $e")
         }
     }
 

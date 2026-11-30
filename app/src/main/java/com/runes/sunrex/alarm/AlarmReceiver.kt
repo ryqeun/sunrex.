@@ -2,8 +2,14 @@ package com.runes.sunrex.alarm
 
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.runes.sunrex.R
+import com.runes.sunrex.ui.RingActivity
 
 /** Fires at alarm time (ACTION_RING) and again 60 s later (ACTION_BACKUP). */
 class AlarmReceiver : BroadcastReceiver() {
@@ -11,17 +17,46 @@ class AlarmReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0)
         val at = intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0)
         val label = intent.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty()
+        val started = RingLog.hasStarted(context, id, at)
+        EventLog.add(context, "${intent.action?.substringAfterLast('.')} fired #$id (already ringing: $started)")
         // Backup only rings if the first ring never started.
-        if (intent.action == ACTION_BACKUP && RingLog.hasStarted(context, id, at)) return
-        val service = Intent(context, RingService::class.java)
-            .putExtra(AlarmScheduler.EXTRA_ID, id)
-            .putExtra(AlarmScheduler.EXTRA_TRIGGER_AT, at)
-            .putExtra(AlarmScheduler.EXTRA_LABEL, label)
-        ContextCompat.startForegroundService(context, service)
+        if (intent.action == ACTION_BACKUP && started) return
+        val extras = { i: Intent ->
+            i.putExtra(AlarmScheduler.EXTRA_ID, id)
+                .putExtra(AlarmScheduler.EXTRA_TRIGGER_AT, at)
+                .putExtra(AlarmScheduler.EXTRA_LABEL, label)
+        }
+        try {
+            ContextCompat.startForegroundService(context, extras(Intent(context, RingService::class.java)))
+        } catch (e: Exception) {
+            // Some phones block background service starts; the ring screen can start the sound itself.
+            EventLog.add(context, "service start BLOCKED: $e -> fallback notification")
+            val open = PendingIntent.getActivity(
+                context, 2, extras(Intent(context, RingActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val nm = context.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(FALLBACK_CHANNEL, "Alarm fallback", NotificationManager.IMPORTANCE_HIGH))
+            nm.notify(
+                FALLBACK_ID,
+                NotificationCompat.Builder(context, FALLBACK_CHANNEL)
+                    .setSmallIcon(R.drawable.ic_stat_alarm)
+                    .setContentTitle(label.ifBlank { "Wake up" })
+                    .setContentText("Tap to open your alarm.")
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
+                    .setFullScreenIntent(open, true)
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build(),
+            )
+        }
     }
 
     companion object {
         const val ACTION_RING = "com.runes.sunrex.RING"
         const val ACTION_BACKUP = "com.runes.sunrex.BACKUP"
+        const val FALLBACK_CHANNEL = "fallback"
+        const val FALLBACK_ID = 2
     }
 }

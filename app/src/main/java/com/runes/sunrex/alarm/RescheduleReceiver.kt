@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 /** Reboot, clock change, time-zone change, app update: schedule everything again. */
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        EventLog.add(context, "reschedule after ${intent.action?.substringAfterLast('.')}")
         val result = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {

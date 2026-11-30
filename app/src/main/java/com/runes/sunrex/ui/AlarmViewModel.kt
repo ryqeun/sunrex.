@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.runes.sunrex.alarm.AlarmScheduler
+import com.runes.sunrex.alarm.EventLog
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,6 +19,7 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         // Cheap safety net: every app open re-arms all alarms.
+        EventLog.add(app, "app opened")
         viewModelScope.launch { scheduler.rescheduleAll() }
     }
 

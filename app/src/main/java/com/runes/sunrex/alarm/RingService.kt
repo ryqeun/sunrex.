@@ -58,6 +58,7 @@ class RingService : Service() {
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
         )
         RingLog.markStarted(this, id, at)
+        EventLog.add(this, "ringing #$id")
         RingState.label.value = label
         if (!RingState.ringing.value) {
             RingState.ringing.value = true
