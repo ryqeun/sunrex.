@@ -111,6 +111,7 @@ class RingService : Service() {
         } catch (_: Exception) {
             null
         }
+        EventLog.add(this, if (player != null) "sound playing: $uri" else "ringtone FAILED, using beeps")
         if (player == null) {
             // No usable ringtone on this phone: fall back to a built-in beep.
             tone = try { ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME) } catch (_: Exception) { null }

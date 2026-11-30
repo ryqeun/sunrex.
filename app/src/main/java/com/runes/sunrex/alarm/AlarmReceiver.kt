@@ -2,7 +2,10 @@ package com.runes.sunrex.alarm
 
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.app.Notification
 import android.app.NotificationChannel
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
@@ -36,7 +39,18 @@ class AlarmReceiver : BroadcastReceiver() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val nm = context.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(FALLBACK_CHANNEL, "Alarm fallback", NotificationManager.IMPORTANCE_HIGH))
+            // The notification itself plays the alarm sound, so it rings even if no service or screen can start.
+            nm.createNotificationChannel(
+                NotificationChannel(FALLBACK_CHANNEL, "Alarm fallback", NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(
+                        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build(),
+                    )
+                    vibrationPattern = longArrayOf(0, 800, 600)
+                    enableVibration(true)
+                    setBypassDnd(true)
+                },
+            )
             nm.notify(
                 FALLBACK_ID,
                 NotificationCompat.Builder(context, FALLBACK_CHANNEL)
@@ -47,8 +61,9 @@ class AlarmReceiver : BroadcastReceiver() {
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setFullScreenIntent(open, true)
                     .setContentIntent(open)
-                    .setAutoCancel(true)
-                    .build(),
+                    .setOngoing(true)
+                    .build()
+                    .apply { flags = flags or Notification.FLAG_INSISTENT }, // repeat sound until cancelled
             )
         }
     }
@@ -56,7 +71,7 @@ class AlarmReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_RING = "com.runes.sunrex.RING"
         const val ACTION_BACKUP = "com.runes.sunrex.BACKUP"
-        const val FALLBACK_CHANNEL = "fallback"
+        const val FALLBACK_CHANNEL = "fallback_alarm" // new id: channel sound can't change after creation
         const val FALLBACK_ID = 2
     }
 }

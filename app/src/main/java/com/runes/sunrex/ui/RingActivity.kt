@@ -41,6 +41,20 @@ import java.time.format.DateTimeFormatter
 
 /** Full-screen ringing screen, shown over the lock screen. */
 class RingActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        // Opened from the fallback notification: retry the service now that we are really on screen.
+        if (!RingState.ringing.value && intent.hasExtra(AlarmScheduler.EXTRA_ID)) {
+            try {
+                ContextCompat.startForegroundService(this, Intent(this, RingService::class.java).putExtras(intent))
+                getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
+                EventLog.add(this, "ring screen started the service")
+            } catch (e: Exception) {
+                EventLog.add(this, "ring screen could not start service, notification keeps ringing: $e")
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) {
@@ -51,23 +65,16 @@ class RingActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Opened from the fallback notification: start the sound now that we are in the foreground.
-        if (!RingState.ringing.value && intent.hasExtra(AlarmScheduler.EXTRA_ID)) {
-            getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
-            try {
-                ContextCompat.startForegroundService(this, Intent(this, RingService::class.java).putExtras(intent))
-            } catch (e: Exception) {
-                EventLog.add(this, "ring screen could not start sound: $e")
-            }
-        }
 
         setContent {
             var waited by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { delay(3000); waited = true }
+            val fallback = intent.hasExtra(AlarmScheduler.EXTRA_ID)
             SunrexTheme {
                 val ringing by RingState.ringing.collectAsState()
                 val label by RingState.label.collectAsState()
-                LaunchedEffect(ringing, waited) { if (!ringing && waited) finish() }
+                // In fallback mode the notification is ringing, so stay until Stop.
+                LaunchedEffect(ringing, waited) { if (!ringing && waited && !fallback) finish() }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(
                         Modifier.fillMaxSize().padding(32.dp),
@@ -81,7 +88,11 @@ class RingActivity : ComponentActivity() {
                         Text(label.ifBlank { "Up. Now. Please." }, style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(64.dp))
                         Button(
-                            onClick = { RingService.stop(this@RingActivity) },
+                            onClick = {
+                                getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
+                                if (RingState.ringing.value) RingService.stop(this@RingActivity)
+                                finish()
+                            },
                             modifier = Modifier.fillMaxWidth().height(96.dp),
                         ) {
                             Text("Stop", fontSize = 32.sp, fontWeight = FontWeight.Bold)
