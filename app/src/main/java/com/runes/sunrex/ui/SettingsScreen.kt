@@ -21,6 +21,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,8 +50,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
         },
     ) { padding ->
-        @Suppress("UNUSED_EXPRESSION") tick
-        Column(
+        key(tick) { Column(
             Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -86,7 +86,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 "Keep awake: stop the phone sleeping mid-alarm.",
                 "Battery optimization request: ask to skip the battery saver so the alarm is not killed.",
             ).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-        }
+        } }
     }
 }
 
