@@ -11,7 +11,6 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.media.RingtoneManager
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
@@ -97,12 +96,11 @@ class RingService : Service() {
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+        // Built-in sound: some phones (e.g. Vivo) report a "default alarm" that plays silence.
         player = try {
             MediaPlayer().apply {
                 setAudioAttributes(attrs)
-                setDataSource(this@RingService, uri!!)
+                resources.openRawResourceFd(R.raw.sunrex_alarm).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
                 isLooping = true
                 setVolume(RAMP_START, RAMP_START)
                 prepare()
@@ -111,7 +109,8 @@ class RingService : Service() {
         } catch (_: Exception) {
             null
         }
-        EventLog.add(this, if (player != null) "sound playing: $uri" else "ringtone FAILED, using beeps")
+        val vol = try { "${audio.getStreamVolume(AudioManager.STREAM_ALARM)}/${audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)}" } catch (_: Exception) { "?" }
+        EventLog.add(this, if (player != null) "sound playing: built-in, alarm volume $vol" else "sound FAILED, using beeps, alarm volume $vol")
         if (player == null) {
             // No usable ringtone on this phone: fall back to a built-in beep.
             tone = try { ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME) } catch (_: Exception) { null }

@@ -5,7 +5,6 @@ import android.content.Context
 import android.app.Notification
 import android.app.NotificationChannel
 import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
@@ -43,7 +42,7 @@ class AlarmReceiver : BroadcastReceiver() {
             nm.createNotificationChannel(
                 NotificationChannel(FALLBACK_CHANNEL, "Alarm fallback", NotificationManager.IMPORTANCE_HIGH).apply {
                     setSound(
-                        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                        android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.sunrex_alarm}"),
                         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build(),
                     )
                     vibrationPattern = longArrayOf(0, 800, 600)
@@ -71,7 +70,7 @@ class AlarmReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_RING = "com.runes.sunrex.RING"
         const val ACTION_BACKUP = "com.runes.sunrex.BACKUP"
-        const val FALLBACK_CHANNEL = "fallback_alarm" // new id: channel sound can't change after creation
+        const val FALLBACK_CHANNEL = "fallback_ring" // new id: channel sound can't change after creation
         const val FALLBACK_ID = 2
     }
 }
