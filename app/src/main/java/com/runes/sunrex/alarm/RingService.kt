@@ -195,9 +195,9 @@ class RingService : Service() {
         const val ACTION_STOP = "com.runes.sunrex.STOP"
         private const val CHANNEL_ID = "ringing"
         private const val NOTIFICATION_ID = 1
-        private const val RAMP_START = 0.15f
-        private const val RAMP_STEPS = 15
-        private const val RAMP_INTERVAL_MS = 2000L // full volume after ~30 s
+        private const val RAMP_START = 0.5f
+        private const val RAMP_STEPS = 10
+        private const val RAMP_INTERVAL_MS = 1000L // half volume at once, full after ~10 s
 
         fun stop(context: Context) {
             context.startService(Intent(context, RingService::class.java).setAction(ACTION_STOP))
