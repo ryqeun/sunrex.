@@ -47,6 +47,26 @@ object Permissions {
         }
     }
 
+    // shortcut: known OEM autostart screens only, add more brands in the battery-help milestone.
+    private val AUTOSTART = listOf(
+        "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
+        "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+        "com.coloros.safecenter" to "com.coloros.safecenter.startupapp.StartupAppListActivity",
+        "com.oplus.safecenter" to "com.oplus.safecenter.permission.startup.StartupAppListActivity",
+        "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+        "com.iqoo.secure" to "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager",
+        "com.transsion.phonemaster" to "com.cyin.himgr.autostart.AutoStartActivity",
+        "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+        "com.letv.android.letvsafe" to "com.letv.android.letvsafe.AutobootManageActivity",
+        "com.asus.mobilemanager" to "com.asus.mobilemanager.autostart.AutoStartActivity",
+    )
+
+    /** Opens the phone's Autostart screen if it has one, else Sunrex's App info page. */
+    fun openAutostartSetting(c: Context) {
+        val opened = AUTOSTART.any { (pkg, cls) -> open(c, Intent().setClassName(pkg, cls)) }
+        if (!opened) open(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg(c)))
+    }
+
     private fun open(c: Context, intent: Intent): Boolean = try {
         c.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
