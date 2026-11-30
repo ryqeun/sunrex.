@@ -1,0 +1,45 @@
+Sunrex — project rules for Claude
+
+Sunrex is an Android mission alarm clock by the studio Runes.
+Store title: "Sunrex: Mission Alarm Clock". Tagline: "The Alarm That Fights Back."
+Full plan: https://claude.ai/artifact/TY1AyfjAhD2jTTnXtbCYiC
+
+The one rule
+
+The alarm must ring every single time, on every phone, including cheap phones with
+aggressive battery savers. Reliability beats every feature. Never trade it away.
+
+Product rules
+
+• No ads, ever. No analytics or tracking SDKs.
+• One-time unlock later; no subscriptions, no paywall before first use.
+• Open the app and set an alarm in under 5 seconds. No sign-up, no onboarding wall.
+• Ask only for permissions the alarm truly needs, each explained in one plain sentence.
+
+Tech
+
+• Native Android, Kotlin, Jetpack Compose, Material 3. Single module app.
+• minSdk 26, targetSdk = latest stable.
+• Schedule with AlarmManager.setAlarmClock() (exact, shows in the status bar).
+• Ring via a foreground service + full-screen intent activity that shows over the lock screen.
+• Reschedule all alarms on BOOT_COMPLETED, TIME_SET, TIMEZONE_CHANGED and MY_PACKAGE_REPLACED.
+• Store alarms locally with Room. No network access in v1.
+• Backup ring: if the ringing service did not start within 60 s of the alarm time, ring again.
+• Battery-saver help screen with brand-specific steps (Xiaomi, Samsung, Oppo, Vivo, Realme, Tecno).
+
+Brand
+
+• Colours: maroon base (dark theme default), sunrise gold accent #F5A623, warm cream text #FFF4E6.
+Exact maroon hex: TODO (owner will supply). Use #6B1E2E as a placeholder.
+• Mascot: Sunrex, a tiny gold-orange T-rex with stubby arms. Must not resemble Snorlax or a
+grumpy alarm clock.
+• Voice in UI copy: cheeky, a little rude, never mean.
+
+How to work
+
+• The owner builds from an Android phone. There is no PC and no Android Studio.
+• Every change must keep the GitHub Actions workflow green; the APK is downloaded from Actions.
+• Work in small steps. Commit after each working step with a clear message.
+• Keep token use low: no long explanations, no rewriting files that do not need changes.
+• Stop at the end of each milestone and summarise in under 10 lines what to test on the phone.
+• Never add a feature that is not in the current milestone.
