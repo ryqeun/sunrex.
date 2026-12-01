@@ -5,10 +5,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.EventLog
-import com.runes.sunrex.alarm.RescheduleReceiver
 import com.runes.sunrex.alarm.StandbyService
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -22,7 +22,13 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Cheap safety net: every app open re-arms all alarms.
         EventLog.add(app, "app opened")
-        viewModelScope.launch { scheduler.rescheduleAll() }
+        viewModelScope.launch {
+            if (scheduler.alarmsErased()) {
+                EventLog.add(app, "alarms were ERASED: the phone force-stopped Sunrex")
+                killed.value = true
+            }
+            scheduler.rescheduleAll()
+        }
     }
 
     fun save(alarm: Alarm) = viewModelScope.launch {
@@ -42,7 +48,6 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
 
     fun scheduleTest(): Long = scheduler.scheduleTest().also { viewModelScope.launch { StandbyService.update(getApplication()) } }
 
-    /** Set when the phone force-stopped Sunrex (which erases alarms); shown as a warning banner. */
-    fun wasKilled() = RescheduleReceiver.wasKilled(getApplication())
-    fun clearKilled() = RescheduleReceiver.clearKilled(getApplication())
+    /** True when the phone force-stopped Sunrex (which erases alarms); shown as a warning banner. */
+    val killed = MutableStateFlow(false)
 }

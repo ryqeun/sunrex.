@@ -28,8 +28,8 @@ class AlarmScheduler(private val context: Context) {
     }
 
     fun cancel(id: Long) {
-        alarmManager.cancel(pending(id, AlarmReceiver.ACTION_RING, 0, ""))
-        alarmManager.cancel(pending(id, AlarmReceiver.ACTION_BACKUP, 0, ""))
+        alarmManager.cancel(pending(id, AlarmReceiver.ACTION_RING, 0, "")!!)
+        alarmManager.cancel(pending(id, AlarmReceiver.ACTION_BACKUP, 0, "")!!)
     }
 
     suspend fun rescheduleAll() {
@@ -46,11 +46,11 @@ class AlarmScheduler(private val context: Context) {
         try {
             alarmManager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(at, show),
-                pending(id, AlarmReceiver.ACTION_RING, at, label),
+                pending(id, AlarmReceiver.ACTION_RING, at, label)!!,
             )
             alarmManager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(at + BACKUP_DELAY_MS, show),
-                pending(id, AlarmReceiver.ACTION_BACKUP, at, label),
+                pending(id, AlarmReceiver.ACTION_BACKUP, at, label)!!,
             )
             EventLog.add(context, "scheduled #$id for $time")
         } catch (e: SecurityException) {
@@ -60,7 +60,14 @@ class AlarmScheduler(private val context: Context) {
         }
     }
 
-    private fun pending(id: Long, action: String, at: Long, label: String): PendingIntent {
+    /** Force-stop deletes all of an app's alarms; a missing alarm proves it happened. Call before re-arming. */
+    suspend fun alarmsErased(): Boolean {
+        val ids = AppDatabase.get(context).alarmDao().getAll().filter { it.enabled }.map { it.id } +
+            listOfNotNull(TEST_ID.takeIf { pendingTest(context) > System.currentTimeMillis() })
+        return ids.any { pending(it, AlarmReceiver.ACTION_RING, 0, "", PendingIntent.FLAG_NO_CREATE) == null }
+    }
+
+    private fun pending(id: Long, action: String, at: Long, label: String, extraFlags: Int = 0): PendingIntent? {
         val intent = Intent(context, AlarmReceiver::class.java)
             .setAction(action)
             .putExtra(EXTRA_ID, id)
@@ -69,7 +76,7 @@ class AlarmScheduler(private val context: Context) {
         val code = (id * 2 + if (action == AlarmReceiver.ACTION_BACKUP) 1 else 0).toInt()
         return PendingIntent.getBroadcast(
             context, code, intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT or extraFlags,
         )
     }
 

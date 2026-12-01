@@ -73,11 +73,10 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
 
     var notifOk by remember { mutableStateOf(Permissions.notificationsAllowed(context)) }
     var fullScreenOk by remember { mutableStateOf(Permissions.fullScreenAllowed(context)) }
-    var killed by remember { mutableStateOf(vm.wasKilled()) }
+    val killed by vm.killed.collectAsState()
     LifecycleResumeEffect(Unit) {
         notifOk = Permissions.notificationsAllowed(context)
         fullScreenOk = Permissions.fullScreenAllowed(context)
-        killed = vm.wasKilled()
         onPauseOrDispose {}
     }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -111,8 +110,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
         ) {
             if (killed) item {
                 Banner("Your phone force-closed Sunrex and erased your alarms. Lock Sunrex in recent apps and allow it in the background.", "Fix") {
-                    vm.clearKilled()
-                    killed = false
+                    vm.killed.value = false
                     onOpenSettings()
                 }
             }

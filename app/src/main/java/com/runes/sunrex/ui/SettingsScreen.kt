@@ -10,7 +10,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,12 +64,17 @@ fun SettingsScreen(onBack: () -> Unit) {
             val optimized = Permissions.batteryOptimized(context)
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Battery optimization", fontWeight = FontWeight.Bold)
+                    Text("Android battery optimization", fontWeight = FontWeight.Bold)
                     Text(
-                        if (optimized) "ON for Sunrex. Your phone may kill the alarm to save battery. Turn it off."
+                        if (optimized) "Android still says ON for Sunrex. This is Android's own list, separate from Vivo's " +
+                            "\"Background power consumption\" switch below, so turn off both."
                         else "OFF for Sunrex. Good. Nothing gets between you and your wake-up call.",
                     )
-                    if (optimized) Button(onClick = { Permissions.openBatterySetting(context) }) { Text("Turn it off") }
+                    if (optimized) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { Permissions.openBatterySetting(context) }) { Text("Turn it off") }
+                        OutlinedButton(onClick = { Permissions.openBatteryList(context) }) { Text("Full list") }
+                    }
+                    if (optimized) Text("In the full list, pick \"All apps\", find Sunrex and choose \"Don't optimize\".")
                 }
             }
             Card(Modifier.fillMaxWidth()) {
