@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.provider.Settings
 import android.util.Log
 import com.runes.sunrex.MainActivity
 import com.runes.sunrex.data.Alarm
@@ -33,6 +34,12 @@ class AlarmScheduler(private val context: Context) {
     }
 
     suspend fun rescheduleAll() {
+        // Alarms gone without a reboot since we set them = the phone force-stopped Sunrex.
+        if (alarmsErased() && bootCount() == prefs().getInt(BOOT_COUNT, -1)) {
+            EventLog.add(context, "alarms were ERASED without a reboot: the phone force-stopped Sunrex")
+            prefs().edit().putBoolean(KILLED, true).apply()
+        }
+        pendingTest(context).takeIf { it > System.currentTimeMillis() }?.let { scheduleAt(TEST_ID, it, "Test alarm") }
         AppDatabase.get(context).alarmDao().getAll().forEach { schedule(it) }
         StandbyService.update(context)
     }
@@ -53,6 +60,7 @@ class AlarmScheduler(private val context: Context) {
                 pending(id, AlarmReceiver.ACTION_BACKUP, at, label)!!,
             )
             EventLog.add(context, "scheduled #$id for $time")
+            prefs().edit().putInt(BOOT_COUNT, bootCount()).apply()
         } catch (e: SecurityException) {
             // Exact-alarm permission revoked (Android 12). Settings screen shows the fix.
             Log.e("Sunrex", "Cannot schedule exact alarm", e)
@@ -60,8 +68,13 @@ class AlarmScheduler(private val context: Context) {
         }
     }
 
-    /** Force-stop deletes all of an app's alarms; a missing alarm proves it happened. Call before re-arming. */
-    suspend fun alarmsErased(): Boolean {
+    private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun bootCount() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+    fun wasKilled() = prefs().getBoolean(KILLED, false)
+    fun clearKilled() = prefs().edit().putBoolean(KILLED, false).apply()
+
+    /** Force-stop deletes all of an app's alarms; a missing alarm proves it happened. */
+    private suspend fun alarmsErased(): Boolean {
         val ids = AppDatabase.get(context).alarmDao().getAll().filter { it.enabled }.map { it.id } +
             listOfNotNull(TEST_ID.takeIf { pendingTest(context) > System.currentTimeMillis() })
         return ids.any { pending(it, AlarmReceiver.ACTION_RING, 0, "", PendingIntent.FLAG_NO_CREATE) == null }
@@ -84,6 +97,8 @@ class AlarmScheduler(private val context: Context) {
         const val TEST_ID = -1L
         private const val PREFS = "scheduler"
         private const val TEST_AT = "test_at"
+        private const val BOOT_COUNT = "boot_count"
+        private const val KILLED = "killed"
 
         fun pendingTest(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(TEST_AT, 0)
         const val BACKUP_DELAY_MS = 60_000L

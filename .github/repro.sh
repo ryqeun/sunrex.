@@ -8,6 +8,7 @@ tap() {
   set -- $B; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 ))
 }
 adb shell am start -W -n $P/.MainActivity; sleep 6
+adb shell input keyevent HOME; sleep 1; adb shell am start -W -n $P/.MainActivity; sleep 3
 tap "Test alarm in 1 minute"; sleep 2
 echo "=== normal reopen (expect no warning) ==="
 adb shell input keyevent HOME; sleep 2
@@ -19,3 +20,5 @@ adb shell am start -W -n $P/.MainActivity; sleep 5
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -o 'Your phone force-closed Sunrex[^"]*' || echo "BANNER MISSING"
 adb shell run-as $P cat files/events.log
 adb logcat -d -b crash
+echo "=== real alarm: add one at 07:00 via UI, force-stop, reopen ==="
+adb shell input keyevent BACK

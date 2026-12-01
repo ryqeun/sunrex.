@@ -23,11 +23,8 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
         // Cheap safety net: every app open re-arms all alarms.
         EventLog.add(app, "app opened")
         viewModelScope.launch {
-            if (scheduler.alarmsErased()) {
-                EventLog.add(app, "alarms were ERASED: the phone force-stopped Sunrex")
-                killed.value = true
-            }
             scheduler.rescheduleAll()
+            killed.value = scheduler.wasKilled()
         }
     }
 
@@ -50,4 +47,5 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
 
     /** True when the phone force-stopped Sunrex (which erases alarms); shown as a warning banner. */
     val killed = MutableStateFlow(false)
+    fun dismissKilled() { scheduler.clearKilled(); killed.value = false }
 }

@@ -110,7 +110,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
         ) {
             if (killed) item {
                 Banner("Your phone force-closed Sunrex and erased your alarms. Lock Sunrex in recent apps and allow it in the background.", "Fix") {
-                    vm.killed.value = false
+                    vm.dismissKilled()
                     onOpenSettings()
                 }
             }
