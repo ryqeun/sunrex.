@@ -81,10 +81,13 @@ boot_wait() { # wait for the device to actually go down, then for a full boot
 scenario_reboot() {
   log "== A3: alarm set -> reboot -> rings, even before the first unlock =="
   open_app; hook CLEAR
-  adb shell locksettings set-pin 1234 >/dev/null 2>&1 || adb shell cmd lock_settings set-pin 1234 >/dev/null 2>&1
+  # A PIN only makes sense with file-based encryption (direct boot). Full-disk-encrypted images stop before
+  # Android starts ("To start Android, enter your PIN"): no app can run there, so test a plain reboot instead.
+  FBE=0; [ "$(adb shell getprop ro.crypto.type | tr -d '\r')" = file ] && FBE=1
+  [ "$FBE" = 1 ] && { adb shell locksettings set-pin 1234 >/dev/null 2>&1 || adb shell cmd lock_settings set-pin 1234 >/dev/null 2>&1; }
   hook ADD --ei inMinutes $([ "$API" -lt 30 ] && echo 9 || echo 4) --es label reboot
   adb reboot; boot_wait
-  if [ "$(adb shell getprop ro.crypto.type | tr -d '\r')" = file ] && locked; then
+  if [ "$FBE" = 1 ] && locked; then
     log "  user is locked (file-based encryption): testing before-first-unlock"
     check "alarm re-armed while still locked" wait_for 30 armed
     LOCKED_TEST=1
@@ -101,12 +104,13 @@ scenario_reboot() {
   fi
   shot "reboot-ringing"
   # UI inspection doesn't work before the first unlock: enter the PIN on the real bouncer, then solve.
-  unlock_pin
+  [ "$FBE" = 1 ] && unlock_pin
   [ "$LOCKED_TEST" = 1 ] && check "unlocked with PIN" sh -c "! adb shell dumpsys user | grep -q RUNNING_LOCKED"
+  screen_on
   check "mission solved after reboot" solve 3
   check "quiet after mission (reboot)" wait_for 10 quiet
   [ "$LOCKED_TEST" = 1 ] && check "one-time alarm switched off after unlock" wait_for 20 evlog_has "switched off one-time alarm"
-  adb shell locksettings clear --old 1234 >/dev/null 2>&1 || adb shell cmd lock_settings clear --old 1234 >/dev/null 2>&1
+  [ "$FBE" = 1 ] && { adb shell locksettings clear --old 1234 >/dev/null 2>&1 || adb shell cmd lock_settings clear --old 1234 >/dev/null 2>&1; }
   hook CLEAR
 }
 
