@@ -22,7 +22,7 @@ scenario_flow() {
   shot "ringing"
   check "mission solved" solve 3
   check "quiet after mission" wait_for 10 quiet
-  clock_plus 200; screen_off
+  screen_off; clock_plus 200
   check "Still up? shown" wait_for 40 has_text "Still up?"
   shot "still-up"
   check "confirm awake" tap_text "I'm up"
@@ -31,7 +31,59 @@ scenario_flow() {
   check "log: confirmed" evlog_has "user confirmed awake"
 }
 
+scenario_doze() {
+  log "== A2: same flow in Doze, battery saver on, battery at 5% (real time, no clock jumps) =="
+  open_app; hook CLEAR
+  hook ADD --ei inMinutes 2 --es label doze
+  home; screen_off
+  adb shell dumpsys battery unplug; adb shell dumpsys battery set level 5
+  adb shell settings put global low_power 1; adb shell cmd power set-mode 1 >/dev/null 2>&1
+  adb shell dumpsys deviceidle enable >/dev/null; adb shell dumpsys deviceidle force-idle >/dev/null
+  check "device in deep Doze" sh -c "adb shell dumpsys deviceidle get deep | grep -q IDLE"
+  check "battery saver on" sh -c "adb shell settings get global low_power | grep -q 1"
+  check "rings in Doze + saver" wait_for 200 ringing
+  check "sound playing (Doze)" wait_for 10 sound_on
+  check "mission screen on top (Doze)" wait_for 20 ring_screen_top
+  shot "doze-ringing"
+  check "mission solved (Doze)" solve 3
+  check "quiet after mission (Doze)" wait_for 10 quiet
+  adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset
+  adb shell settings put global low_power 0; adb shell cmd power set-mode 0 >/dev/null 2>&1
+  hook CLEAR
+}
+
+locked() { adb shell dumpsys user | grep -q "RUNNING_LOCKED"; }
+boot_wait() { adb wait-for-device; local t=240; while [ $t -gt 0 ]; do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; t=$((t - 3)); done; adb root >/dev/null; sleep 4; adb wait-for-device; sleep 6; }
+
+scenario_reboot() {
+  log "== A3: alarm set -> reboot -> rings, even before the first unlock =="
+  open_app; hook CLEAR
+  adb shell locksettings set-pin 1234 >/dev/null 2>&1 || adb shell cmd lock_settings set-pin 1234 >/dev/null 2>&1
+  hook ADD --ei inMinutes 4 --es label reboot
+  adb reboot; boot_wait
+  if [ "$(adb shell getprop ro.crypto.type | tr -d '\r')" = file ] && locked; then
+    log "  user is locked (file-based encryption): testing before-first-unlock"
+    check "re-armed from snapshot while locked" evlog_has "phone still locked: re-armed 1"
+    LOCKED_TEST=1
+  else
+    log "  no locked state on this image; testing normal boot re-arm"
+    LOCKED_TEST=0
+  fi
+  check "rings after reboot" wait_for 300 ringing
+  check "sound playing after reboot" wait_for 10 sound_on
+  check "mission screen on top after reboot" wait_for 20 ring_screen_top
+  shot "reboot-ringing"
+  check "mission solved after reboot" solve 3
+  check "quiet after mission (reboot)" wait_for 10 quiet
+  screen_on; adb shell input keyevent 82; sleep 1; adb shell input text 1234; adb shell input keyevent 66; sleep 8
+  [ "$LOCKED_TEST" = 1 ] && check "one-time alarm switched off after unlock" wait_for 20 evlog_has "switched off one-time alarm"
+  adb shell locksettings clear --old 1234 >/dev/null 2>&1 || adb shell cmd lock_settings clear --old 1234 >/dev/null 2>&1
+  hook CLEAR
+}
+
+scenario_reboot   # first: needs the emulator's real clock
 scenario_flow
+scenario_doze
 log "== done: $FAILS failed check(s) =="
 adb logcat -d -b crash | head -40
 evlog | tail -60 > shots/events.log

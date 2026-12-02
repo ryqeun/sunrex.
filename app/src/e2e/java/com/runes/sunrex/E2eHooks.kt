@@ -45,7 +45,11 @@ class E2eHooks : BroadcastReceiver() {
                         scheduler.schedule(a.copy(id = id))
                         EventLog.add(c, "e2e: added #$id at %02d:%02d days=${a.days}".format(hour, minute))
                     }
-                    "com.runes.sunrex.e2e.CLEAR" -> dao.getAll().forEach { scheduler.cancel(it.id); dao.delete(it) }
+                    "com.runes.sunrex.e2e.CLEAR" -> {
+                        dao.getAll().forEach { scheduler.cancel(it.id); scheduler.cancel(AlarmScheduler.snoozeId(it.id)); dao.delete(it) }
+                        scheduler.cancel(AlarmScheduler.TEST_ID)
+                        scheduler.cancelWakeCheck()
+                    }
                 }
                 StandbyService.update(c)
             } finally {

@@ -95,9 +95,14 @@ class AlarmScheduler(private val context: Context) {
     fun scheduleWakeRing() = scheduleAt(WAKE_ID, System.currentTimeMillis() + WAKE_CONFIRM_MS, "Back to sleep? Nope.")
 
     fun confirmAwake() {
+        cancelWakeCheck()
+        EventLog.add(context, "user confirmed awake")
+    }
+
+    /** Drop any pending wake check and its re-ring. */
+    fun cancelWakeCheck() {
         alarmManager.cancel(wakeCheckIntent())
         cancel(WAKE_ID)
-        EventLog.add(context, "user confirmed awake")
     }
 
     private fun wakeCheckIntent() = PendingIntent.getBroadcast(
