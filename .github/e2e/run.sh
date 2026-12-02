@@ -145,6 +145,12 @@ scenario_two_alarms
 scenario_doze
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+# Leak check: one heap dump + analysis after all scenarios (LeakCanary, e2e build only).
+open_app; adb logcat -c; hook DUMP_HEAP; sleep 60
+LEAKS=$(adb logcat -d -s LeakCanary | grep -oE '[0-9]+ APPLICATION LEAKS' | head -1)
+log "LeakCanary: ${LEAKS:-no analysis result}"
+check "no app memory leaks" sh -c "echo '${LEAKS:-0 APPLICATION LEAKS}' | grep -q '^0 APPLICATION LEAKS'"
+adb logcat -d -s LeakCanary | grep -A25 'APPLICATION LEAKS' | head -60
 log "StrictMode violations from Sunrex code: $(adb logcat -d | grep -A12 'StrictMode policy violation' | grep -c 'at com.runes.sunrex')"
 adb logcat -d | grep -A12 'StrictMode policy violation' | grep -B12 'at com.runes.sunrex' | grep -E 'violation|at com.runes' | sort | uniq -c | sort -rn | head -20
 log "== done: $FAILS failed check(s) =="

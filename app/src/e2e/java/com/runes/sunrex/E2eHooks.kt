@@ -10,6 +10,7 @@ import com.runes.sunrex.alarm.StandbyService
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
 import kotlinx.coroutines.CoroutineScope
+import leakcanary.LeakCanary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -45,6 +46,10 @@ class E2eHooks : BroadcastReceiver() {
                         val id = dao.upsert(a)
                         scheduler.schedule(a.copy(id = id))
                         EventLog.add(c, "e2e: added #$id at %02d:%02d days=${a.days}".format(hour, minute))
+                    }
+                    "com.runes.sunrex.e2e.DUMP_HEAP" -> {
+                        LeakCanary.config = LeakCanary.config.copy(dumpHeap = true)
+                        LeakCanary.dumpHeap()
                     }
                     "com.runes.sunrex.e2e.CLEAR" -> {
                         dao.getAll().forEach { scheduler.cancel(it.id); scheduler.cancel(AlarmScheduler.snoozeId(it.id)); dao.delete(it) }
