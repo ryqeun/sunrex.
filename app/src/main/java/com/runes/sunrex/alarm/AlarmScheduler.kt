@@ -28,6 +28,37 @@ class AlarmScheduler(private val context: Context) {
         return at
     }
 
+    /** A few minutes after a mission, check the user is still up. */
+    fun scheduleWakeCheck() {
+        val at = System.currentTimeMillis() + WAKE_CHECK_DELAY_MS
+        try {
+            alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(at, showIntent()), wakeCheckIntent())
+            EventLog.add(context, "wake check scheduled in ${WAKE_CHECK_DELAY_MS / 60_000} min")
+        } catch (e: SecurityException) {
+            EventLog.add(context, "FAILED to schedule wake check: $e")
+        }
+    }
+
+    /** Ring again (with the mission) unless the user confirms the wake check in time. */
+    fun scheduleWakeRing() = scheduleAt(WAKE_ID, System.currentTimeMillis() + WAKE_CONFIRM_MS, "Back to sleep? Nope.")
+
+    fun confirmAwake() {
+        alarmManager.cancel(wakeCheckIntent())
+        cancel(WAKE_ID)
+        EventLog.add(context, "user confirmed awake")
+    }
+
+    private fun wakeCheckIntent() = PendingIntent.getBroadcast(
+        context, WAKE_CHECK_CODE,
+        Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_WAKE_CHECK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun showIntent() = PendingIntent.getActivity(
+        context, 0, Intent(context, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     fun cancel(id: Long) {
         alarmManager.cancel(pending(id, AlarmReceiver.ACTION_RING, 0, "")!!)
         alarmManager.cancel(pending(id, AlarmReceiver.ACTION_BACKUP, 0, "")!!)
@@ -95,6 +126,10 @@ class AlarmScheduler(private val context: Context) {
 
     companion object {
         const val TEST_ID = -1L
+        const val WAKE_ID = -2L // the re-ring after a missed wake check
+        private const val WAKE_CHECK_CODE = -1000
+        const val WAKE_CHECK_DELAY_MS = 3 * 60_000L
+        const val WAKE_CONFIRM_MS = 60_000L
         private const val PREFS = "scheduler"
         private const val TEST_AT = "test_at"
         private const val BOOT_COUNT = "boot_count"

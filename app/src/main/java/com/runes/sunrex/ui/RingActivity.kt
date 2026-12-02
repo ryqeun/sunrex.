@@ -36,6 +36,8 @@ import com.runes.sunrex.alarm.EventLog
 import com.runes.sunrex.alarm.RingLog
 import com.runes.sunrex.alarm.RingService
 import kotlinx.coroutines.delay
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
 import com.runes.sunrex.alarm.RingState
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -75,44 +77,60 @@ class RingActivity : ComponentActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        if (intent.getBooleanExtra(EXTRA_CHECK, false)) {
+            setContent { SunrexTheme { WakeCheck() } }
+            return
+        }
         setContent {
             var waited by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { delay(3000); waited = true }
             val fallback = intent.hasExtra(AlarmScheduler.EXTRA_ID)
             var seenRinging by remember { mutableStateOf(false) }
+            BackHandler { } // no escaping the mission
             SunrexTheme {
                 val ringing by RingState.ringing.collectAsState()
                 val label by RingState.label.collectAsState()
-                // In fallback mode the notification is ringing, so stay until Stop.
+                // In fallback mode the notification is ringing, so stay until the mission is done.
                 LaunchedEffect(ringing, waited) {
                     if (ringing) seenRinging = true
                     else if (seenRinging || (waited && !fallback)) finish()
                 }
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Column(
-                        Modifier.fillMaxSize().padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(
-                            LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
-                            fontSize = 80.sp, fontWeight = FontWeight.Bold,
-                        )
-                        Text(label.ifBlank { "Up. Now. Please." }, style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(64.dp))
-                        Button(
-                            onClick = {
-                                getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
-                                if (RingState.ringing.value) RingService.stop(this@RingActivity)
-                                finish()
-                            },
-                            modifier = Modifier.fillMaxWidth().height(96.dp),
-                        ) {
-                            Text("Stop", fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                Mission(label) {
+                    EventLog.add(this, "mission solved")
+                    getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
+                    if (RingState.ringing.value) RingService.stop(this)
+                    AlarmScheduler(this).scheduleWakeCheck()
+                    finish()
                 }
             }
         }
+    }
+
+    @Composable
+    private fun WakeCheck() {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(
+                Modifier.fillMaxSize().padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text("Still up?", fontSize = 48.sp, fontWeight = FontWeight.Bold)
+                Text("Eyes closed again? Sunrex will know.", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(48.dp))
+                Button(
+                    onClick = {
+                        AlarmScheduler(this@RingActivity).confirmAwake()
+                        getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.WAKE_ID_NOTIFICATION)
+                        finish()
+                    },
+                    modifier = Modifier.fillMaxWidth().height(96.dp),
+                ) { Text("I'm up, I swear", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+
+    companion object {
+        const val EXTRA_CHECK = "wake_check"
+    }
     }
 }

@@ -62,6 +62,7 @@ class RingService : Service() {
         RingLog.markStarted(this, id, at)
         EventLog.add(this, "ringing #$id")
         RingState.label.value = label
+        RingState.alarmId = id
         if (!RingState.ringing.value) {
             RingState.ringing.value = true
             startRinging()
@@ -180,10 +181,6 @@ class RingService : Service() {
             this, 0, Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val stop = PendingIntent.getService(
-            this, 1, Intent(this, RingService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle(label.ifBlank { "Wake up" })
@@ -194,7 +191,6 @@ class RingService : Service() {
             .setOngoing(true)
             .setContentIntent(ringScreen)
             .setFullScreenIntent(ringScreen, true)
-            .addAction(0, "Stop", stop)
             .build()
     }
 

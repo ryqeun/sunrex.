@@ -16,6 +16,7 @@ import com.runes.sunrex.ui.RingActivity
 /** Fires at alarm time (ACTION_RING) and again 60 s later (ACTION_BACKUP). */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_WAKE_CHECK) return wakeCheck(context)
         val id = intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0)
         val at = intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0)
         val label = intent.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty()
@@ -68,7 +69,42 @@ class AlarmReceiver : BroadcastReceiver() {
         }
     }
 
+    private fun wakeCheck(context: Context) {
+        AlarmScheduler(context).scheduleWakeRing()
+        val open = PendingIntent.getActivity(
+            context, 4, Intent(context, RingActivity::class.java).putExtra(RingActivity.EXTRA_CHECK, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(WAKE_CHANNEL, "Wake-up check", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(
+                    android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.sunrex_alarm}"),
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build(),
+                )
+            },
+        )
+        nm.notify(
+            WAKE_ID_NOTIFICATION,
+            NotificationCompat.Builder(context, WAKE_CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_alarm)
+                .setContentTitle("Still up?")
+                .setContentText("Tap within a minute or Sunrex rings again.")
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setFullScreenIntent(open, true)
+                .setContentIntent(open)
+                .setTimeoutAfter(AlarmScheduler.WAKE_CONFIRM_MS)
+                .build(),
+        )
+        EventLog.add(context, "wake check shown")
+    }
+
     companion object {
+        const val ACTION_WAKE_CHECK = "com.runes.sunrex.WAKE_CHECK"
+        const val WAKE_CHANNEL = "wake_check"
+        const val WAKE_ID_NOTIFICATION = 4
         const val ACTION_RING = "com.runes.sunrex.RING"
         const val ACTION_BACKUP = "com.runes.sunrex.BACKUP"
         const val FALLBACK_CHANNEL = "fallback_ring" // new id: channel sound can't change after creation

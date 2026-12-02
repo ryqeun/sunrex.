@@ -6,4 +6,5 @@ import kotlinx.coroutines.flow.MutableStateFlow
 object RingState {
     val ringing = MutableStateFlow(false)
     val label = MutableStateFlow("")
+    var alarmId = 0L
 }
