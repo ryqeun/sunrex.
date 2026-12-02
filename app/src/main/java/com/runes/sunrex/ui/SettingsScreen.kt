@@ -31,7 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.produceState
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.ui.text.font.FontFamily
@@ -92,7 +95,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Event log", fontWeight = FontWeight.Bold)
                     Text("Alarm misbehaving? Copy this and send it to the developer.")
-                    val log = EventLog.read(context)
+                    val log by produceState("Loading…", tick) { value = withContext(Dispatchers.IO) { EventLog.read(context) } }
                     Button(onClick = {
                         context.getSystemService(ClipboardManager::class.java)
                             .setPrimaryClip(ClipData.newPlainText("Sunrex log", log))

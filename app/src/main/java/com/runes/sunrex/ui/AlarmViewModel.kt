@@ -8,29 +8,34 @@ import com.runes.sunrex.alarm.EventLog
 import com.runes.sunrex.alarm.StandbyService
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class AlarmViewModel(app: Application) : AndroidViewModel(app) {
-    private val dao = AppDatabase.get(app).alarmDao()
+    // Opening (and possibly migrating) the database is disk work: never on the main thread.
+    private suspend fun dao() = withContext(Dispatchers.IO) { AppDatabase.get(getApplication()) }.alarmDao()
     private val scheduler = AlarmScheduler(app)
 
-    val alarms = dao.observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val alarms = flow { emitAll(dao().observeAll()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         // Cheap safety net: every app open re-arms all alarms.
-        EventLog.logExitReasons(app)
-        EventLog.add(app, "app opened")
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
+            EventLog.logExitReasons(app)
+            EventLog.add(app, "app opened")
             scheduler.rescheduleAll()
             killed.value = scheduler.wasKilled()
         }
     }
 
-    fun save(alarm: Alarm) = viewModelScope.launch {
-        val newId = dao.upsert(alarm)
+    fun save(alarm: Alarm) = viewModelScope.launch(Dispatchers.IO) {
+        val newId = dao().upsert(alarm)
         val saved = if (alarm.id == 0L) alarm.copy(id = newId) else alarm
         scheduler.schedule(saved)
         StandbyService.update(getApplication())
@@ -51,15 +56,18 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
         EventLog.add(getApplication(), "un-skipped #${alarm.id}")
     }
 
-    fun delete(alarm: Alarm) = viewModelScope.launch {
+    fun delete(alarm: Alarm) = viewModelScope.launch(Dispatchers.IO) {
         scheduler.cancel(alarm.id)
-        dao.delete(alarm)
+        dao().delete(alarm)
         StandbyService.update(getApplication())
     }
 
-    fun scheduleTest(): Long = scheduler.scheduleTest().also { viewModelScope.launch { StandbyService.update(getApplication()) } }
+    fun scheduleTest(): Long = scheduler.scheduleTest().also { viewModelScope.launch(Dispatchers.IO) { StandbyService.update(getApplication()) } }
 
     /** True when the phone force-stopped Sunrex (which erases alarms); shown as a warning banner. */
     val killed = MutableStateFlow(false)
-    fun dismissKilled() { scheduler.clearKilled(); killed.value = false }
+    fun dismissKilled() {
+        killed.value = false
+        viewModelScope.launch(Dispatchers.IO) { scheduler.clearKilled() }
+    }
 }

@@ -19,9 +19,13 @@ object EventLog {
         log ?: RotatingLog(File(DeviceStorage.context(c).filesDir, "events.log")).also { log = it }
     }
 
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     fun add(c: Context, msg: String) {
-        val stamp = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date())
-        log(c).append("$stamp $msg")
+        val line = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date()) + " " + msg
+        val log = log(c)
+        // Main thread: append in the background (in order). Elsewhere: write now, so nothing is lost on a crash.
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) writer.execute { log.append(line) } else log.append(line)
     }
 
     fun read(c: Context): String =

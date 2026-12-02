@@ -141,6 +141,8 @@ scenario_two_alarms
 scenario_doze
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+log "StrictMode violations from Sunrex code: $(adb logcat -d | grep -A12 'StrictMode policy violation' | grep -c 'at com.runes.sunrex')"
+adb logcat -d | grep -A12 'StrictMode policy violation' | grep -B12 'at com.runes.sunrex' | grep -E 'violation|at com.runes' | sort | uniq -c | sort -rn | head -20
 log "== done: $FAILS failed check(s) =="
 adb logcat -d -b crash | head -40
 evlog | tail -60 > shots/events.log
