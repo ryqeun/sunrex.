@@ -83,6 +83,7 @@ class RingService : Service() {
                 queue.any { it.getLongExtra(AlarmScheduler.EXTRA_ID, 0) == id && it.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0) == at } -> Unit
                 else -> {
                     queue.addLast(Intent(intent))
+                    RingState.queued = queue.size
                     EventLog.add(this, "queued #$id: another alarm is ringing, it rings right after")
                 }
             }
@@ -107,6 +108,8 @@ class RingService : Service() {
         RingState.sound = sound.orEmpty()
         RingState.snooze = Snooze.from(intent)
         RingState.dismissing = false
+        RingState.queued = queue.size
+        RingState.serial.value++
         AlarmScheduler(this).cancelWakeCheck() // a real ring supersedes any pending "Still up?"
         logPhoneMode()
         logBattery()

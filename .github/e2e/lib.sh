@@ -36,7 +36,13 @@ evlog_has() { evlog | grep -q "$1"; }
 screen_off() { adb shell input keyevent KEYCODE_SLEEP; sleep 1; }
 screen_on() { adb shell input keyevent KEYCODE_WAKEUP; sleep 1; }
 home() { adb shell input keyevent KEYCODE_HOME; sleep 1; }
-open_app() { adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3; has_text "Skip setup" && { tap_text "Skip setup"; sleep 2; }; return 0; }
+app_ready() { ui | grep -qE 'Skip setup|Test alarm in 1 minute'; }
+open_app() {
+  adb shell am start -W -n $P/.MainActivity >/dev/null
+  wait_for 20 app_ready
+  has_text "Skip setup" && { tap_text "Skip setup"; sleep 2; }
+  return 0
+}
 set_clock() { # set_clock HHMM [SS] (today); root needed
   adb shell "date $(adb shell date +%m%d | tr -d '\r')$1$(adb shell date +%Y | tr -d '\r').${2:-00}" >/dev/null; sleep 2
 }

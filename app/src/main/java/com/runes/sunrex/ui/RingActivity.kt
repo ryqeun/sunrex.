@@ -110,7 +110,8 @@ class RingActivity : ComponentActivity() {
                     else if (!check && (seenRinging || (waited && !fallback))) finish()
                 }
                 // Ringing always means the mission, even if this screen opened as a wake check.
-                if (check && !ringing) WakeCheck() else Mission(label, RingState.snooze, onSnooze = {
+                val serial by RingState.serial.collectAsState()
+                if (check && !ringing) WakeCheck() else androidx.compose.runtime.key(serial) { Mission(label, RingState.snooze, onSnooze = {
                     EventLog.add(this, "snooze sum solved")
                     RingState.dismissing = true
                     getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
@@ -121,10 +122,15 @@ class RingActivity : ComponentActivity() {
                     EventLog.add(this, "mission solved")
                     RingState.dismissing = true
                     getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
-                    if (RingState.ringing.value) RingService.stop(this)
-                    AlarmScheduler(this).scheduleWakeCheck()
-                    finish()
-                }
+                    if (RingState.queued > 0) {
+                        // Another alarm is waiting: stay on screen, the mission resets for it.
+                        RingService.stop(this)
+                    } else {
+                        if (RingState.ringing.value) RingService.stop(this)
+                        AlarmScheduler(this).scheduleWakeCheck()
+                        finish()
+                    }
+                } }
             }
         }
     }
