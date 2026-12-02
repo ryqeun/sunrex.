@@ -25,6 +25,7 @@
     <application
         android:name=".SunrexApp"
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="true"
         android:backupAgent=".data.RestoreAgent"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

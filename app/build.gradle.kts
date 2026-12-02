@@ -7,12 +7,12 @@ plugins {
 
 android {
     namespace = "com.runes.sunrex"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.runes.sunrex"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         // Each Actions build gets a higher versionCode, so new APKs always install over old ones.
         val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = run

@@ -2,6 +2,7 @@ package com.runes.sunrex
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -21,6 +22,7 @@ class MainActivity : ComponentActivity() {
     private val vm: AlarmViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge() // Android 15+ draws edge to edge anyway; this keeps system bar contrast right
         super.onCreate(savedInstanceState)
         setContent {
             SunrexTheme {
