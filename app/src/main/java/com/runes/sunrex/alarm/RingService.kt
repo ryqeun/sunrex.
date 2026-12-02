@@ -13,6 +13,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.ToneGenerator
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -108,6 +109,7 @@ class RingService : Service() {
         RingState.dismissing = false
         AlarmScheduler(this).cancelWakeCheck() // a real ring supersedes any pending "Still up?"
         logPhoneMode()
+        logBattery()
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(label))
         if (!RingState.ringing.value) {
             RingState.ringing.value = true
@@ -175,6 +177,13 @@ class RingService : Service() {
             else -> "unknown"
         }
         EventLog.add(this, "phone mode: ringer $ringer, Do Not Disturb $dnd")
+    }
+
+    private fun logBattery() {
+        val bm = getSystemService(BatteryManager::class.java)
+        val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val saver = getSystemService(PowerManager::class.java).isPowerSaveMode
+        EventLog.add(this, "battery $level%, ${if (bm.isCharging) "charging" else "not charging"}, battery saver ${if (saver) "on" else "off"}")
     }
 
     private var focus: AudioFocusRequest? = null

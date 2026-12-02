@@ -60,6 +60,7 @@ scenario_doze() {
   adb shell settings put global low_power 0; adb shell cmd power set-mode 0 >/dev/null 2>&1
   adb shell cmd notification set_dnd off >/dev/null 2>&1; adb shell cmd audio set-ringer-mode NORMAL >/dev/null 2>&1
   check "log: phone mode recorded" evlog_has "phone mode: ringer"
+  check "log: battery level at ring time" evlog_has "battery 5%"
   hook CLEAR
 }
 
