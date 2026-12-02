@@ -21,7 +21,7 @@ jobs:
         run: bash .github/checks.sh
       - name: Build debug APK
         run: |
-          ./gradlew testDebugUnitTest assembleDebug --stacktrace
+          ./gradlew testDebugUnitTest assembleDebug assembleE2e --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk sunrex-debug.apk
       - name: No internet, only approved permissions
         run: bash .github/check-apk.sh sunrex-debug.apk

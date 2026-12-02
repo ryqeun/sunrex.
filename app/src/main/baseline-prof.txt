@@ -1,0 +1,4 @@
+# Baseline profile: precompile Sunrex's own code (startup, alarm list, editor, ring screen, mission).
+# Used by release builds; debuggable builds always run without profiles.
+HSPLcom/runes/sunrex/**->**(**)**
+Lcom/runes/sunrex/**;

@@ -145,6 +145,20 @@ scenario_two_alarms
 scenario_doze
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+# Cold start (process killed in the background, not force-stopped) and "open app -> alarm saved".
+hook CLEAR; starts=""
+for _ in 1 2 3; do
+  home; adb shell am kill $P; sleep 2
+  starts="$starts $(adb shell am start -W -n $P/.MainActivity | grep -oE 'TotalTime: [0-9]+' | grep -oE '[0-9]+')"
+done
+log "cold start ms:$starts (median $(echo $starts | tr ' ' '\n' | sort -n | sed -n 2p))"
+home; adb shell am kill $P; sleep 2
+t0=$(adb shell date +%s%3N | tr -d '\r')
+adb shell am start -n $P/.MainActivity >/dev/null; wait_for 20 app_ready; tap_desc "Add alarm"; wait_for 10 has_text "Save"; tap_text "Save"
+wait_for 10 has_text "Rings in"; t1=$(adb shell date +%s%3N | tr -d '\r')
+log "open app -> alarm saved: $((t1 - t0)) ms (includes uiautomator overhead of ~1-2 s per step)"
+hook CLEAR
+
 # Leak check: one heap dump + analysis after all scenarios (LeakCanary, e2e build only).
 open_app; adb logcat -c; hook DUMP_HEAP; sleep 60
 LEAKS=$(adb logcat -d -s LeakCanary | grep -oE '[0-9]+ APPLICATION LEAKS' | head -1)
