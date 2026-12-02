@@ -1,6 +1,6 @@
 # Temporary: reproduce "alarm only rings while the app is open".
 name: Mission repro
-on: push
+on: workflow_dispatch
 jobs:
   repro:
     runs-on: ubuntu-latest
