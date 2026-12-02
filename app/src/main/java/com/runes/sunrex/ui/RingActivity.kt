@@ -132,5 +132,4 @@ class RingActivity : ComponentActivity() {
     companion object {
         const val EXTRA_CHECK = "wake_check"
     }
-    }
 }
