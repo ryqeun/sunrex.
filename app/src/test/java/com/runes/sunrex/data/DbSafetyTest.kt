@@ -21,8 +21,8 @@ class DbSafetyTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val file get() = context.getDatabasePath("sunrex.db")
 
-    @Before fun clean() { AppDatabase.resetForTest(); context.deleteDatabase("sunrex.db") }
-    @After fun close() = AppDatabase.resetForTest()
+    @Before fun clean() { AppDatabase.reset(); context.deleteDatabase("sunrex.db") }
+    @After fun close() = AppDatabase.reset()
 
     private fun makeV1(vararg labels: String) {
         val old = Room.databaseBuilder(context, DbV1::class.java, "sunrex.db").allowMainThreadQueries().build()

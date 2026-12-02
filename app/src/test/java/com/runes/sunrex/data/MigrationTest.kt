@@ -47,8 +47,8 @@ abstract class DbV2 : RoomDatabase() { abstract fun dao(): AlarmV2Dao }
 class MigrationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    @Before fun clean() { AppDatabase.resetForTest(); context.deleteDatabase("sunrex.db") }
-    @After fun close() = AppDatabase.resetForTest()
+    @Before fun clean() { AppDatabase.reset(); context.deleteDatabase("sunrex.db") }
+    @After fun close() = AppDatabase.reset()
 
     @Test
     fun v1AlarmsSurviveEveryUpgradeWithAllFields() = runBlocking {

@@ -30,8 +30,8 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        /** Tests only: forget the open instance so the next [get] re-opens (and migrates) the file. */
-        internal fun resetForTest() {
+        /** Forget the open instance so the next [get] re-opens (and migrates) the file: after a restore, and in tests. */
+        fun reset() {
             instance?.close()
             instance = null
         }

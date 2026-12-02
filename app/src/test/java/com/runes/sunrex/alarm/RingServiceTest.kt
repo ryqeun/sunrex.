@@ -26,13 +26,13 @@ class RingServiceTest {
     private val audio get() = context.getSystemService(AudioManager::class.java)
 
     @Before fun setUp() {
-        AppDatabase.resetForTest()
+        AppDatabase.reset()
         RingState.ringing.value = false
         // Every sound "exists" with 1 s of audio, so the built-in path is used without real decoding.
         ShadowMediaPlayer.setMediaInfoProvider { _: DataSource -> ShadowMediaPlayer.MediaInfo(1000, 0) }
     }
 
-    @After fun tearDown() = AppDatabase.resetForTest()
+    @After fun tearDown() = AppDatabase.reset()
 
     private fun ring(id: Long, at: Long, label: String) = Intent(context, RingService::class.java)
         .putExtra(AlarmScheduler.EXTRA_ID, id).putExtra(AlarmScheduler.EXTRA_TRIGGER_AT, at).putExtra(AlarmScheduler.EXTRA_LABEL, label)
