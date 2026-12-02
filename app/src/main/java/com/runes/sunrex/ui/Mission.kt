@@ -26,14 +26,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import com.runes.sunrex.alarm.MathMission
+import com.runes.sunrex.alarm.Snooze
 import java.time.LocalTime
 import androidx.compose.ui.platform.LocalContext
 import com.runes.sunrex.alarm.clockText
 
 /** Math mission: solve [MathMission.PROBLEMS] sums to stop the alarm. */
 @Composable
-fun Mission(label: String, onSolved: () -> Unit) {
+fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () -> Unit) {
+    var snoozing by remember { mutableStateOf(false) } // snoozing needs 1 sum, stopping needs all of them
+    val needed = if (snoozing) 1 else MathMission.PROBLEMS
     var problem by remember { mutableStateOf(MathMission.next()) }
     var solved by remember { mutableIntStateOf(0) }
     var typed by remember { mutableStateOf("") }
@@ -43,7 +48,7 @@ fun Mission(label: String, onSolved: () -> Unit) {
         if (MathMission.isCorrect(problem, typed)) {
             solved++
             wrong = false
-            if (solved >= MathMission.PROBLEMS) return onSolved()
+            if (solved >= needed) return if (snoozing) onSnooze() else onSolved()
         } else {
             wrong = true
         }
@@ -62,7 +67,11 @@ fun Mission(label: String, onSolved: () -> Unit) {
             Text(label.ifBlank { "Up. Now. Please." }, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(16.dp))
             Text(
-                if (wrong) "Wrong. Sunrex is disappointed. New one." else "Solve ${MathMission.PROBLEMS} to shut me up · ${solved + 1}/${MathMission.PROBLEMS}",
+                when {
+                    wrong -> "Wrong. Sunrex is disappointed. New one."
+                    snoozing -> "One sum buys you ${snooze.minutes} more minutes."
+                    else -> "Solve ${MathMission.PROBLEMS} to shut me up · ${solved + 1}/${MathMission.PROBLEMS}"
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (wrong) Gold else MaterialTheme.colorScheme.onBackground,
             )
@@ -70,6 +79,18 @@ fun Mission(label: String, onSolved: () -> Unit) {
             Text("${problem.text} =", fontSize = 48.sp, fontWeight = FontWeight.Bold)
             Text(typed.ifEmpty { "?" }, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Gold)
             Spacer(Modifier.height(16.dp))
+            if (snooze.max > 0 && !snoozing) {
+                if (snooze.left > 0) {
+                    OutlinedButton(onClick = { snoozing = true; solved = 0; typed = ""; wrong = false; problem = MathMission.next() }) {
+                        Text("Snooze ${snooze.minutes} min" + if (snooze.isLast) " (last one, no more after this)" else " (${snooze.left} left)")
+                    }
+                } else {
+                    Text("No snoozes left. Math time.", color = Gold)
+                }
+                Spacer(Modifier.height(8.dp))
+            } else if (snoozing) {
+                TextButton(onClick = { snoozing = false; solved = 0; typed = ""; wrong = false }) { Text("Never mind, I'll do the full mission") }
+            }
             val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "✓"))
             rows.forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

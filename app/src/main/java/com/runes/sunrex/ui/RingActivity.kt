@@ -110,7 +110,14 @@ class RingActivity : ComponentActivity() {
                     else if (!check && (seenRinging || (waited && !fallback))) finish()
                 }
                 // Ringing always means the mission, even if this screen opened as a wake check.
-                if (check && !ringing) WakeCheck() else Mission(label) {
+                if (check && !ringing) WakeCheck() else Mission(label, RingState.snooze, onSnooze = {
+                    EventLog.add(this, "snooze sum solved")
+                    RingState.dismissing = true
+                    getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
+                    AlarmScheduler(this).scheduleSnooze(RingState.snooze, label, RingState.sound)
+                    if (RingState.ringing.value) RingService.stop(this)
+                    finish()
+                }) {
                     EventLog.add(this, "mission solved")
                     RingState.dismissing = true
                     getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)

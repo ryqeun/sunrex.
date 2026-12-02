@@ -65,6 +65,8 @@ class RingService : Service() {
         EventLog.add(this, "ringing #$id")
         RingState.label.value = label
         RingState.alarmId = id
+        RingState.sound = intent?.getStringExtra(AlarmScheduler.EXTRA_SOUND).orEmpty()
+        RingState.snooze = Snooze.from(intent)
         if (!RingState.ringing.value) {
             RingState.dismissing = false
             RingState.ringing.value = true
