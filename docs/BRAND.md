@@ -133,3 +133,41 @@ Add the captions yourself (Canva or a meme app): it's faster, the spelling is al
 5. **App icon**: not made yet. The pfp is the starting point, but an Android adaptive icon needs the head inside the centre
    66% safe zone, on a separate background layer, and must read at 48 px. Do it in the design milestone.
 6. **Raster only**: for print or very large use, redraw or vectorise the final approved poses.
+
+## Fix prompts (Dec 2, 2026)
+
+Attach `02-model-sheet.png` plus the image being fixed, and put the STYLE LOCK on top.
+
+### Fix 1: back view spikes (attach the model sheet)
+```
+[STYLE LOCK]
+Redraw ONLY the back view of this model sheet; keep everything else identical. Seen from behind, the spikes are ONE single row of darker orange triangles running down the centre of the spine from the top of the head to the tail tip, pointing up and back, getting smaller toward the tail, exactly matching the spikes in the side view. No diamonds, no chain shape. Same pose, size, outline and colors.
+```
+
+### Fix 2: arms with props (attach the poses sheet)
+```
+[STYLE LOCK]
+Redraw only the 3 prop poses on this sheet (typing on a phone, sitting scrolling, holding a coffee mug). His arms must stay exactly as tiny as on the model sheet: the phone and mug are pressed tight against his chest and belly, held with just the little claws, his head bent down close to the phone. The arms never stretch. Keep every other pose identical.
+```
+
+### Fix 3: Expressions A (attach the Expressions A sheet)
+```
+[STYLE LOCK]
+Keep this sheet identical except: fix "proud chest-out" (row 2, second) so he faces front, chest puffed, chin up, smug closed-eye smile, both tiny arms resting on his hips, no twisted limbs. Change "confused" (row 2, third) to use his normal heavy-lidded eyes with one brow up, the other down, and a small question-mark squiggle above his head.
+```
+
+### Fix 4a: YouTube banner (attach the banner)
+```
+Extend this exact banner into a 16:9 image (2560x1440) by adding more maroon night sky with faint stars above and darker ground below. Do not change, move or resize the characters or the text. Keep the "SUNREX" wordmark, the tagline and the big roaring Sunrex inside the centre 1546x423 area. Replace the last dinosaur on the right with a GROSS-UP Sunrex (over-detailed face, bloodshot eyes, sweat drops), same size and walk pose, so all 5 style modes appear once.
+```
+
+### Fix 4b: X/Twitter header (attach the fixed banner)
+```
+Crop this banner to exactly 1500x500, keeping the SUNREX wordmark, tagline and the roaring Sunrex fully visible and centred. Don't change anything else.
+```
+
+### Optional: app icon draft (attach 07-pfp.png; final icon belongs to the design milestone)
+```
+[STYLE LOCK]
+Make an Android app icon, 1024x1024: only Sunrex's head and the top of his tiny arms, front-facing, deadpan half-lidded stare with one brow raised, filling the centre 60% of the square. Flat solid maroon #6B1E2E background with a soft gold sunrise glow behind the head. Extra-thick outline, very simple shapes, no small details, readable at 48 px. No text, no rounded-corner frame.
+```
