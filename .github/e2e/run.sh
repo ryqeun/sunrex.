@@ -81,8 +81,31 @@ scenario_reboot() {
   hook CLEAR
 }
 
+scenario_two_alarms() {
+  log "== B8: two alarms in one minute ring once; one due mid-ring waits, then rings =="
+  open_app; hook CLEAR
+  hook ADD --ei hour 8 --ei minute 0 --es label first
+  hook ADD --ei hour 8 --ei minute 0 --es label twin
+  hook ADD --ei hour 8 --ei minute 1 --es label second
+  home; screen_off; set_clock 0759 50
+  check "rings at 08:00" wait_for 60 ringing
+  check "same-minute alarms merged" wait_for 10 evlog_has "merged #"
+  check "08:01 alarm queued while ringing" wait_for 100 evlog_has "queued #"
+  check "first mission solved" solve 3
+  check "queued alarm rings next" wait_for 20 evlog_has "next alarm in line"
+  check "still ringing for the queued alarm" ringing
+  screen_off
+  check "mission screen back for the queued alarm" wait_for 40 ring_screen_top
+  check "label of the queued alarm shown" has_text "second"
+  check "second mission solved" solve 3
+  check "quiet after both" wait_for 10 quiet
+  check "no extra rings from backups" quiet_for 70
+  hook CLEAR
+}
+
 scenario_reboot   # first: needs the emulator's real clock
 scenario_flow
+scenario_two_alarms
 scenario_doze
 log "== done: $FAILS failed check(s) =="
 adb logcat -d -b crash | head -40
