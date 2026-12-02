@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.clockText
-import com.runes.sunrex.alarm.ringsIn
+import com.runes.sunrex.alarm.durationText
 import com.runes.sunrex.data.Alarm
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -77,7 +77,7 @@ fun daysText(days: Int): String = when (days) {
 }
 
 /** "7 h 12 min", with translatable units. */
-fun durationText(c: android.content.Context, millis: Long) = durationText(
+fun localizedDuration(c: android.content.Context, millis: Long): String = durationText(
     millis,
     days = { c.getString(R.string.unit_days, it.toInt()) },
     hours = { c.getString(R.string.unit_hours, it.toInt()) },
@@ -196,7 +196,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                 vm.save(it)
                 editing = null
                 val inMs = AlarmScheduler.nextRing(it.hour, it.minute, it.days, it.skipAt) - System.currentTimeMillis()
-                scope.launch { snackbar.showSnackbar(context.getString(R.string.rings_in, durationText(context, inMs))) }
+                scope.launch { snackbar.showSnackbar(context.getString(R.string.rings_in, localizedDuration(context, inMs))) }
                 if (!notifOk && Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             },
             onDelete = if (alarm.id != 0L) ({ vm.delete(alarm); editing = null }) else null,
