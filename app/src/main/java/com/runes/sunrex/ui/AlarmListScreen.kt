@@ -1,5 +1,7 @@
 package com.runes.sunrex.ui
 
+import com.runes.sunrex.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -61,16 +63,26 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-internal val DAY_LETTERS = listOf("M", "T", "W", "T", "F", "S", "S")
+/** Day names from the phone's own locale (Monday first), so they translate themselves. */
+internal fun dayName(i: Int, style: java.time.format.TextStyle): String =
+    java.time.DayOfWeek.of(i + 1).getDisplayName(style, java.util.Locale.getDefault())
 
+@Composable
 fun daysText(days: Int): String = when (days) {
-    0 -> "Once"
-    0b1111111 -> "Every day"
-    0b0011111 -> "Weekdays"
-    0b1100000 -> "Weekends"
-    else -> listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-        .filterIndexed { i, _ -> days and (1 shl i) != 0 }.joinToString(" ")
+    0 -> stringResource(R.string.days_once)
+    0b1111111 -> stringResource(R.string.days_every_day)
+    0b0011111 -> stringResource(R.string.days_weekdays)
+    0b1100000 -> stringResource(R.string.days_weekends)
+    else -> (0..6).filter { days and (1 shl it) != 0 }.joinToString(" ") { dayName(it, java.time.format.TextStyle.SHORT) }
 }
+
+/** "7 h 12 min", with translatable units. */
+fun durationText(c: android.content.Context, millis: Long) = durationText(
+    millis,
+    days = { c.getString(R.string.unit_days, it.toInt()) },
+    hours = { c.getString(R.string.unit_hours, it.toInt()) },
+    minutes = { c.getString(R.string.unit_minutes, it.toInt()) },
+)
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -99,9 +111,9 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Sunrex", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, "Settings") }
+                    IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -111,7 +123,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                 onClick = { editing = Alarm(hour = 7, minute = 0) },
                 containerColor = Gold,
                 contentColor = MaroonDeep,
-            ) { Icon(Icons.Filled.Add, "Add alarm", Modifier.padding(4.dp)) }
+            ) { Icon(Icons.Filled.Add, stringResource(R.string.add_alarm), Modifier.padding(4.dp)) }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -121,23 +133,23 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (killed) item {
-                Banner("Your phone force-closed Sunrex and erased your alarms. Lock Sunrex in recent apps and allow it in the background.", "Fix") {
+                Banner(stringResource(R.string.banner_killed), stringResource(R.string.fix)) {
                     vm.dismissKilled()
                     onOpenSettings()
                 }
             }
             if (!setupOk) item {
-                Banner("Set up Sunrex for your ${brandName()} so the alarm can't be killed. Takes a minute.", "Set up") {
+                Banner(stringResource(R.string.banner_setup, brandName()), stringResource(R.string.set_up)) {
                     onOpenSettings()
                 }
             }
             if (!notifOk) item {
-                Banner("Sunrex needs notifications to ring and show the Stop screen.", "Allow") {
+                Banner(stringResource(R.string.banner_notifications), stringResource(R.string.allow)) {
                     if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
             if (!fullScreenOk) item {
-                Banner("Let Sunrex show the alarm over your lock screen.", "Allow") {
+                Banner(stringResource(R.string.banner_fsi), stringResource(R.string.allow)) {
                     Permissions.openFullScreenSetting(context)
                 }
             }
@@ -146,14 +158,14 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                     onClick = {
                         val at = vm.scheduleTest()
                         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
-                        scope.launch { snackbar.showSnackbar("Test alarm at $time. Lock your phone and wait.") }
+                        scope.launch { snackbar.showSnackbar(context.getString(R.string.test_alarm_at, time)) }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Test alarm in 1 minute") }
+                ) { Text(stringResource(R.string.test_alarm_button)) }
             }
             if (alarms.isEmpty()) item {
                 Text(
-                    "No alarms. Bold of you to trust your body clock.",
+                    stringResource(R.string.empty_list),
                     Modifier.padding(top = 48.dp).fillMaxWidth(),
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -164,7 +176,9 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                     onSkip = {
                         val at = vm.skipNext(alarm)
                         scope.launch {
-                            val r = snackbar.showSnackbar("Skipping ${dayName(at)}. Enjoy the lie-in.", actionLabel = "Undo")
+                            val r = snackbar.showSnackbar(
+                                context.getString(R.string.skipping_snack, dayName(at)), actionLabel = context.getString(R.string.undo),
+                            )
                             if (r == SnackbarResult.ActionPerformed) vm.unskip(alarm)
                         }
                     },
@@ -182,7 +196,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                 vm.save(it)
                 editing = null
                 val inMs = AlarmScheduler.nextRing(it.hour, it.minute, it.days, it.skipAt) - System.currentTimeMillis()
-                scope.launch { snackbar.showSnackbar(ringsIn(inMs)) }
+                scope.launch { snackbar.showSnackbar(context.getString(R.string.rings_in, durationText(context, inMs))) }
                 if (!notifOk && Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             },
             onDelete = if (alarm.id != 0L) ({ vm.delete(alarm); editing = null }) else null,
@@ -218,20 +232,20 @@ private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> U
                 )
                 val sub = listOf(alarm.label, daysText(alarm.days)).filter { it.isNotBlank() }.joinToString(" · ")
                 Text(sub, style = MaterialTheme.typography.bodyMedium)
-                if (skipping) Text("Skipping ${dayName(alarm.skipAt)}", color = Gold, style = MaterialTheme.typography.bodyMedium)
+                if (skipping) Text(stringResource(R.string.skipping_day, dayName(alarm.skipAt)), color = Gold, style = MaterialTheme.typography.bodyMedium)
             }
-            val time = clockText(alarm.hour, alarm.minute, is24)
+            val switchDesc = stringResource(R.string.alarm_switch_desc, clockText(alarm.hour, alarm.minute, is24))
             Switch(
                 checked = alarm.enabled, onCheckedChange = onToggle,
-                modifier = Modifier.semantics { contentDescription = "Alarm $time" },
+                modifier = Modifier.semantics { contentDescription = switchDesc },
             )
         }
     }
     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
         when {
-            skipping -> DropdownMenuItem(text = { Text("Don't skip ${dayName(alarm.skipAt)}") }, onClick = { menu = false; onUnskip() })
-            alarm.enabled && alarm.repeats -> DropdownMenuItem(text = { Text("Skip next ring") }, onClick = { menu = false; onSkip() })
-            else -> DropdownMenuItem(text = { Text("Skip works on repeating alarms") }, onClick = { menu = false }, enabled = false)
+            skipping -> DropdownMenuItem(text = { Text(stringResource(R.string.dont_skip, dayName(alarm.skipAt))) }, onClick = { menu = false; onUnskip() })
+            alarm.enabled && alarm.repeats -> DropdownMenuItem(text = { Text(stringResource(R.string.skip_next)) }, onClick = { menu = false; onSkip() })
+            else -> DropdownMenuItem(text = { Text(stringResource(R.string.skip_only_repeating)) }, onClick = { menu = false }, enabled = false)
         }
     }
     }

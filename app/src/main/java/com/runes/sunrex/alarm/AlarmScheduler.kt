@@ -1,5 +1,6 @@
 package com.runes.sunrex.alarm
 
+import com.runes.sunrex.R
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -75,7 +76,7 @@ class AlarmScheduler(private val context: Context) {
 
     fun scheduleTest(): Long {
         val at = System.currentTimeMillis() + 60_000
-        scheduleAt(TEST_ID, at, "Test alarm")
+        scheduleAt(TEST_ID, at, context.getString(R.string.label_test))
         prefs().edit().putLong(TEST_AT, at).apply()
         return at
     }
@@ -92,7 +93,7 @@ class AlarmScheduler(private val context: Context) {
     }
 
     /** Ring again (with the mission) unless the user confirms the wake check in time. */
-    fun scheduleWakeRing() = scheduleAt(WAKE_ID, System.currentTimeMillis() + WAKE_CONFIRM_MS, "Back to sleep? Nope.")
+    fun scheduleWakeRing() = scheduleAt(WAKE_ID, System.currentTimeMillis() + WAKE_CONFIRM_MS, context.getString(R.string.label_wake_ring))
 
     fun confirmAwake() {
         cancelWakeCheck()
@@ -132,10 +133,10 @@ class AlarmScheduler(private val context: Context) {
             val at = p.getLong(key, 0)
             if (now < at + BACKUP_DELAY_MS + 60_000 || RingLog.hasStarted(context, id, at)) return@forEach
             val why = when {
-                rebooted -> "the phone was off or restarted"
-                cause == "TIME_SET" || cause == "TIMEZONE_CHANGED" -> "the clock or time zone changed"
-                alarmsErasedFlag -> "the phone force-closed Sunrex"
-                else -> "the phone never delivered it"
+                rebooted -> context.getString(R.string.why_rebooted)
+                cause == "TIME_SET" || cause == "TIMEZONE_CHANGED" -> context.getString(R.string.why_clock)
+                alarmsErasedFlag -> context.getString(R.string.why_killed)
+                else -> context.getString(R.string.why_unknown)
             }
             val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))
             EventLog.add(context, "MISSED #$id at $time: $why")
@@ -156,7 +157,7 @@ class AlarmScheduler(private val context: Context) {
             EventLog.add(context, "alarms were ERASED without a reboot: the phone force-stopped Sunrex")
             prefs().edit().putBoolean(KILLED, true).apply()
         }
-        pendingTest(context).takeIf { it > System.currentTimeMillis() }?.let { scheduleAt(TEST_ID, it, "Test alarm") }
+        pendingTest(context).takeIf { it > System.currentTimeMillis() }?.let { scheduleAt(TEST_ID, it, context.getString(R.string.label_test)) }
         AppDatabase.get(context).alarmDao().getAll().forEach { schedule(it) }
         StandbyService.update(context)
     }

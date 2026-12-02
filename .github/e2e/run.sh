@@ -174,6 +174,15 @@ check "mission solvable at 200% font" solve_rest
 check "quiet after mission (200% font)" wait_for 10 quiet
 adb shell settings put system font_scale 1.0; hook CLEAR
 
+# H24: right-to-left layout renders and works.
+adb shell settings put global debug.force_rtl 1; adb shell am force-stop $P 2>/dev/null; sleep 1
+adb shell am start -W -n $P/.MainActivity >/dev/null; wait_for 20 app_ready
+check "RTL: main screen renders" has_text "Test alarm in 1 minute"
+shot "rtl-main"
+check "RTL: editor opens" tap_desc "Add alarm"; sleep 2; shot "rtl-editor"
+check "RTL: editor saves" tap_text "Save"
+adb shell settings put global debug.force_rtl 0; hook CLEAR
+
 # Cold start (process killed in the background, not force-stopped) and "open app -> alarm saved".
 hook CLEAR; starts=""
 for _ in 1 2 3; do

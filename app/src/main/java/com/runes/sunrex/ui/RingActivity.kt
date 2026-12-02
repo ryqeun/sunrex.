@@ -1,5 +1,7 @@
 package com.runes.sunrex.ui
 
+import com.runes.sunrex.R
+import androidx.compose.ui.res.stringResource
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -147,8 +149,8 @@ class RingActivity : ComponentActivity() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text("Still up?", fontSize = 48.sp, fontWeight = FontWeight.Bold)
-                Text("Eyes closed again? Sunrex will know.", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.still_up_title), fontSize = 48.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.still_up_body), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(48.dp))
                 Button(
                     onClick = {
@@ -157,7 +159,7 @@ class RingActivity : ComponentActivity() {
                         finish()
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
-                ) { Text("I'm up, I swear", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                ) { Text(stringResource(R.string.still_up_confirm), fontSize = 26.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.runes.sunrex.ui
 
+import com.runes.sunrex.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -76,13 +78,13 @@ fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () ->
         ) {
             val now = LocalTime.now()
             Text(clockText(now.hour, now.minute, android.text.format.DateFormat.is24HourFormat(LocalContext.current)), fontSize = 40.sp, fontWeight = FontWeight.Bold)
-            Text(label.ifBlank { "Up. Now. Please." }, style = MaterialTheme.typography.titleMedium)
+            Text(label.ifBlank { stringResource(R.string.mission_default_label) }, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(16.dp))
             Text(
                 when {
-                    wrong -> "Wrong. Sunrex is disappointed. New one."
-                    snoozing -> "One sum buys you ${snooze.minutes} more minutes."
-                    else -> "Solve ${MathMission.PROBLEMS} to shut me up · ${solved + 1}/${MathMission.PROBLEMS}"
+                    wrong -> stringResource(R.string.mission_wrong)
+                    snoozing -> stringResource(R.string.mission_snoozing, snooze.minutes)
+                    else -> stringResource(R.string.mission_progress, MathMission.PROBLEMS, solved + 1, MathMission.PROBLEMS)
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (wrong) Gold else MaterialTheme.colorScheme.onBackground,
@@ -90,10 +92,11 @@ fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () ->
             )
             Spacer(Modifier.height(8.dp))
             Text("${problem.text} =", fontSize = 48.sp, fontWeight = FontWeight.Bold)
+            val answerDesc = if (typed.isEmpty()) stringResource(R.string.mission_answer_empty) else stringResource(R.string.mission_answer, typed)
             Text(
                 typed.ifEmpty { "?" }, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Gold,
                 modifier = Modifier.semantics {
-                    contentDescription = if (typed.isEmpty()) "Your answer: nothing typed yet" else "Your answer: $typed"
+                    contentDescription = answerDesc
                     liveRegion = LiveRegionMode.Polite
                 },
             )
@@ -101,20 +104,23 @@ fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () ->
             if (snooze.max > 0 && !snoozing) {
                 if (snooze.left > 0) {
                     OutlinedButton(onClick = { snoozing = true; solved = 0; typed = ""; wrong = false; problem = MathMission.next() }) {
-                        Text("Snooze ${snooze.minutes} min" + if (snooze.isLast) " (last one, no more after this)" else " (${snooze.left} left)")
+                        Text(
+                            if (snooze.isLast) stringResource(R.string.mission_snooze_last, snooze.minutes)
+                            else stringResource(R.string.mission_snooze_left, snooze.minutes, snooze.left),
+                        )
                     }
                 } else {
-                    Text("No snoozes left. Math time.", color = Gold)
+                    Text(stringResource(R.string.mission_no_snoozes), color = Gold)
                 }
                 Spacer(Modifier.height(8.dp))
             } else if (snoozing) {
-                TextButton(onClick = { snoozing = false; solved = 0; typed = ""; wrong = false }) { Text("Never mind, I'll do the full mission") }
+                TextButton(onClick = { snoozing = false; solved = 0; typed = ""; wrong = false }) { Text(stringResource(R.string.mission_never_mind)) }
             }
             val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "✓"))
             rows.forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { key ->
-                        val desc = when (key) { "⌫" -> "Delete"; "✓" -> "Submit"; else -> key }
+                        val desc = when (key) { "⌫" -> stringResource(R.string.key_delete); "✓" -> stringResource(R.string.key_submit); else -> key }
                         Button(
                             onClick = {
                                 when (key) {

@@ -1,5 +1,7 @@
 package com.runes.sunrex.ui
 
+import com.runes.sunrex.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,26 +89,28 @@ fun AlarmEditor(
         confirmButton = {
             TextButton(onClick = {
                 onSave(initial.copy(hour = time.hour, minute = time.minute, days = days, label = label.trim(), sound = sound, snoozeCount = snoozeCount, snoozeMinutes = snoozeMinutes, enabled = true))
-            }) { Text("Save") }
+            }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
             Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                if (onDelete != null) TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TimePicker(state = time)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    DAY_LETTERS.forEachIndexed { i, letter ->
+                    (0..6).forEach { i ->
+                        val letter = dayName(i, java.time.format.TextStyle.NARROW)
+                        val fullName = dayName(i, java.time.format.TextStyle.FULL)
                         val bit = 1 shl i
                         val on = days and bit != 0
                         // Whole 48dp-tall cell is the touch target; TalkBack reads "Monday, checked".
                         Box(
                             Modifier.weight(1f).heightIn(min = 48.dp)
                                 .toggleable(value = on, role = Role.Checkbox, onValueChange = { days = days xor bit })
-                                .semantics { contentDescription = DAY_NAMES[i] },
+                                .semantics { contentDescription = fullName },
                             contentAlignment = Alignment.Center,
                         ) {
                             Surface(
@@ -122,14 +126,14 @@ fun AlarmEditor(
                     }
                 }
                 Text(daysText(days))
-                Text("Sound", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.sound), style = MaterialTheme.typography.titleSmall)
                 Sounds.BUILT_IN.forEach { s ->
                     Row(
                         Modifier.fillMaxWidth().clickable { sound = s.id; playPreview(s.res) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = sound == s.id, onClick = { sound = s.id; playPreview(s.res) })
-                        Text(s.name)
+                        Text(stringResource(s.nameRes))
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -143,34 +147,34 @@ fun AlarmEditor(
                         )
                     }) {
                         Text(
-                            if (Sounds.builtIn(sound) == null) "Phone sound: " + phoneSoundName(context, sound)
-                            else "Phone sound…",
+                            if (Sounds.builtIn(sound) == null) {
+                                stringResource(R.string.phone_sound_named, phoneSoundName(context, sound) ?: stringResource(R.string.phone_sound_chosen))
+                            } else stringResource(R.string.phone_sound),
                         )
                     }
                 }
-                Text("Snooze", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.snooze), style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0, 1, 2, 3).forEach { n ->
                         FilterChip(
                             selected = snoozeCount == n, onClick = { snoozeCount = n },
-                            label = { Text(if (n == 0) "Off" else "$n×") },
+                            label = { Text(if (n == 0) stringResource(R.string.off) else stringResource(R.string.snooze_times, n)) },
                         )
                     }
                 }
                 if (snoozeCount > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(5, 10).forEach { m ->
-                        FilterChip(selected = snoozeMinutes == m, onClick = { snoozeMinutes = m }, label = { Text("$m min") })
+                        FilterChip(selected = snoozeMinutes == m, onClick = { snoozeMinutes = m }, label = { Text(stringResource(R.string.unit_minutes, m)) })
                     }
                 }
                 Text(
-                    if (snoozeCount == 0) "No snoozing. Sunrex respects your ambition."
-                    else "Each snooze costs one sum. Stopping still needs the full mission.",
+                    if (snoozeCount == 0) stringResource(R.string.snooze_off_hint) else stringResource(R.string.snooze_on_hint),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it.take(40) },
-                    label = { Text("Label") },
+                    label = { Text(stringResource(R.string.label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -179,10 +183,8 @@ fun AlarmEditor(
     )
 }
 
-private fun phoneSoundName(context: Context, uri: String): String = try {
-    RingtoneManager.getRingtone(context, Uri.parse(uri))?.getTitle(context) ?: "chosen"
+private fun phoneSoundName(context: Context, uri: String): String? = try {
+    RingtoneManager.getRingtone(context, Uri.parse(uri))?.getTitle(context)
 } catch (_: Exception) {
-    "chosen"
+    null
 }
-
-private val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")

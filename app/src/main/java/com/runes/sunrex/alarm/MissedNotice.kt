@@ -15,7 +15,7 @@ object MissedNotice {
 
     fun show(c: Context, id: Long, time: String, label: String, why: String) {
         val nm = c.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Missed alarms", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.channel_missed), NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(
             c, 6, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -23,9 +23,9 @@ object MissedNotice {
             (1000 + id).toInt(),
             NotificationCompat.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_alarm)
-                .setContentTitle("You missed your $time alarm" + if (label.isNotBlank()) " ($label)" else "")
-                .setContentText("Why: $why. Sunrex is furious, but not at you.")
-                .setStyle(NotificationCompat.BigTextStyle().bigText("Why: $why. Sunrex is furious, but not at you. Settings has the fix."))
+                .setContentTitle(if (label.isNotBlank()) c.getString(R.string.missed_title_label, time, label) else c.getString(R.string.missed_title, time))
+                .setContentText(c.getString(R.string.missed_text, why))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(c.getString(R.string.missed_big, why)))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build(),

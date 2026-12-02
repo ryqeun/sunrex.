@@ -1,3 +1,172 @@
 <resources>
     <string name="app_name">Sunrex</string>
+
+    <!-- Common -->
+    <string name="allow">Allow</string>
+    <string name="open">Open</string>
+    <string name="open_setting">Open setting</string>
+    <string name="turn_it_off">Turn it off</string>
+    <string name="skip">Skip</string>
+    <string name="later">Later</string>
+    <string name="undo">Undo</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="back">Back</string>
+    <string name="settings">Settings</string>
+    <string name="fix">Fix</string>
+    <string name="fix_it">Fix it</string>
+    <string name="set_up">Set up</string>
+    <string name="off">Off</string>
+    <string name="test_alarm_button">Test alarm in 1 minute</string>
+
+    <!-- Alarm list -->
+    <string name="add_alarm">Add alarm</string>
+    <string name="days_once">Once</string>
+    <string name="days_every_day">Every day</string>
+    <string name="days_weekdays">Weekdays</string>
+    <string name="days_weekends">Weekends</string>
+    <string name="banner_killed">Your phone force-closed Sunrex and erased your alarms. Lock Sunrex in recent apps and allow it in the background.</string>
+    <string name="banner_setup">Set up Sunrex for your %1$s so the alarm can\'t be killed. Takes a minute.</string>
+    <string name="banner_notifications">Sunrex needs notifications to ring and show the Stop screen.</string>
+    <string name="banner_fsi">Let Sunrex show the alarm over your lock screen.</string>
+    <string name="test_alarm_at">Test alarm at %1$s. Lock your phone and wait.</string>
+    <string name="empty_list">No alarms. Bold of you to trust your body clock.</string>
+    <string name="skipping_snack">Skipping %1$s. Enjoy the lie-in.</string>
+    <string name="skipping_day">Skipping %1$s</string>
+    <string name="alarm_switch_desc">Alarm %1$s</string>
+    <string name="dont_skip">Don\'t skip %1$s</string>
+    <string name="skip_next">Skip next ring</string>
+    <string name="skip_only_repeating">Skip works on repeating alarms</string>
+    <string name="rings_in">Rings in %1$s.</string>
+    <string name="unit_days">%1$d d</string>
+    <string name="unit_hours">%1$d h</string>
+    <string name="unit_minutes">%1$d min</string>
+
+    <!-- Alarm editor -->
+    <string name="sound">Sound</string>
+    <string name="phone_sound">Phone sound…</string>
+    <string name="phone_sound_named">Phone sound: %1$s</string>
+    <string name="phone_sound_chosen">chosen</string>
+    <string name="snooze">Snooze</string>
+    <string name="snooze_times">%1$d×</string>
+    <string name="snooze_off_hint">No snoozing. Sunrex respects your ambition.</string>
+    <string name="snooze_on_hint">Each snooze costs one sum. Stopping still needs the full mission.</string>
+    <string name="label">Label</string>
+    <string name="sound_beeps">Sunrex beeps</string>
+    <string name="sound_siren">Siren</string>
+    <string name="sound_chimes">Rising chimes</string>
+
+    <!-- Ring screen and mission -->
+    <string name="mission_default_label">Up. Now. Please.</string>
+    <string name="mission_wrong">Wrong. Sunrex is disappointed. New one.</string>
+    <string name="mission_snoozing">One sum buys you %1$d more minutes.</string>
+    <string name="mission_progress">Solve %1$d to shut me up · %2$d/%3$d</string>
+    <string name="mission_answer_empty">Your answer: nothing typed yet</string>
+    <string name="mission_answer">Your answer: %1$s</string>
+    <string name="mission_snooze_last">Snooze %1$d min (last one, no more after this)</string>
+    <string name="mission_snooze_left">Snooze %1$d min (%2$d left)</string>
+    <string name="mission_no_snoozes">No snoozes left. Math time.</string>
+    <string name="mission_never_mind">Never mind, I\'ll do the full mission</string>
+    <string name="key_delete">Delete</string>
+    <string name="key_submit">Submit</string>
+    <string name="still_up_title">Still up?</string>
+    <string name="still_up_body">Eyes closed again? Sunrex will know.</string>
+    <string name="still_up_confirm">I\'m up, I swear</string>
+
+    <!-- First-run setup -->
+    <string name="setup_step">Setup %1$s</string>
+    <string name="skip_setup">Skip setup</string>
+    <string name="setup_notif_title">Let me make noise</string>
+    <string name="setup_notif_body">Sunrex needs notifications to ring and show the mission over your lock screen.</string>
+    <string name="setup_fsi_title">Take over the lock screen</string>
+    <string name="setup_fsi_body">So the alarm fills your screen instead of hiding in a notification.</string>
+    <string name="setup_exact_title">Ring on the exact minute</string>
+    <string name="setup_exact_body">Android lets alarms drift unless you allow exact alarms.</string>
+    <string name="setup_battery_title">Don\'t let the battery saver win</string>
+    <string name="setup_battery_body">Battery optimization can put Sunrex to sleep. Choose \"Allow\" or \"Don\'t optimize\".</string>
+    <string name="setup_brand_done">I did these</string>
+    <string name="setup_test_title">Now prove it</string>
+    <string name="setup_test_body">Tap the button, lock your phone and wait a minute. If Sunrex rings, you\'re golden.</string>
+
+    <!-- Brand guide -->
+    <string name="brand_phone">phone</string>
+    <string name="app_info">App info</string>
+    <string name="guide_title">Make Sunrex unkillable on your %1$s</string>
+    <string name="guide_body">Your phone\'s battery saver freezes or force-closes apps, and a force-close erases alarms. Do these once. Menu names can differ a little.</string>
+    <string name="guide_step">%1$d. %2$s</string>
+    <string name="guide_test">%1$d. Test it: tap \"Test alarm in 1 minute\", swipe Sunrex away, lock the phone. If it rings, you\'re set.</string>
+    <string name="guide_done_rang">Done, it rang</string>
+    <string name="guide_lock_recents">Open recent apps, press and hold Sunrex (or pull its card down) and tap Lock. Then \"clear all\" can\'t kill it.</string>
+    <string name="guide_vivo_power">Settings → Battery → Background power consumption management → Sunrex → Allow.</string>
+    <string name="guide_vivo_autostart">App info → Autostart: on (if your phone shows it).</string>
+    <string name="guide_xiaomi_autostart">Autostart: on for Sunrex.</string>
+    <string name="guide_xiaomi_saver">App info → Battery saver → No restrictions.</string>
+    <string name="guide_xiaomi_popups">App info → Other permissions → allow \"Show on Lock screen\" and \"Display pop-up windows while running in the background\".</string>
+    <string name="guide_samsung_battery">App info → Battery → Unrestricted.</string>
+    <string name="guide_samsung_sleeping">Settings → Battery → Background usage limits: Sunrex must not be in Sleeping or Deep sleeping apps. Add it to Never sleeping apps.</string>
+    <string name="guide_oppo_battery">App info → Battery → allow background activity and auto launch.</string>
+    <string name="guide_oppo_autolaunch">Auto launch / Startup manager: on for Sunrex.</string>
+    <string name="guide_tecno_autostart">Phone Master → App management → Auto-start → Sunrex on.</string>
+    <string name="guide_tecno_battery">App info → Battery → don\'t restrict background activity.</string>
+    <string name="guide_huawei_launch">Settings → Battery → App launch → Sunrex → Manage manually, turn all three on.</string>
+    <string name="guide_other_battery">App info → Battery → Unrestricted (or \"Don\'t optimize\").</string>
+
+    <!-- Settings -->
+    <string name="battery_title">Android battery optimization</string>
+    <string name="battery_on">Android still says ON for Sunrex. This is Android\'s own list, separate from Vivo\'s \"Background power consumption\" switch below, so turn off both.</string>
+    <string name="battery_off">OFF for Sunrex. Good. Nothing gets between you and your wake-up call.</string>
+    <string name="full_list">Full list</string>
+    <string name="battery_list_hint">In the full list, pick \"All apps\", find Sunrex and choose \"Don\'t optimize\".</string>
+    <string name="check_state">%1$s: %2$s</string>
+    <string name="allowed">allowed</string>
+    <string name="not_allowed">not allowed</string>
+    <string name="check_notifications">Notifications</string>
+    <string name="check_notifications_why">Needed to ring and show the Stop screen.</string>
+    <string name="check_fsi">Show over lock screen</string>
+    <string name="check_fsi_why">Needed so the alarm appears even when your phone is locked.</string>
+    <string name="check_exact">Exact alarms</string>
+    <string name="check_exact_why">Needed so the alarm rings on the exact minute.</string>
+    <string name="log_title">Event log</string>
+    <string name="log_body">Alarm misbehaving? Copy this and send it to the developer.</string>
+    <string name="loading">Loading…</string>
+    <string name="copy_log">Copy log</string>
+    <string name="why_title">Why Sunrex asks for each permission</string>
+    <string-array name="why_permissions">
+        <item>Alarms and reminders: ring at the exact minute you set.</item>
+        <item>Notifications: show the ringing alarm and its Stop button.</item>
+        <item>Full-screen alerts: show the alarm over your lock screen.</item>
+        <item>Run at startup: set your alarms again after the phone restarts.</item>
+        <item>Foreground service: keep the sound playing until you press Stop.</item>
+        <item>Standby notification: show your next alarm and stop the phone freezing Sunrex.</item>
+        <item>Vibration: shake the phone while the alarm rings.</item>
+        <item>Keep awake: stop the phone sleeping mid-alarm.</item>
+        <item>Battery optimization request: ask to skip the battery saver so the alarm is not killed.</item>
+    </string-array>
+
+    <!-- Notifications -->
+    <string name="channel_ringing">Ringing alarms</string>
+    <string name="channel_fallback">Alarm fallback</string>
+    <string name="channel_wake">Wake-up check</string>
+    <string name="channel_missed">Missed alarms</string>
+    <string name="channel_standby">Alarm standby</string>
+    <string name="wake_up">Wake up</string>
+    <string name="ring_text">Rise and shine. Or at least rise.</string>
+    <string name="fallback_text">Tap to open your alarm.</string>
+    <string name="wake_check_text">Tap within a minute or Sunrex rings again.</string>
+    <string name="come_back_title">Mission\'s not done</string>
+    <string name="come_back_text">Sunrex is still yelling. Tap to finish.</string>
+    <string name="next_alarm">Next alarm %1$s</string>
+    <string name="next_alarm_soon">soon</string>
+    <string name="standby_text">Sunrex is on guard. Don\'t swipe it away.</string>
+    <string name="missed_title">You missed your %1$s alarm</string>
+    <string name="missed_title_label">You missed your %1$s alarm (%2$s)</string>
+    <string name="missed_text">Why: %1$s. Sunrex is furious, but not at you.</string>
+    <string name="missed_big">Why: %1$s. Sunrex is furious, but not at you. Settings has the fix.</string>
+    <string name="why_rebooted">the phone was off or restarted</string>
+    <string name="why_clock">the clock or time zone changed</string>
+    <string name="why_killed">the phone force-closed Sunrex</string>
+    <string name="why_unknown">the phone never delivered it</string>
+    <string name="label_test">Test alarm</string>
+    <string name="label_wake_ring">Back to sleep? Nope.</string>
 </resources>

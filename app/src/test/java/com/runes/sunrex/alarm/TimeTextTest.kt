@@ -6,10 +6,10 @@ import org.junit.Test
 class TimeTextTest {
     @Test
     fun ringsInRoundsUpAndSkipsZeroParts() {
-        assertEquals("Rings in 1 min.", ringsIn(5_000))
-        assertEquals("Rings in 7 h 12 min.", ringsIn((7 * 60 + 12) * 60_000L))
-        assertEquals("Rings in 1 d.", ringsIn(24 * 60 * 60_000L))
-        assertEquals("Rings in 2 h.", ringsIn(2 * 60 * 60_000L - 30_000))
+        assertEquals("1 min", durationText(5_000))
+        assertEquals("7 h 12 min", durationText((7 * 60 + 12) * 60_000L))
+        assertEquals("1 d", durationText(24 * 60 * 60_000L))
+        assertEquals("2 h", durationText(2 * 60 * 60_000L - 30_000))
     }
 
     @Test

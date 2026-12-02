@@ -313,8 +313,8 @@ class RingService : Service() {
             COME_BACK_ID,
             NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_alarm)
-                .setContentTitle("Mission's not done")
-                .setContentText("Sunrex is still yelling. Tap to finish.")
+                .setContentTitle(getString(R.string.come_back_title))
+                .setContentText(getString(R.string.come_back_text))
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setFullScreenIntent(PendingIntent.getActivity(this, 5, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true)
@@ -358,7 +358,7 @@ class RingService : Service() {
     private fun buildNotification(label: String): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Ringing alarms", NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(CHANNEL_ID, getString(R.string.channel_ringing), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null) // the service plays the sound itself
                 enableVibration(false)
             },
@@ -369,8 +369,8 @@ class RingService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_alarm)
-            .setContentTitle(label.ifBlank { "Wake up" })
-            .setContentText("Rise and shine. Or at least rise.")
+            .setContentTitle(label.ifBlank { getString(R.string.wake_up) })
+            .setContentText(getString(R.string.ring_text))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

@@ -28,15 +28,15 @@ class StandbyService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val at = intent?.getLongExtra(EXTRA_NEXT, 0) ?: 0
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Alarm standby", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.channel_standby), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(
             this, 3, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val time = if (at > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at)) else "soon"
+        val time = if (at > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at)) else getString(R.string.next_alarm_soon)
         val n = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_alarm)
-            .setContentTitle("Next alarm $time")
-            .setContentText("Sunrex is on guard. Don't swipe it away.")
+            .setContentTitle(getString(R.string.next_alarm, time))
+            .setContentText(getString(R.string.standby_text))
             .setOngoing(true)
             .setContentIntent(open)
             .build()

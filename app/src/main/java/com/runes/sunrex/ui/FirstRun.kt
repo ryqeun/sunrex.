@@ -1,5 +1,7 @@
 package com.runes.sunrex.ui
 
+import com.runes.sunrex.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Context
 import android.os.Build
@@ -64,27 +66,27 @@ fun FirstRun(onTest: () -> Unit, onFinish: () -> Unit) {
             Row2(step = "${index + 1}/${pages.size}") { EventLog.add(context, "setup skipped"); onFinish() }
             when (pages[index]) {
                 Page.NOTIFICATIONS -> Ask(
-                    "Let me make noise", "Sunrex needs notifications to ring and show the mission over your lock screen.", "Allow",
+                    stringResource(R.string.setup_notif_title), stringResource(R.string.setup_notif_body), stringResource(R.string.allow),
                     onSkip = ::next,
                 ) { if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else next() }
                 Page.FULL_SCREEN -> Ask(
-                    "Take over the lock screen", "So the alarm fills your screen instead of hiding in a notification.", "Open setting",
+                    stringResource(R.string.setup_fsi_title), stringResource(R.string.setup_fsi_body), stringResource(R.string.open_setting),
                     onSkip = ::next,
                 ) { Permissions.openFullScreenSetting(context); next() }
                 Page.EXACT -> Ask(
-                    "Ring on the exact minute", "Android lets alarms drift unless you allow exact alarms.", "Open setting",
+                    stringResource(R.string.setup_exact_title), stringResource(R.string.setup_exact_body), stringResource(R.string.open_setting),
                     onSkip = ::next,
                 ) { Permissions.openExactAlarmSetting(context); next() }
                 Page.BATTERY -> Ask(
-                    "Don't let the battery saver win", "Battery optimization can put Sunrex to sleep. Choose \"Allow\" or \"Don't optimize\".", "Turn it off",
+                    stringResource(R.string.setup_battery_title), stringResource(R.string.setup_battery_body), stringResource(R.string.turn_it_off),
                     onSkip = ::next,
                 ) { Permissions.openBatterySetting(context); next() }
                 Page.BRAND -> {
-                    SetupGuide(doneLabel = "I did these") { markSetupDone(context); next() }
-                    TextButton(onClick = ::next) { Text("Later") }
+                    SetupGuide(doneLabel = stringResource(R.string.setup_brand_done)) { markSetupDone(context); next() }
+                    TextButton(onClick = ::next) { Text(stringResource(R.string.later)) }
                 }
                 Page.TEST -> Ask(
-                    "Now prove it", "Tap the button, lock your phone and wait a minute. If Sunrex rings, you're golden.", "Test alarm in 1 minute",
+                    stringResource(R.string.setup_test_title), stringResource(R.string.setup_test_body), stringResource(R.string.test_alarm_button),
                     onSkip = onFinish,
                 ) { onTest(); onFinish() }
             }
@@ -95,8 +97,8 @@ fun FirstRun(onTest: () -> Unit, onFinish: () -> Unit) {
 @Composable
 private fun Row2(step: String, onSkipAll: () -> Unit) {
     androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Setup $step", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        TextButton(onClick = onSkipAll) { Text("Skip setup") }
+        Text(stringResource(R.string.setup_step, step), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        TextButton(onClick = onSkipAll) { Text(stringResource(R.string.skip_setup)) }
     }
 }
 
@@ -107,7 +109,7 @@ private fun Ask(title: String, reason: String, action: String, onSkip: () -> Uni
     Text(reason, style = MaterialTheme.typography.bodyLarge)
     Spacer(Modifier.height(16.dp))
     Button(onClick = onAction, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text(action) }
-    TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text("Skip") }
+    TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.skip)) }
 }
 
 private const val PREFS = "first_run"

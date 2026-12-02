@@ -55,7 +55,7 @@ class AlarmReceiver : BroadcastReceiver() {
             val nm = context.getSystemService(NotificationManager::class.java)
             // The notification itself plays the alarm sound, so it rings even if no service or screen can start.
             nm.createNotificationChannel(
-                NotificationChannel(FALLBACK_CHANNEL, "Alarm fallback", NotificationManager.IMPORTANCE_HIGH).apply {
+                NotificationChannel(FALLBACK_CHANNEL, context.getString(R.string.channel_fallback), NotificationManager.IMPORTANCE_HIGH).apply {
                     setSound(
                         android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.sunrex_alarm}"),
                         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build(),
@@ -69,8 +69,8 @@ class AlarmReceiver : BroadcastReceiver() {
                 FALLBACK_ID,
                 NotificationCompat.Builder(context, FALLBACK_CHANNEL)
                     .setSmallIcon(R.drawable.ic_stat_alarm)
-                    .setContentTitle(label.ifBlank { "Wake up" })
-                    .setContentText("Tap to open your alarm.")
+                    .setContentTitle(label.ifBlank { context.getString(R.string.wake_up) })
+                    .setContentText(context.getString(R.string.fallback_text))
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setFullScreenIntent(open, true)
@@ -91,7 +91,7 @@ class AlarmReceiver : BroadcastReceiver() {
         )
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(WAKE_CHANNEL, "Wake-up check", NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(WAKE_CHANNEL, context.getString(R.string.channel_wake), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(
                     android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.sunrex_alarm}"),
                     AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build(),
@@ -102,8 +102,8 @@ class AlarmReceiver : BroadcastReceiver() {
             WAKE_ID_NOTIFICATION,
             NotificationCompat.Builder(context, WAKE_CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_alarm)
-                .setContentTitle("Still up?")
-                .setContentText("Tap within a minute or Sunrex rings again.")
+                .setContentTitle(context.getString(R.string.still_up_title))
+                .setContentText(context.getString(R.string.wake_check_text))
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setFullScreenIntent(open, true)

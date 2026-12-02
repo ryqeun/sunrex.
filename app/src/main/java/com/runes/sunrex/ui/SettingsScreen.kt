@@ -1,5 +1,8 @@
 package com.runes.sunrex.ui
 
+import androidx.compose.ui.res.stringArrayResource
+import com.runes.sunrex.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,9 +55,9 @@ fun SettingsScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text(stringResource(R.string.settings)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -68,54 +71,40 @@ fun SettingsScreen(onBack: () -> Unit) {
             val optimized = Permissions.batteryOptimized(context)
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Android battery optimization", fontWeight = FontWeight.Bold)
-                    Text(
-                        if (optimized) "Android still says ON for Sunrex. This is Android's own list, separate from Vivo's " +
-                            "\"Background power consumption\" switch below, so turn off both."
-                        else "OFF for Sunrex. Good. Nothing gets between you and your wake-up call.",
-                    )
+                    Text(stringResource(R.string.battery_title), fontWeight = FontWeight.Bold)
+                    Text(stringResource(if (optimized) R.string.battery_on else R.string.battery_off))
                     if (optimized) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { Permissions.openBatterySetting(context) }) { Text("Turn it off") }
-                        OutlinedButton(onClick = { Permissions.openBatteryList(context) }) { Text("Full list") }
+                        Button(onClick = { Permissions.openBatterySetting(context) }) { Text(stringResource(R.string.turn_it_off)) }
+                        OutlinedButton(onClick = { Permissions.openBatteryList(context) }) { Text(stringResource(R.string.full_list)) }
                     }
-                    if (optimized) Text("In the full list, pick \"All apps\", find Sunrex and choose \"Don't optimize\".")
+                    if (optimized) Text(stringResource(R.string.battery_list_hint))
                 }
             }
-            CheckRow("Notifications", "Needed to ring and show the Stop screen.", Permissions.notificationsAllowed(context)) {
+            CheckRow(stringResource(R.string.check_notifications), stringResource(R.string.check_notifications_why), Permissions.notificationsAllowed(context)) {
                 Permissions.openNotificationSetting(context)
             }
-            CheckRow("Show over lock screen", "Needed so the alarm appears even when your phone is locked.", Permissions.fullScreenAllowed(context)) {
+            CheckRow(stringResource(R.string.check_fsi), stringResource(R.string.check_fsi_why), Permissions.fullScreenAllowed(context)) {
                 Permissions.openFullScreenSetting(context)
             }
-            CheckRow("Exact alarms", "Needed so the alarm rings on the exact minute.", Permissions.exactAlarmsAllowed(context)) {
+            CheckRow(stringResource(R.string.check_exact), stringResource(R.string.check_exact_why), Permissions.exactAlarmsAllowed(context)) {
                 Permissions.openExactAlarmSetting(context)
             }
 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Event log", fontWeight = FontWeight.Bold)
-                    Text("Alarm misbehaving? Copy this and send it to the developer.")
-                    val log by produceState("Loading…", tick) { value = withContext(Dispatchers.IO) { EventLog.read(context) } }
+                    Text(stringResource(R.string.log_title), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.log_body))
+                    val log by produceState(stringResource(R.string.loading), tick) { value = withContext(Dispatchers.IO) { EventLog.read(context) } }
                     Button(onClick = {
                         context.getSystemService(ClipboardManager::class.java)
                             .setPrimaryClip(ClipData.newPlainText("Sunrex log", log))
-                    }) { Text("Copy log") }
+                    }) { Text(stringResource(R.string.copy_log)) }
                     Text(log.lines().takeLast(40).joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                 }
             }
 
-            Text("Why Sunrex asks for each permission", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-            listOf(
-                "Alarms and reminders: ring at the exact minute you set.",
-                "Notifications: show the ringing alarm and its Stop button.",
-                "Full-screen alerts: show the alarm over your lock screen.",
-                "Run at startup: set your alarms again after the phone restarts.",
-                "Foreground service: keep the sound playing until you press Stop.",
-                "Standby notification: show your next alarm and stop the phone freezing Sunrex.",
-                "Vibration: shake the phone while the alarm rings.",
-                "Keep awake: stop the phone sleeping mid-alarm.",
-                "Battery optimization request: ask to skip the battery saver so the alarm is not killed.",
-            ).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+            Text(stringResource(R.string.why_title), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            stringArrayResource(R.array.why_permissions).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
         } }
     }
 }
@@ -124,9 +113,9 @@ fun SettingsScreen(onBack: () -> Unit) {
 private fun CheckRow(title: String, why: String, ok: Boolean, fix: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("$title: ${if (ok) "allowed" else "not allowed"}", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.check_state, title, stringResource(if (ok) R.string.allowed else R.string.not_allowed)), fontWeight = FontWeight.Bold)
             Text(why)
-            if (!ok) Button(onClick = fix) { Text("Fix it") }
+            if (!ok) Button(onClick = fix) { Text(stringResource(R.string.fix_it)) }
         }
     }
 }
