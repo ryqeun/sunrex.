@@ -1,6 +1,6 @@
 Sunrex — project rules for Claude
 
-Sunrex is an Android mission alarm clock by the studio Runes.
+Sunrex is an Android mission alarm clock by the studio Spry (renamed from Runes on Dec 2, 2026).
 Store title: "Sunrex: Mission Alarm Clock". Tagline: "The Alarm That Fights Back."
 Full plan: https://claude.ai/artifact/TY1AyfjAhD2jTTnXtbCYiC
 
