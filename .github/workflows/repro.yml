@@ -24,3 +24,5 @@ jobs:
           arch: x86_64
           target: google_apis
           script: bash .github/repro.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,5 +1,7 @@
 P=com.runes.sunrex
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+echo "=== M: upgrade from current release (DB v1) ==="
+gh release download latest -p sunrex-debug.apk -O old.apk -R "$GITHUB_REPOSITORY"
+adb install old.apk
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml; }
 tapat() { # $1 attr, $2 value
@@ -14,6 +16,14 @@ solve_one() {
   E=$(echo "$Q" | sed 's/−/-/'); A=$(( E )); echo "problem: $Q = $A"; typeans "$A"
 }
 adb shell am start -W -n $P/.MainActivity; sleep 6
+tapat content-desc "Add alarm"; sleep 2; tapat text "Save"; sleep 2
+dump | grep -o 'text="07:00"' | head -1
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -W -n $P/.MainActivity; sleep 6
+dump | grep -q 'text="07:00"' && echo "alarm survived upgrade: OK" || echo "ALARM LOST OR CRASH"
+adb logcat -d -b crash | head -20
+echo "=== sound picker: switch the 07:00 alarm to Siren ==="
+tapat text "07:00"; sleep 2; tapat text "Siren"; sleep 1; tapat text "Save"; sleep 2
 tapat text "Test alarm in 1 minute"; sleep 2
 adb shell input keyevent HOME; adb shell input keyevent 26
 sleep 65
