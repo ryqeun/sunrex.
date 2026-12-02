@@ -1,0 +1,39 @@
+P=com.runes.sunrex
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml; }
+tapat() { # $1 attr, $2 value
+  B=$(dump | grep -o "$1=\"$2\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+  [ -z "$B" ] && { echo "NOT FOUND: $2"; return 1; }
+  set -- $B; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 ))
+}
+typeans() { for d in $(echo "$1" | grep -o .); do tapat content-desc "$d"; done; tapat content-desc "Submit"; sleep 1; }
+solve_one() {
+  Q=$(dump | grep -o 'text="[0-9]* [+−] [0-9]* ="' | head -1 | sed 's/text="//; s/ ="//')
+  [ -z "$Q" ] && { echo "NO PROBLEM ON SCREEN"; dump | grep -o 'text="[^"]*"' | head; return 1; }
+  E=$(echo "$Q" | sed 's/−/-/'); A=$(( E )); echo "problem: $Q = $A"; typeans "$A"
+}
+adb shell am start -W -n $P/.MainActivity; sleep 6
+tapat text "Test alarm in 1 minute"; sleep 2
+adb shell input keyevent HOME; adb shell input keyevent 26
+sleep 65
+echo "=== A: ringing, top activity ==="
+adb shell dumpsys activity activities | grep topResumedActivity | head -1
+adb shell input keyevent 82; sleep 2   # wake/unlock swipe keyguard
+echo "--- wrong answer first ---"; typeans 1
+dump | grep -o 'Wrong[^"]*' | head -1
+solve_one; solve_one; solve_one
+sleep 2
+adb shell dumpsys activity services $P | grep -E "RingService" || echo "RingService stopped: OK"
+echo "=== B: ignore wake check, expect re-ring ==="
+sleep 190
+adb shell dumpsys activity activities | grep topResumedActivity | head -1
+sleep 75
+adb shell dumpsys activity services $P | grep -q RingService && echo "RE-RING ACTIVE: OK" || echo "NO RE-RING"
+adb shell input keyevent 82; sleep 2
+solve_one; solve_one; solve_one
+echo "=== C: confirm the next wake check ==="
+sleep 190
+tapat text "I'm up, I swear"; sleep 2
+adb shell run-as $P cat files/events.log
+adb logcat -d -b crash
