@@ -44,6 +44,7 @@ class RingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private var startedAt = 0L
+    private var sound: String? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startedAt = System.currentTimeMillis()
@@ -54,6 +55,7 @@ class RingService : Service() {
         val id = intent?.getLongExtra(AlarmScheduler.EXTRA_ID, 0) ?: 0
         val at = intent?.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0) ?: 0
         val label = intent?.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty()
+        sound = intent?.getStringExtra(AlarmScheduler.EXTRA_SOUND)
 
         ServiceCompat.startForeground(
             this, NOTIFICATION_ID, buildNotification(label),
@@ -87,6 +89,24 @@ class RingService : Service() {
         }
     }
 
+    private fun play(attrs: AudioAttributes, id: String): MediaPlayer? = try {
+        MediaPlayer().apply {
+            setAudioAttributes(attrs)
+            val builtIn = Sounds.builtIn(id)
+            if (builtIn != null) {
+                resources.openRawResourceFd(builtIn.res).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            } else {
+                setDataSource(this@RingService, android.net.Uri.parse(id))
+            }
+            isLooping = true
+            setVolume(RAMP_START, RAMP_START)
+            prepare()
+            start()
+        }
+    } catch (_: Exception) {
+        null
+    }
+
     private fun startRinging() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sunrex:ring")
@@ -104,19 +124,12 @@ class RingService : Service() {
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        // Built-in sound: some phones (e.g. Vivo) report a "default alarm" that plays silence.
-        player = try {
-            MediaPlayer().apply {
-                setAudioAttributes(attrs)
-                resources.openRawResourceFd(R.raw.sunrex_alarm).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-                isLooping = true
-                setVolume(RAMP_START, RAMP_START)
-                prepare()
-                start()
-            }
-        } catch (_: Exception) {
-            null
-        }
+        // Chosen sound first; a phone ringtone that fails falls back to the built-in beeps.
+        val chosen = sound?.takeIf { it.isNotBlank() } ?: Sounds.DEFAULT.id
+        player = play(attrs, chosen) ?: if (chosen != Sounds.DEFAULT.id) {
+            EventLog.add(this, "sound '$chosen' failed, falling back to built-in")
+            play(attrs, Sounds.DEFAULT.id)
+        } else null
         val vol = try { "${audio.getStreamVolume(AudioManager.STREAM_ALARM)}/${audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)}" } catch (_: Exception) { "?" }
         val took = System.currentTimeMillis() - startedAt
         EventLog.add(this, (if (player != null) "sound playing: built-in" else "sound FAILED, using beeps") + ", alarm volume $vol, ${took}ms after service start")

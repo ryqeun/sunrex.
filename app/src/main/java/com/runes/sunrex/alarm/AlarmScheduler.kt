@@ -18,7 +18,7 @@ class AlarmScheduler(private val context: Context) {
     fun schedule(alarm: Alarm) {
         if (!alarm.enabled) return cancel(alarm.id)
         val at = nextTrigger(alarm.hour, alarm.minute, alarm.days)
-        scheduleAt(alarm.id, at, alarm.label)
+        scheduleAt(alarm.id, at, alarm.label, alarm.sound)
     }
 
     fun scheduleTest(): Long {
@@ -75,7 +75,7 @@ class AlarmScheduler(private val context: Context) {
         StandbyService.update(context)
     }
 
-    private fun scheduleAt(id: Long, at: Long, label: String) {
+    private fun scheduleAt(id: Long, at: Long, label: String, sound: String = Sounds.DEFAULT.id) {
         val show = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -84,11 +84,11 @@ class AlarmScheduler(private val context: Context) {
         try {
             alarmManager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(at, show),
-                pending(id, AlarmReceiver.ACTION_RING, at, label)!!,
+                pending(id, AlarmReceiver.ACTION_RING, at, label, sound = sound)!!,
             )
             alarmManager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(at + BACKUP_DELAY_MS, show),
-                pending(id, AlarmReceiver.ACTION_BACKUP, at, label)!!,
+                pending(id, AlarmReceiver.ACTION_BACKUP, at, label, sound = sound)!!,
             )
             EventLog.add(context, "scheduled #$id for $time")
             prefs().edit().putInt(BOOT_COUNT, bootCount()).apply()
@@ -111,12 +111,13 @@ class AlarmScheduler(private val context: Context) {
         return ids.any { pending(it, AlarmReceiver.ACTION_RING, 0, "", PendingIntent.FLAG_NO_CREATE) == null }
     }
 
-    private fun pending(id: Long, action: String, at: Long, label: String, extraFlags: Int = 0): PendingIntent? {
+    private fun pending(id: Long, action: String, at: Long, label: String, extraFlags: Int = 0, sound: String = ""): PendingIntent? {
         val intent = Intent(context, AlarmReceiver::class.java)
             .setAction(action)
             .putExtra(EXTRA_ID, id)
             .putExtra(EXTRA_TRIGGER_AT, at)
             .putExtra(EXTRA_LABEL, label)
+            .putExtra(EXTRA_SOUND, sound)
         val code = (id * 2 + if (action == AlarmReceiver.ACTION_BACKUP) 1 else 0).toInt()
         return PendingIntent.getBroadcast(
             context, code, intent,
@@ -140,6 +141,7 @@ class AlarmScheduler(private val context: Context) {
         const val EXTRA_ID = "id"
         const val EXTRA_TRIGGER_AT = "trigger_at"
         const val EXTRA_LABEL = "label"
+        const val EXTRA_SOUND = "sound"
 
         /** Next time strictly after [now] that matches hour:minute and the day mask (0 = any day). */
         fun nextTrigger(hour: Int, minute: Int, days: Int, now: ZonedDateTime = ZonedDateTime.now()): Long {

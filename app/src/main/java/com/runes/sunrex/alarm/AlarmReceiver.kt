@@ -29,6 +29,7 @@ class AlarmReceiver : BroadcastReceiver() {
             i.putExtra(AlarmScheduler.EXTRA_ID, id)
                 .putExtra(AlarmScheduler.EXTRA_TRIGGER_AT, at)
                 .putExtra(AlarmScheduler.EXTRA_LABEL, label)
+                .putExtra(AlarmScheduler.EXTRA_SOUND, intent.getStringExtra(AlarmScheduler.EXTRA_SOUND))
         }
         try {
             ContextCompat.startForegroundService(context, extras(Intent(context, RingService::class.java)))

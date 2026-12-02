@@ -12,6 +12,8 @@ data class Alarm(
     val days: Int = 0,
     val label: String = "",
     val enabled: Boolean = true,
+    /** A [com.runes.sunrex.alarm.Sounds] built-in id, or a phone ringtone URI. */
+    val sound: String = "builtin:beeps",
 ) {
     val repeats: Boolean get() = days != 0
 }
