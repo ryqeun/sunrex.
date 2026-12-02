@@ -3,6 +3,7 @@ package com.runes.sunrex.alarm
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.os.PowerManager
 import androidx.test.core.app.ApplicationProvider
 import com.runes.sunrex.data.AppDatabase
 import org.junit.After
@@ -16,7 +17,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowMediaPlayer
-import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.shadows.util.DataSource
 
 @RunWith(RobolectricTestRunner::class)
@@ -45,11 +45,13 @@ class RingServiceTest {
         val c = Robolectric.buildService(RingService::class.java, ring(1, 60_000, "a")).create().startCommand(0, 1)
         assertTrue(RingState.ringing.value)
         assertEquals(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), audio.getStreamVolume(AudioManager.STREAM_ALARM))
-        assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld)
+        val lock = RingService::class.java.getDeclaredField("wakeLock").apply { isAccessible = true }
+            .get(c.get()) as PowerManager.WakeLock // the service's own ring lock, not the media player's
+        assertTrue(lock.isHeld)
 
         c.withIntent(stop()).startCommand(0, 2).destroy()
         assertFalse(RingState.ringing.value)
-        assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld)
+        assertFalse(lock.isHeld)
         assertEquals(1, audio.getStreamVolume(AudioManager.STREAM_ALARM))
     }
 
