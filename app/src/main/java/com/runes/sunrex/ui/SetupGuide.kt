@@ -63,7 +63,7 @@ private fun stepsFor(brand: String): Pair<String, List<Step>> = when (brand) {
 fun brandName(): String = stepsFor(Build.MANUFACTURER.lowercase()).first
 
 @Composable
-fun SetupGuide(onDone: () -> Unit) {
+fun SetupGuide(doneLabel: String = "Done, it rang", onDone: () -> Unit) {
     val context = LocalContext.current
     val (name, steps) = stepsFor(Build.MANUFACTURER.lowercase())
     Card(Modifier.fillMaxWidth()) {
@@ -78,7 +78,7 @@ fun SetupGuide(onDone: () -> Unit) {
                 if (step.open != null) OutlinedButton(onClick = { step.open.invoke(context) }) { Text(step.action ?: "Open") }
             }
             Text("${steps.size + 1}. Test it: tap \"Test alarm in 1 minute\", swipe Sunrex away, lock the phone. If it rings, you're set.")
-            Button(onClick = onDone) { Text("Done, it rang") }
+            Button(onClick = onDone) { Text(doneLabel) }
         }
     }
 }

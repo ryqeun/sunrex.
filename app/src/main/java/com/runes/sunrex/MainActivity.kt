@@ -10,6 +10,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import com.runes.sunrex.ui.AlarmListScreen
+import com.runes.sunrex.ui.FirstRun
+import com.runes.sunrex.ui.firstRunDone
+import com.runes.sunrex.ui.markFirstRunDone
 import com.runes.sunrex.ui.AlarmViewModel
 import com.runes.sunrex.ui.SettingsScreen
 import com.runes.sunrex.ui.SunrexTheme
@@ -22,7 +25,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             SunrexTheme {
                 var settings by rememberSaveable { mutableStateOf(false) }
-                if (settings) {
+                var firstRun by rememberSaveable { mutableStateOf(!firstRunDone(this)) }
+                if (firstRun) {
+                    FirstRun(
+                        onTest = { vm.scheduleTest() },
+                        onFinish = { markFirstRunDone(this); firstRun = false },
+                    )
+                } else if (settings) {
                     BackHandler { settings = false }
                     SettingsScreen(onBack = { settings = false })
                 } else {
