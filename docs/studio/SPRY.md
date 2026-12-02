@@ -22,12 +22,13 @@ Product mascots like Sunrex are his employees.
 ## Approved images
 | File | Use |
 |---|---|
+| `osric-character-sheet.png` | **Master reference**: front, side, back + 8 poses. Attach to every Osric prompt. (The "pat" pose shows a cat instead of Sunrex; fix pending) |
 | `osric-pfp.png` | Spry profile picture: Osric peering over crooked glasses, holding a gold stopwatch ("you're late") |
 | `spry-crest-logo.png` | Spry crest logo: Osric jumping, "SPRY" on top, "SINCE FOREVER" below (no "EST." year on purpose) |
 | `osric-pfp-rejected-ai-look.png` | Rejected: glow, smooth shading and the generic pointing pose looked AI-made |
 
 ## Known fixes / to do
-- No Osric character sheet yet. Make one from `osric-pfp.png` before any animation or memes, so he stays consistent.
+- Character sheet done Dec 2. Open fix: the "patting Sunrex" pose drew a cat. Redo that one pose with the Sunrex model sheet attached.
 - The crest's Osric is smoother than the pfp style and wears brown trousers (not in the palette). Fine for a logo;
   if redrawn, use the pfp's rougher line and maroon or cream trousers.
 - The Sunrex pfp still has the soft glow that reads as AI; a flat-background version would match Osric's.
