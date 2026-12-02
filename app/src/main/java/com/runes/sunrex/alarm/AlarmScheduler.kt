@@ -62,12 +62,38 @@ class AlarmScheduler(private val context: Context) {
     fun cancel(id: Long) {
         alarmManager.cancel(pending(id, AlarmReceiver.ACTION_RING, 0, "")!!)
         alarmManager.cancel(pending(id, AlarmReceiver.ACTION_BACKUP, 0, "")!!)
+        prefs().edit().remove("$AT$id").remove("$LABEL$id").apply()
     }
 
+    /** Any alarm we set that came due and never rang gets one "you missed it" notification. */
+    private fun reportMissed(cause: String?) {
+        val p = prefs()
+        val now = System.currentTimeMillis()
+        val rebooted = bootCount() != p.getInt(BOOT_COUNT, -1)
+        p.all.keys.filter { it.startsWith(AT) }.forEach { key ->
+            val id = key.removePrefix(AT).toLongOrNull() ?: return@forEach
+            val at = p.getLong(key, 0)
+            if (now < at + BACKUP_DELAY_MS + 60_000 || RingLog.hasStarted(context, id, at)) return@forEach
+            val why = when {
+                rebooted -> "the phone was off or restarted"
+                cause == "TIME_SET" || cause == "TIMEZONE_CHANGED" -> "the clock or time zone changed"
+                alarmsErasedFlag -> "the phone force-closed Sunrex"
+                else -> "the phone never delivered it"
+            }
+            val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))
+            EventLog.add(context, "MISSED #$id at $time: $why")
+            MissedNotice.show(context, id, time, p.getString("$LABEL$id", "").orEmpty(), why)
+            p.edit().remove(key).apply()
+        }
+    }
+    private var alarmsErasedFlag = false
+
     /** [detectKill] is false after an app update, which may drop alarms legitimately. */
-    suspend fun rescheduleAll(detectKill: Boolean = true) {
+    suspend fun rescheduleAll(detectKill: Boolean = true, cause: String? = null) {
         // Alarms gone without a reboot since we set them = the phone force-stopped Sunrex.
-        if (detectKill && alarmsErased() && bootCount() == prefs().getInt(BOOT_COUNT, -1)) {
+        alarmsErasedFlag = detectKill && alarmsErased() && bootCount() == prefs().getInt(BOOT_COUNT, -1)
+        reportMissed(cause)
+        if (alarmsErasedFlag) {
             EventLog.add(context, "alarms were ERASED without a reboot: the phone force-stopped Sunrex")
             prefs().edit().putBoolean(KILLED, true).apply()
         }
@@ -92,6 +118,7 @@ class AlarmScheduler(private val context: Context) {
                 pending(id, AlarmReceiver.ACTION_BACKUP, at, label, sound = sound)!!,
             )
             EventLog.add(context, "scheduled #$id for $time")
+            prefs().edit().putLong("$AT$id", at).putString("$LABEL$id", label).apply()
             prefs().edit().putInt(BOOT_COUNT, bootCount()).apply()
         } catch (e: SecurityException) {
             // Exact-alarm permission revoked (Android 12). Settings screen shows the fix.
@@ -135,6 +162,8 @@ class AlarmScheduler(private val context: Context) {
         private const val PREFS = "scheduler"
         private const val TEST_AT = "test_at"
         private const val BOOT_COUNT = "boot_count"
+        private const val AT = "at_"
+        private const val LABEL = "label_"
         private const val KILLED = "killed"
 
         fun pendingTest(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(TEST_AT, 0)
