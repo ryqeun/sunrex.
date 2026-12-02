@@ -9,12 +9,15 @@ in memes, ads and short animations.
 | File | What it is | Status |
 |---|---|---|
 | `02-model-sheet.png` | Front, 3/4, side, back, height chart, close-ups of eye, teeth, arm, foot | **Master reference.** Attach to every new image prompt. |
-| `03-expressions-a-dry-light.png` | 12 faces: deadpan, side-eye, smug, fake innocent, happy, proud, confused, slow blink, embarrassed, yawn, giggle, "really?" | Official |
+| `03-expressions-a-dry-light.png` | 12 faces: deadpan, side-eye, smug, fake innocent, happy, proud (arms on hips), confused (with ?), slow blink, embarrassed, yawn, giggle, "really?" | Official (Dec 2 fix) |
+| `03-old-expressions-a.png` | Before the proud/confused fix | Archive |
 | `04-expressions-b-dark-absurd.png` | 12 faces: unhinged roar, maniacal laugh, scheming, thousand-yard stare, panic, sobbing, betrayed, villain smirk, twitch smile, soul leaving body, menacing stare from dark, gremlin glee | Official |
-| `05-poses-actions.png` | 12 full-body poses for animation | Official |
+| `05-poses-actions.png` | 12 full-body poses for animation | Official, but use `05b` for the 3 prop poses |
+| `05b-poses-props-fixed.png` | Phone, sitting with phone, mug: arms kept tiny | Official (Dec 2 fix) |
 | `06-style-modes.png` | The 5 style modes side by side | Official |
 | `07-pfp.png` | Profile picture: deadpan stare, raised brow, maroon background, gold glow | Official |
-| `08-banner.png` | Banner: style-mode lineup, big roar in the middle, SUNREX wordmark + tagline | Official (needs resize, see Known fixes) |
+| `08-banner.png` | First banner, about 2.5:1 | Archive |
+| `09-banner-16x9-draft.png` | 16:9 banner, all 5 modes incl. Gross-up | Draft: good for the X crop; for YouTube the content must shrink into the centre band (Known fixes) |
 | `01-sheet-v2-original.png` | First meme-style sheet that set the look | Archive |
 | `00-retired-cute-v0.png` | First cute version | **Retired.** Too cute. Do not use. |
 
@@ -170,4 +173,20 @@ Crop this banner to exactly 1500x500, keeping the SUNREX wordmark, tagline and t
 ```
 [STYLE LOCK]
 Make an Android app icon, 1024x1024: only Sunrex's head and the top of his tiny arms, front-facing, deadpan half-lidded stare with one brow raised, filling the centre 60% of the square. Flat solid maroon #6B1E2E background with a soft gold sunrise glow behind the head. Extra-thick outline, very simple shapes, no small details, readable at 48 px. No text, no rounded-corner frame.
+```
+
+## Fix status (Dec 2, 2026, after the first round)
+
+- Fix 2 arms: DONE (`05b-poses-props-fixed.png`).
+- Fix 3 Expressions A: DONE (`03-expressions-a-dry-light.png` replaced).
+- Fix 4a banner: half done. 16:9 with all 5 modes, but the wordmark top and the dinos' lower halves fall outside
+  YouTube's centre band (1546x423 of 2560x1440), so they get cut on desktop and phones. Needs Fix 4c.
+- Fix 4b X header: OK to crop from `09-banner-16x9-draft.png` now (everything fits a 3:1 strip).
+- Fix 1 back spikes: ChatGPT did not change it. Still open, low priority.
+- App icon vs pfp: same face and style, but a separate file. The icon is just the head, bigger and simpler, inside
+  Android's centre safe zone, with no body or arms near the edges. Make it in the design milestone.
+
+### Fix 4c: YouTube safe area (attach `09-banner-16x9-draft.png`)
+```
+Keep this exact banner art, colors and text, but scale the whole group (the SUNREX wordmark, the tagline and all six dinosaurs) down together so all of it fits inside a horizontal strip across the middle of the image: from 35% to 65% of the image height, and within the centre 60% of the width. Fill everything outside that strip with more of the same maroon night sky, stars, clouds and dark ground. Output 2560x1440. Spell the text exactly as it is now.
 ```
