@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.runes.sunrex.alarm.MathMission
 import com.runes.sunrex.alarm.Snooze
 import java.time.LocalTime
@@ -37,12 +39,13 @@ import com.runes.sunrex.alarm.clockText
 /** Math mission: solve [MathMission.PROBLEMS] sums to stop the alarm. */
 @Composable
 fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () -> Unit) {
-    var snoozing by remember { mutableStateOf(false) } // snoozing needs 1 sum, stopping needs all of them
+    // rememberSaveable: progress survives rotation, theme changes and the process being killed in the background.
+    var snoozing by rememberSaveable { mutableStateOf(false) } // snoozing needs 1 sum, stopping needs all of them
     val needed = if (snoozing) 1 else MathMission.PROBLEMS
-    var problem by remember { mutableStateOf(MathMission.next()) }
-    var solved by remember { mutableIntStateOf(0) }
-    var typed by remember { mutableStateOf("") }
-    var wrong by remember { mutableStateOf(false) }
+    var problem by rememberSaveable(stateSaver = ProblemSaver) { mutableStateOf(MathMission.next()) }
+    var solved by rememberSaveable { mutableIntStateOf(0) }
+    var typed by rememberSaveable { mutableStateOf("") }
+    var wrong by rememberSaveable { mutableStateOf(false) }
 
     fun submit() {
         if (MathMission.isCorrect(problem, typed)) {
@@ -115,3 +118,8 @@ fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () ->
         }
     }
 }
+
+private val ProblemSaver = listSaver<MathMission.Problem, Int>(
+    save = { listOf(it.a, it.b, if (it.plus) 1 else 0) },
+    restore = { MathMission.Problem(it[0], it[1], it[2] == 1) },
+)

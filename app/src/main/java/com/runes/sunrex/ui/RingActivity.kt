@@ -99,7 +99,7 @@ class RingActivity : ComponentActivity() {
             var waited by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { delay(3000); waited = true }
             val fallback = intent.hasExtra(AlarmScheduler.EXTRA_ID)
-            var seenRinging by remember { mutableStateOf(false) }
+            var seenRinging by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
             BackHandler { } // no escaping the mission
             SunrexTheme {
                 val ringing by RingState.ringing.collectAsState()

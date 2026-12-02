@@ -25,6 +25,18 @@ scenario_flow() {
   check "alarm sound playing" wait_for 10 sound_on
   check "mission screen on top" wait_for 15 ring_screen_top
   shot "ringing"
+  log "-- F21: mission progress survives rotation, dark mode and background process death --"
+  check "first sum solved" solve 1
+  adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
+  check "progress kept after rotation" wait_for 10 has_text "2/3"
+  adb shell cmd uimode night yes >/dev/null 2>&1; sleep 3
+  check "progress kept after dark mode" wait_for 10 has_text "2/3"
+  adb shell cmd uimode night no >/dev/null 2>&1; adb shell settings put system user_rotation 0; sleep 3
+  home; sleep 2; adb shell "kill -9 \$(pidof $P)"; sleep 2
+  check "ringing comes back after process death" wait_for 60 ringing
+  screen_off
+  check "mission screen back after process death" wait_for 40 ring_screen_top
+  note "progress kept after process death" has_text "2/3"
   check "mission solved" solve 3
   check "quiet after mission" wait_for 10 quiet
   screen_off; clock_plus 200
