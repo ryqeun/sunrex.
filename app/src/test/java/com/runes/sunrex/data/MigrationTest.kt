@@ -1,7 +1,6 @@
 package com.runes.sunrex.data
 
 import android.content.Context
-import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -31,6 +30,18 @@ data class AlarmV1(
 @Database(entities = [AlarmV1::class], version = 1, exportSchema = false)
 abstract class DbV1 : RoomDatabase() { abstract fun dao(): AlarmV1Dao }
 
+/** The alarms table as version 2 stored it (v1 + sound). */
+@Entity(tableName = "alarms")
+data class AlarmV2(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val hour: Int, val minute: Int, val days: Int, val label: String, val enabled: Boolean, val sound: String,
+)
+
+@Dao interface AlarmV2Dao { @Insert fun insert(a: AlarmV2) }
+
+@Database(entities = [AlarmV2::class], version = 2, exportSchema = false)
+abstract class DbV2 : RoomDatabase() { abstract fun dao(): AlarmV2Dao }
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MigrationTest {
@@ -56,6 +67,26 @@ class MigrationTest {
         with(alarms[1]) {
             assertEquals(listOf(23, 45, 0), listOf(hour, minute, days))
             assertEquals("", label); assertEquals(false, enabled)
+            assertEquals(listOf(0, 5, 0L), listOf<Any>(snoozeCount, snoozeMinutes, skipAt)) // v3 defaults
+        }
+    }
+
+    @Test
+    fun v2SoundsSurviveV3AndSnoozeStartsOff() = runBlocking {
+        val old = Room.databaseBuilder(context, DbV2::class.java, "sunrex.db").allowMainThreadQueries().build()
+        old.dao().insert(AlarmV2(hour = 6, minute = 30, days = 0b1100000, label = "Gym", enabled = true, sound = "builtin:siren"))
+        old.dao().insert(AlarmV2(hour = 8, minute = 15, days = 0, label = "", enabled = true, sound = "content://media/internal/audio/media/42"))
+        old.close()
+
+        val alarms = AppDatabase.get(context).alarmDao().getAll().sortedBy { it.id }
+        assertEquals(2, alarms.size)
+        assertEquals(listOf("builtin:siren", "content://media/internal/audio/media/42"), alarms.map { it.sound })
+        assertEquals(listOf("Gym", ""), alarms.map { it.label })
+        assertEquals(listOf(6 to 30, 8 to 15), alarms.map { it.hour to it.minute })
+        alarms.forEach {
+            assertEquals(0, it.snoozeCount)
+            assertEquals(5, it.snoozeMinutes)
+            assertEquals(0L, it.skipAt)
         }
     }
 }
