@@ -7,6 +7,11 @@ API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 adb root >/dev/null; sleep 3
 adb install -r "$APK" >/dev/null || exit 1
 [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+if [ "$API" -ge 34 ]; then
+  # Like a user who finished setup. Log the image's default first.
+  log "full-screen intent default: $(adb shell appops get $P USE_FULL_SCREEN_INTENT | tr -d '\r')"
+  adb shell appops set $P USE_FULL_SCREEN_INTENT allow
+fi
 log "API $API"
 
 scenario_flow() {
@@ -38,7 +43,9 @@ scenario_doze() {
   home; screen_off
   adb shell dumpsys battery unplug; adb shell dumpsys battery set level 5
   adb shell settings put global low_power 1; adb shell cmd power set-mode 1 >/dev/null 2>&1
-  adb shell dumpsys deviceidle enable >/dev/null; adb shell dumpsys deviceidle force-idle >/dev/null
+  adb shell dumpsys deviceidle enable >/dev/null
+  log "  force-idle: $( (adb shell dumpsys deviceidle force-idle deep 2>/dev/null || adb shell dumpsys deviceidle force-idle) | tr -d '\r' | head -2 | tr '\n' ' ')"
+  log "  deep state: $(adb shell dumpsys deviceidle get deep | tr -d '\r')"
   check "device in deep Doze" sh -c "adb shell dumpsys deviceidle get deep | grep -q IDLE"
   check "battery saver on" sh -c "adb shell settings get global low_power | grep -q 1"
   check "rings in Doze + saver" wait_for 200 ringing
@@ -53,31 +60,35 @@ scenario_doze() {
 }
 
 locked() { adb shell dumpsys user | grep -q "RUNNING_LOCKED"; }
-boot_wait() { adb wait-for-device; local t=240; while [ $t -gt 0 ]; do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; t=$((t - 3)); done; adb root >/dev/null; sleep 4; adb wait-for-device; sleep 6; }
+boot_wait() { # wait for the device to actually go down, then for a full boot
+  local d=60; while [ $d -gt 0 ] && adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 1; d=$((d - 1)); done
+  adb wait-for-device; local t=480; while [ $t -gt 0 ]; do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; t=$((t - 3)); done; adb root >/dev/null; sleep 4; adb wait-for-device; sleep 6; }
 
 scenario_reboot() {
   log "== A3: alarm set -> reboot -> rings, even before the first unlock =="
   open_app; hook CLEAR
   adb shell locksettings set-pin 1234 >/dev/null 2>&1 || adb shell cmd lock_settings set-pin 1234 >/dev/null 2>&1
-  hook ADD --ei inMinutes 4 --es label reboot
+  hook ADD --ei inMinutes $([ "$API" -lt 30 ] && echo 9 || echo 4) --es label reboot
   adb reboot; boot_wait
   if [ "$(adb shell getprop ro.crypto.type | tr -d '\r')" = file ] && locked; then
     log "  user is locked (file-based encryption): testing before-first-unlock"
-    check "re-armed from snapshot while locked" evlog_has "phone still locked: re-armed 1"
+    check "alarm re-armed while still locked" wait_for 30 armed
     LOCKED_TEST=1
   else
     log "  no locked state on this image; testing normal boot re-arm"
     LOCKED_TEST=0
   fi
-  check "rings after reboot" wait_for 300 ringing
+  check "rings after reboot" wait_for 600 ringing
   check "sound playing after reboot" wait_for 10 sound_on
-  check "mission screen on top after reboot" wait_for 20 ring_screen_top
+  check "mission screen on top after reboot" wait_for 30 ring_screen_top
   shot "reboot-ringing"
+  # UI inspection doesn't work before the first unlock: verify the PIN over adb (unlocks storage), then solve.
+  adb shell locksettings clear --old 1234 >/dev/null 2>&1 || adb shell cmd lock_settings clear --old 1234 >/dev/null 2>&1
+  sleep 6
+  [ "$LOCKED_TEST" = 1 ] && check "unlocked after PIN" sh -c "! adb shell dumpsys user | grep -q RUNNING_LOCKED"
   check "mission solved after reboot" solve 3
   check "quiet after mission (reboot)" wait_for 10 quiet
-  screen_on; adb shell input keyevent 82; sleep 1; adb shell input text 1234; adb shell input keyevent 66; sleep 8
   [ "$LOCKED_TEST" = 1 ] && check "one-time alarm switched off after unlock" wait_for 20 evlog_has "switched off one-time alarm"
-  adb shell locksettings clear --old 1234 >/dev/null 2>&1 || adb shell cmd lock_settings clear --old 1234 >/dev/null 2>&1
   hook CLEAR
 }
 

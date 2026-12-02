@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.EventLog
+import com.runes.sunrex.alarm.RingService
 import com.runes.sunrex.alarm.StandbyService
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
@@ -49,6 +50,8 @@ class E2eHooks : BroadcastReceiver() {
                         dao.getAll().forEach { scheduler.cancel(it.id); scheduler.cancel(AlarmScheduler.snoozeId(it.id)); dao.delete(it) }
                         scheduler.cancel(AlarmScheduler.TEST_ID)
                         scheduler.cancelWakeCheck()
+                        // Clean slate for the next scenario: stop anything still ringing.
+                        try { RingService.stop(c) } catch (_: Exception) {}
                     }
                 }
                 StandbyService.update(c)

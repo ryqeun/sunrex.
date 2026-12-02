@@ -23,9 +23,10 @@ wait_for() { local t=$1; shift; while [ "$t" -gt 0 ]; do "$@" && return 0; sleep
 ringing() { adb shell dumpsys activity services $P | grep -q 'RingService'; }
 quiet() { ! ringing; }
 quiet_for() { local t=$1; while [ "$t" -gt 0 ]; do ringing && return 1; sleep 2; t=$((t - 2)); done; return 0; }
-sound_on() { adb shell dumpsys audio | grep 'state:started' | grep -q 'USAGE_ALARM'; }
+sound_on() { adb shell dumpsys audio | grep 'state:started' | grep -qE 'USAGE_ALARM|usage=4 '; }
 ring_screen_top() { adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1 | grep -q 'RingActivity'; }
 hook() { local a=$1; shift; adb shell am broadcast -n $P/.E2eHooks -a com.runes.sunrex.e2e.$a "$@" >/dev/null; sleep 2; }
+armed() { adb shell dumpsys alarm | grep -q 'com.runes.sunrex.RING'; }
 evlog() { adb shell run-as $P cat /data/user_de/0/$P/files/events.log 2>/dev/null; adb shell run-as $P cat files/events.log 2>/dev/null; }
 evlog_has() { evlog | grep -q "$1"; }
 screen_off() { adb shell input keyevent KEYCODE_SLEEP; sleep 1; }
