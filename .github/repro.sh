@@ -17,14 +17,15 @@ solve_one() {
 }
 adb shell am start -W -n $P/.MainActivity; sleep 6
 tapat content-desc "Add alarm"; sleep 2; tapat text "Save"; sleep 2
-dump | grep -o 'text="07:00"' | head -1
+dump | grep -o 'text="0\?7:00[^"]*"' | head -1
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n $P/.MainActivity; sleep 6
-dump | grep -q 'text="07:00"' && echo "alarm survived upgrade: OK" || echo "ALARM LOST OR CRASH"
+T=$(dump | grep -o 'text="0\?7:00[^"]*"' | head -1 | sed 's/text="//; s/"$//')
+[ -n "$T" ] && echo "alarm survived upgrade ($T): OK" || echo "ALARM LOST OR CRASH"
 dump | grep -q 'force-closed' && echo "FALSE FORCE-CLOSE BANNER AFTER UPDATE" || echo "no false banner: OK"
 adb logcat -d -b crash | head -20
 echo "=== sound picker: switch the 07:00 alarm to Siren ==="
-tapat text "07:00"; sleep 2; tapat text "Siren"; sleep 1; tapat text "Save"; sleep 2
+tapat text "$T"; sleep 2; tapat text "Siren"; sleep 1; tapat text "Save"; sleep 2
 tapat text "Test alarm in 1 minute"; sleep 2
 adb shell input keyevent HOME; adb shell input keyevent 26
 sleep 65
