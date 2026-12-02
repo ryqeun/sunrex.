@@ -38,6 +38,19 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setEnabled(alarm: Alarm, enabled: Boolean) = save(alarm.copy(enabled = enabled))
 
+    /** Skip only the next ring of a repeating alarm; returns the skipped ring time. */
+    fun skipNext(alarm: Alarm): Long {
+        val next = AlarmScheduler.nextTrigger(alarm.hour, alarm.minute, alarm.days)
+        save(alarm.copy(skipAt = next))
+        EventLog.add(getApplication(), "skipping #${alarm.id} at ${java.util.Date(next)}")
+        return next
+    }
+
+    fun unskip(alarm: Alarm) {
+        save(alarm.copy(skipAt = 0))
+        EventLog.add(getApplication(), "un-skipped #${alarm.id}")
+    }
+
     fun delete(alarm: Alarm) = viewModelScope.launch {
         scheduler.cancel(alarm.id)
         dao.delete(alarm)

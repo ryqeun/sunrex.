@@ -37,6 +37,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,6 +59,8 @@ fun AlarmEditor(
     var days by remember { mutableIntStateOf(initial.days) }
     var label by remember { mutableStateOf(initial.label) }
     var sound by remember { mutableStateOf(initial.sound) }
+    var snoozeCount by remember { mutableIntStateOf(initial.snoozeCount) }
+    var snoozeMinutes by remember { mutableIntStateOf(initial.snoozeMinutes) }
     val context = LocalContext.current
     val preview = remember { mutableStateOf<MediaPlayer?>(null) }
     val scope = rememberCoroutineScope()
@@ -78,7 +81,7 @@ fun AlarmEditor(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = {
-                onSave(initial.copy(hour = time.hour, minute = time.minute, days = days, label = label.trim(), sound = sound, enabled = true))
+                onSave(initial.copy(hour = time.hour, minute = time.minute, days = days, label = label.trim(), sound = sound, snoozeCount = snoozeCount, snoozeMinutes = snoozeMinutes, enabled = true))
             }) { Text("Save") }
         },
         dismissButton = {
@@ -133,6 +136,25 @@ fun AlarmEditor(
                         )
                     }
                 }
+                Text("Snooze", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0, 1, 2, 3).forEach { n ->
+                        FilterChip(
+                            selected = snoozeCount == n, onClick = { snoozeCount = n },
+                            label = { Text(if (n == 0) "Off" else "$n") },
+                        )
+                    }
+                }
+                if (snoozeCount > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(5, 10).forEach { m ->
+                        FilterChip(selected = snoozeMinutes == m, onClick = { snoozeMinutes = m }, label = { Text("$m min") })
+                    }
+                }
+                Text(
+                    if (snoozeCount == 0) "No snoozing. Sunrex respects your ambition."
+                    else "Each snooze costs one sum. Stopping still needs the full mission.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it.take(40) },

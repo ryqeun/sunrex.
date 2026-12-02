@@ -58,3 +58,26 @@ class NextTriggerTest {
         assertEquals("23:59", clockText(23, 59, true))
     }
 }
+
+class SkipNextTest {
+    private fun at(s: String) = ZonedDateTime.of(java.time.LocalDateTime.parse(s), ZoneId.of("UTC"))
+    private val weekdays = 0b0011111
+
+    @Test fun skippingMondayRingsTuesday() { // Sat 2026-12-05; next weekday ring is Mon 12-07, skipped -> Tue 12-08
+        val now = at("2026-12-05T10:00")
+        val monday = AlarmScheduler.nextTrigger(7, 0, weekdays, now)
+        assertEquals("2026-12-08T07:00:00Z", Instant.ofEpochMilli(AlarmScheduler.nextRing(7, 0, weekdays, monday, now)).toString())
+    }
+
+    @Test fun staleSkipIsIgnored() { // a skip for a ring that already passed changes nothing
+        val now = at("2026-12-05T10:00")
+        val past = at("2026-12-01T07:00").toInstant().toEpochMilli()
+        assertEquals(AlarmScheduler.nextTrigger(7, 0, weekdays, now), AlarmScheduler.nextRing(7, 0, weekdays, past, now))
+    }
+
+    @Test fun oneTimeAlarmsCannotBeSkipped() {
+        val now = at("2026-12-05T06:00")
+        val t = AlarmScheduler.nextTrigger(7, 0, 0, now)
+        assertEquals(t, AlarmScheduler.nextRing(7, 0, 0, t, now))
+    }
+}

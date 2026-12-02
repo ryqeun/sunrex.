@@ -5,6 +5,11 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -65,7 +70,7 @@ fun daysText(days: Int): String = when (days) {
         .filterIndexed { i, _ -> days and (1 shl i) != 0 }.joinToString(" ")
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
     val context = LocalContext.current
@@ -152,7 +157,17 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                 )
             }
             items(alarms, key = { it.id }) { alarm ->
-                AlarmRow(alarm, onClick = { editing = alarm }, onToggle = { vm.setEnabled(alarm, it) })
+                AlarmRow(
+                    alarm, onClick = { editing = alarm }, onToggle = { vm.setEnabled(alarm, it) },
+                    onSkip = {
+                        val at = vm.skipNext(alarm)
+                        scope.launch {
+                            val r = snackbar.showSnackbar("Skipping ${dayName(at)}. Enjoy the lie-in.", actionLabel = "Undo")
+                            if (r == SnackbarResult.ActionPerformed) vm.unskip(alarm)
+                        }
+                    },
+                    onUnskip = { vm.unskip(alarm) },
+                )
             }
         }
     }
@@ -164,7 +179,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
             onSave = {
                 vm.save(it)
                 editing = null
-                val inMs = AlarmScheduler.nextTrigger(it.hour, it.minute, it.days) - System.currentTimeMillis()
+                val inMs = AlarmScheduler.nextRing(it.hour, it.minute, it.days, it.skipAt) - System.currentTimeMillis()
                 scope.launch { snackbar.showSnackbar(ringsIn(inMs)) }
                 if (!notifOk && Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             },
@@ -183,10 +198,15 @@ private fun Banner(text: String, action: String, onClick: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> Unit) {
+private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> Unit, onSkip: () -> Unit, onUnskip: () -> Unit) {
     val is24 = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    var menu by remember { mutableStateOf(false) }
+    val skipping = alarm.enabled && alarm.repeats && alarm.skipAt > System.currentTimeMillis() &&
+        alarm.skipAt == AlarmScheduler.nextTrigger(alarm.hour, alarm.minute, alarm.days)
+    Box {
+    Card(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu = true })) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -196,8 +216,21 @@ private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> U
                 )
                 val sub = listOf(alarm.label, daysText(alarm.days)).filter { it.isNotBlank() }.joinToString(" · ")
                 Text(sub, style = MaterialTheme.typography.bodyMedium)
+                if (skipping) Text("Skipping ${dayName(alarm.skipAt)}", color = Gold, style = MaterialTheme.typography.bodyMedium)
             }
             Switch(checked = alarm.enabled, onCheckedChange = onToggle)
         }
     }
+    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        when {
+            skipping -> DropdownMenuItem(text = { Text("Don't skip ${dayName(alarm.skipAt)}") }, onClick = { menu = false; onUnskip() })
+            alarm.enabled && alarm.repeats -> DropdownMenuItem(text = { Text("Skip next ring") }, onClick = { menu = false; onSkip() })
+            else -> DropdownMenuItem(text = { Text("Skip works on repeating alarms") }, onClick = { menu = false }, enabled = false)
+        }
+    }
+    }
 }
+
+private fun dayName(at: Long): String =
+    java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).dayOfWeek
+        .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
