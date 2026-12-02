@@ -1,0 +1,61 @@
+package com.runes.sunrex.data
+
+import android.content.Context
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The alarms table exactly as version 1 of the app stored it. */
+@Entity(tableName = "alarms")
+data class AlarmV1(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val hour: Int, val minute: Int, val days: Int, val label: String, val enabled: Boolean,
+)
+
+@Dao interface AlarmV1Dao { @Insert fun insert(a: AlarmV1) }
+
+@Database(entities = [AlarmV1::class], version = 1, exportSchema = false)
+abstract class DbV1 : RoomDatabase() { abstract fun dao(): AlarmV1Dao }
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class MigrationTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Before fun clean() { AppDatabase.resetForTest(); context.deleteDatabase("sunrex.db") }
+    @After fun close() = AppDatabase.resetForTest()
+
+    @Test
+    fun v1AlarmsSurviveEveryUpgradeWithAllFields() = runBlocking {
+        val old = Room.databaseBuilder(context, DbV1::class.java, "sunrex.db").allowMainThreadQueries().build()
+        old.dao().insert(AlarmV1(hour = 7, minute = 0, days = 0b0011111, label = "Work", enabled = true))
+        old.dao().insert(AlarmV1(hour = 23, minute = 45, days = 0, label = "", enabled = false))
+        old.close()
+
+        val alarms = AppDatabase.get(context).alarmDao().getAll().sortedBy { it.id }
+        assertEquals(2, alarms.size)
+        with(alarms[0]) {
+            assertEquals(listOf(7, 0, 0b0011111), listOf(hour, minute, days))
+            assertEquals("Work", label); assertEquals(true, enabled)
+            assertEquals("builtin:beeps", sound) // added in v2 with a safe default
+        }
+        with(alarms[1]) {
+            assertEquals(listOf(23, 45, 0), listOf(hour, minute, days))
+            assertEquals("", label); assertEquals(false, enabled)
+        }
+    }
+}

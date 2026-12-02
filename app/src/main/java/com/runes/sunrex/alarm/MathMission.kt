@@ -11,6 +11,9 @@ object MathMission {
         val text get() = "$a ${if (plus) "+" else "−"} $b"
     }
 
+    /** What the keypad typed vs. the answer; anything that isn't the number is wrong. */
+    fun isCorrect(problem: Problem, typed: String): Boolean = typed.toIntOrNull() == problem.answer
+
     fun next(random: Random = Random.Default): Problem {
         val plus = random.nextBoolean()
         val a = random.nextInt(10, 90)

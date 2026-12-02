@@ -20,6 +20,12 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Tests only: forget the open instance so the next [get] re-opens (and migrates) the file. */
+        internal fun resetForTest() {
+            instance?.close()
+            instance = null
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(

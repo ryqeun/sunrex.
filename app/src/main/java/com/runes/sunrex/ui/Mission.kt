@@ -40,7 +40,7 @@ fun Mission(label: String, onSolved: () -> Unit) {
     var wrong by remember { mutableStateOf(false) }
 
     fun submit() {
-        if (typed.toIntOrNull() == problem.answer) {
+        if (MathMission.isCorrect(problem, typed)) {
             solved++
             wrong = false
             if (solved >= MathMission.PROBLEMS) return onSolved()

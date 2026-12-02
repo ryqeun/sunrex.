@@ -17,3 +17,19 @@ class MathMissionTest {
         }
     }
 }
+
+class MathAnswerCheckTest {
+    @Test
+    fun onlyTheExactNumberIsCorrect() {
+        val p = MathMission.Problem(45, 29, true)
+        assertTrue(MathMission.isCorrect(p, "74"))
+        assertTrue(MathMission.isCorrect(p, "074"))
+        org.junit.Assert.assertFalse(MathMission.isCorrect(p, "75"))
+        org.junit.Assert.assertFalse(MathMission.isCorrect(p, ""))
+        org.junit.Assert.assertFalse(MathMission.isCorrect(MathMission.Problem(50, 20, false), "70"))
+        assertTrue(MathMission.isCorrect(MathMission.Problem(50, 20, false), "30"))
+    }
+
+    @Test
+    fun missionIsAlwaysThreeProblems() = assertEquals(3, MathMission.PROBLEMS)
+}
