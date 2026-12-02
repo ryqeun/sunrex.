@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.ToneGenerator
@@ -132,22 +133,45 @@ class RingService : Service() {
         }
     }
 
-    private fun play(attrs: AudioAttributes, id: String): MediaPlayer? = try {
-        MediaPlayer().apply {
-            setAudioAttributes(attrs)
+    private fun play(attrs: AudioAttributes, id: String): MediaPlayer? {
+        val mp = MediaPlayer()
+        return try {
+            mp.setAudioAttributes(attrs)
             val builtIn = Sounds.builtIn(id)
             if (builtIn != null) {
-                resources.openRawResourceFd(builtIn.res).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+                resources.openRawResourceFd(builtIn.res).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             } else {
-                setDataSource(this@RingService, android.net.Uri.parse(id))
+                mp.setDataSource(this, android.net.Uri.parse(id))
             }
-            isLooping = true
-            setVolume(RAMP_START, RAMP_START)
-            prepare()
-            start()
+            mp.isLooping = true
+            mp.setVolume(RAMP_START, RAMP_START)
+            mp.prepare()
+            // A file with no audio "plays" silently: treat it as a failure.
+            if (mp.duration <= 0) throw IllegalStateException("no audio in $id")
+            mp.start()
+            playing = id
+            mp
+        } catch (_: Exception) {
+            mp.release()
+            null
         }
-    } catch (_: Exception) {
-        null
+    }
+
+    private var playing = ""
+
+    private var focus: AudioFocusRequest? = null
+
+    /** Alarm audio focus while ringing; never pause for other apps. */
+    private fun requestFocus(attrs: AudioAttributes) {
+        if (focus != null) return
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attrs)
+            .setWillPauseWhenDucked(false)
+            .setOnAudioFocusChangeListener { change -> EventLog.add(this, "audio focus changed: $change (still ringing)") }
+            .build()
+        val r = getSystemService(AudioManager::class.java).requestAudioFocus(req)
+        focus = req
+        if (r != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) EventLog.add(this, "audio focus not granted ($r), ringing anyway")
     }
 
     /** Once per ringing session: keep the CPU awake and make sure the alarm is loud enough. */
@@ -188,15 +212,21 @@ class RingService : Service() {
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        // Chosen sound first; a phone ringtone that fails falls back to the built-in beeps.
-        val chosen = sound?.takeIf { it.isNotBlank() } ?: Sounds.DEFAULT.id
-        player = play(attrs, chosen) ?: if (chosen != Sounds.DEFAULT.id) {
-            EventLog.add(this, "sound '$chosen' failed, falling back to built-in")
-            play(attrs, Sounds.DEFAULT.id)
-        } else null
+        requestFocus(attrs)
+        // Chosen sound first; anything that fails (gone, unreadable, storage locked) falls back to built-in beeps.
+        val plan = Sounds.plan(sound, DeviceStorage.isUnlocked(this))
+        if (plan.first() != (sound?.takeIf { it.isNotBlank() } ?: Sounds.DEFAULT.id)) {
+            EventLog.add(this, "phone still locked: using the built-in sound instead of '$sound'")
+        }
+        player = null
+        for (candidate in plan) {
+            player = play(attrs, candidate)
+            if (player != null) break
+            EventLog.add(this, "sound '$candidate' failed")
+        }
         val vol = try { "${audio.getStreamVolume(AudioManager.STREAM_ALARM)}/${audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)}" } catch (_: Exception) { "?" }
         val took = System.currentTimeMillis() - startedAt
-        EventLog.add(this, (if (player != null) "sound playing: built-in" else "sound FAILED, using beeps") + ", alarm volume $vol, ${took}ms after service start")
+        EventLog.add(this, (if (player != null) "sound playing: $playing" else "sound FAILED, using beeps") + ", alarm volume $vol, ${took}ms after service start")
         if (player == null) {
             // No usable ringtone on this phone: fall back to a built-in beep.
             tone = try { ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME) } catch (_: Exception) { null }
@@ -275,6 +305,7 @@ class RingService : Service() {
         handler.removeCallbacksAndMessages(null)
         getSystemService(NotificationManager::class.java).cancel(COME_BACK_ID)
         stopSound()
+        focus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
         if (savedVolume >= 0) {
             try {
                 getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, savedVolume, 0)
