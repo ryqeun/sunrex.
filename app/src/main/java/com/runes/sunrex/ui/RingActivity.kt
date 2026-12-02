@@ -44,9 +44,13 @@ import java.time.format.DateTimeFormatter
 
 /** Full-screen ringing screen, shown over the lock screen. */
 class RingActivity : ComponentActivity() {
+    // Same screen instance is reused when the alarm re-rings after a missed wake check.
+    private var check by mutableStateOf(false)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        check = intent.getBooleanExtra(EXTRA_CHECK, false)
     }
 
     override fun onResume() {
@@ -77,10 +81,7 @@ class RingActivity : ComponentActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        if (intent.getBooleanExtra(EXTRA_CHECK, false)) {
-            setContent { SunrexTheme { WakeCheck() } }
-            return
-        }
+        check = intent.getBooleanExtra(EXTRA_CHECK, false)
         setContent {
             var waited by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { delay(3000); waited = true }
@@ -91,11 +92,12 @@ class RingActivity : ComponentActivity() {
                 val ringing by RingState.ringing.collectAsState()
                 val label by RingState.label.collectAsState()
                 // In fallback mode the notification is ringing, so stay until the mission is done.
-                LaunchedEffect(ringing, waited) {
-                    if (ringing) seenRinging = true
-                    else if (seenRinging || (waited && !fallback)) finish()
+                LaunchedEffect(ringing, waited, check) {
+                    if (ringing) { seenRinging = true; check = false }
+                    else if (!check && (seenRinging || (waited && !fallback))) finish()
                 }
-                Mission(label) {
+                // Ringing always means the mission, even if this screen opened as a wake check.
+                if (check && !ringing) WakeCheck() else Mission(label) {
                     EventLog.add(this, "mission solved")
                     getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
                     if (RingState.ringing.value) RingService.stop(this)
