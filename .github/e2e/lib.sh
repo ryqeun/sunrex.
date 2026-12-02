@@ -79,7 +79,8 @@ for m in re.finditer(r"<node [^>]*>", xml):
     label = text or desc
     if not label and "class=\"android.view.View\"" in n and (x2 - x1) > 900: continue  # full-width containers
     problems = ([] if label else ["no label"]) + ([f"{x2-x1}x{y2-y1}px"] if min(x2 - x1, y2 - y1) < mn else [])
-    if problems: print(f"  {label or n[:80]}: {\", \".join(problems)}")
+    sep = chr(44) + chr(32)
+    if problems: print("  " + (label or n[:80]) + ": " + sep.join(problems))
 ' "$min")
   [ -n "$bad" ] && { log "  a11y issues on $1:"; echo "$bad"; }
   [ -z "$bad" ]
