@@ -37,7 +37,7 @@ scenario_flow() {
   screen_off
   check "mission screen back after process death" wait_for 40 ring_screen_top
   note "progress kept after process death" has_text "2/3"
-  check "mission solved" solve 3
+  check "mission solved" solve_rest
   check "quiet after mission" wait_for 10 quiet
   screen_off; clock_plus 200
   check "Still up? shown" wait_for 40 has_text "Still up?"

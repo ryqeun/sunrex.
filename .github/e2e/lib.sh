@@ -61,3 +61,6 @@ solve() { # solve N sums on the mission keypad
     sleep 1
   done
 }
+solve_rest() { # solve whatever is left (progress may or may not have been restored)
+  for _ in 1 2 3; do ui | grep -q 'text="[0-9]* [+−] [0-9]* ="' || return 0; solve 1 || return 1; done
+}
