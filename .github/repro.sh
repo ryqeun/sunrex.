@@ -19,21 +19,24 @@ adb shell input keyevent HOME; adb shell input keyevent 26
 sleep 65
 echo "=== A: ringing, top activity ==="
 adb shell dumpsys activity activities | grep topResumedActivity | head -1
-adb shell input keyevent 82; sleep 2   # wake/unlock swipe keyguard
 echo "--- wrong answer first ---"; typeans 1
 dump | grep -o 'Wrong[^"]*' | head -1
 solve_one; solve_one; solve_one
 sleep 2
 adb shell dumpsys activity services $P | grep -E "RingService" || echo "RingService stopped: OK"
+adb shell input keyevent 26  # back to sleep, screen off
 echo "=== B: ignore wake check, expect re-ring ==="
 sleep 190
 adb shell dumpsys activity activities | grep topResumedActivity | head -1
 sleep 75
 adb shell dumpsys activity services $P | grep -q RingService && echo "RE-RING ACTIVE: OK" || echo "NO RE-RING"
-adb shell input keyevent 82; sleep 2
+adb shell dumpsys activity activities | grep topResumedActivity | head -1
 solve_one; solve_one; solve_one
+sleep 2; adb shell input keyevent 26
 echo "=== C: confirm the next wake check ==="
 sleep 190
+adb shell dumpsys activity activities | grep topResumedActivity | head -1
 tapat text "I'm up, I swear"; sleep 2
+sleep 65; adb shell dumpsys activity services $P | grep -q RingService && echo "RANG AGAIN AFTER CONFIRM: BAD" || echo "no re-ring after confirm: OK"
 adb shell run-as $P cat files/events.log
 adb logcat -d -b crash
