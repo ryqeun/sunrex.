@@ -2,21 +2,21 @@ package com.runes.sunrex
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import com.runes.sunrex.ui.AlarmListScreen
-import com.runes.sunrex.ui.FirstRun
-import com.runes.sunrex.ui.firstRunDone
-import com.runes.sunrex.ui.markFirstRunDone
 import com.runes.sunrex.ui.AlarmViewModel
+import com.runes.sunrex.ui.FirstRun
 import com.runes.sunrex.ui.SettingsScreen
 import com.runes.sunrex.ui.SunrexTheme
+import com.runes.sunrex.ui.firstRunDone
+import com.runes.sunrex.ui.markFirstRunDone
 
 class MainActivity : ComponentActivity() {
     private val vm: AlarmViewModel by viewModels()
@@ -31,7 +31,10 @@ class MainActivity : ComponentActivity() {
                 if (firstRun) {
                     FirstRun(
                         onTest = { vm.scheduleTest() },
-                        onFinish = { markFirstRunDone(this); firstRun = false },
+                        onFinish = {
+                            markFirstRunDone(this)
+                            firstRun = false
+                        }
                     )
                 } else if (settings) {
                     BackHandler { settings = false }

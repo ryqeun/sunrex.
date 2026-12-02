@@ -1,6 +1,5 @@
 package com.runes.sunrex.alarm
 
-import com.runes.sunrex.R
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -8,6 +7,7 @@ import android.content.Intent
 import android.provider.Settings
 import android.util.Log
 import com.runes.sunrex.MainActivity
+import com.runes.sunrex.R
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
 import java.time.ZonedDateTime
@@ -33,8 +33,14 @@ class AlarmScheduler(private val context: Context) {
             val id = key.removePrefix(AT).toLongOrNull() ?: return@forEach
             val at = p.getLong(key, 0)
             if (at <= now) return@forEach // passed while the phone was off: reported as missed after unlock
-            scheduleAt(id, at, p.getString("$LABEL$id", "").orEmpty(), p.getString("$SOUND$id", null) ?: Sounds.DEFAULT.id,
-                Snooze.parse(p.getString("$SNZ$id", null)), rememberBoot = false)
+            scheduleAt(
+                id,
+                at,
+                p.getString("$LABEL$id", "").orEmpty(),
+                p.getString("$SOUND$id", null) ?: Sounds.DEFAULT.id,
+                Snooze.parse(p.getString("$SNZ$id", null)),
+                rememberBoot = false
+            )
             n++
         }
         EventLog.add(context, "phone still locked: re-armed $n alarm(s) from snapshot")
@@ -46,8 +52,14 @@ class AlarmScheduler(private val context: Context) {
         val days = p.getInt("$DAYS$id", -1)
         val hm = p.getInt("$HM$id", -1)
         when {
-            days > 0 && hm >= 0 -> scheduleAt(id, nextTrigger(hm / 60, hm % 60, days), p.getString("$LABEL$id", "").orEmpty(),
-                p.getString("$SOUND$id", null) ?: Sounds.DEFAULT.id, Snooze.parse(p.getString("$SNZ$id", null)).copy(used = 0))
+            days > 0 && hm >= 0 -> scheduleAt(
+                id,
+                nextTrigger(hm / 60, hm % 60, days),
+                p.getString("$LABEL$id", "").orEmpty(),
+                p.getString("$SOUND$id", null) ?: Sounds.DEFAULT.id,
+                Snooze.parse(p.getString("$SNZ$id", null)).copy(used = 0)
+            )
+
             days == 0 -> { // one-time: switch it off in the database once the phone is unlocked
                 p.edit().putBoolean("$DISABLE$id", true).apply()
                 cancel(id)
@@ -107,14 +119,17 @@ class AlarmScheduler(private val context: Context) {
     }
 
     private fun wakeCheckIntent() = PendingIntent.getBroadcast(
-        context, WAKE_CHECK_CODE,
+        context,
+        WAKE_CHECK_CODE,
         Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_WAKE_CHECK),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
     private fun showIntent() = PendingIntent.getActivity(
-        context, 0, Intent(context, MainActivity::class.java),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        context,
+        0,
+        Intent(context, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
     fun cancel(id: Long) {
@@ -162,23 +177,22 @@ class AlarmScheduler(private val context: Context) {
         StandbyService.update(context)
     }
 
-    private fun scheduleAt(
-        id: Long, at: Long, label: String, sound: String = Sounds.DEFAULT.id, snooze: Snooze = Snooze.NONE,
-        rememberBoot: Boolean = true,
-    ) {
+    private fun scheduleAt(id: Long, at: Long, label: String, sound: String = Sounds.DEFAULT.id, snooze: Snooze = Snooze.NONE, rememberBoot: Boolean = true) {
         val show = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            context,
+            0,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val time = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(at))
         try {
             alarmManager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(at, show),
-                pending(id, AlarmReceiver.ACTION_RING, at, label, sound = sound, snooze = snooze)!!,
+                pending(id, AlarmReceiver.ACTION_RING, at, label, sound = sound, snooze = snooze)!!
             )
             alarmManager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(at + BACKUP_DELAY_MS, show),
-                pending(id, AlarmReceiver.ACTION_BACKUP, at, label, sound = sound, snooze = snooze)!!,
+                pending(id, AlarmReceiver.ACTION_BACKUP, at, label, sound = sound, snooze = snooze)!!
             )
             EventLog.add(context, "scheduled #$id for $time")
             prefs().edit().putLong("$AT$id", at).putString("$LABEL$id", label).putString("$SOUND$id", sound)
@@ -204,7 +218,13 @@ class AlarmScheduler(private val context: Context) {
     }
 
     private fun pending(
-        id: Long, action: String, at: Long, label: String, extraFlags: Int = 0, sound: String = "", snooze: Snooze = Snooze.NONE,
+        id: Long,
+        action: String,
+        at: Long,
+        label: String,
+        extraFlags: Int = 0,
+        sound: String = "",
+        snooze: Snooze = Snooze.NONE
     ): PendingIntent? {
         val intent = Intent(context, AlarmReceiver::class.java)
             .setAction(action)
@@ -215,14 +235,17 @@ class AlarmScheduler(private val context: Context) {
             .also { snooze.putInto(it) }
         val code = (id * 2 + if (action == AlarmReceiver.ACTION_BACKUP) 1 else 0).toInt()
         return PendingIntent.getBroadcast(
-            context, code, intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT or extraFlags,
+            context,
+            code,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT or extraFlags
         )
     }
 
     companion object {
         const val TEST_ID = -1L
-        fun snoozeId(alarmId: Long) = -1_000_000L - alarmId
+        private const val SNOOZE_ID_BASE = -1_000_000L // far below the real (positive) and special (-1, -2) ids
+        fun snoozeId(alarmId: Long) = SNOOZE_ID_BASE - alarmId
 
         /** Next ring time, passing over the one ring the user chose to skip (repeating alarms only). */
         fun nextRing(hour: Int, minute: Int, days: Int, skipAt: Long, now: ZonedDateTime = ZonedDateTime.now()): Long {

@@ -9,12 +9,16 @@ object RingState {
     var alarmId = 0L
     var sound: String = ""
     var snooze: Snooze = Snooze.NONE
+
     /** Bumped for every new ring, so the mission screen starts fresh for a queued alarm. */
     val serial = MutableStateFlow(0)
+
     /** Alarms waiting behind the current ring. */
     @Volatile var queued = 0
+
     /** True while the ring/mission screen is on screen. */
     @Volatile var screenVisible = false
+
     /** Set just before the mission stops the alarm, so the watchdog doesn't pull the screen back. */
     @Volatile var dismissing = false
 }

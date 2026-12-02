@@ -14,11 +14,13 @@ import kotlinx.coroutines.launch
 class RescheduleReceiver : BroadcastReceiver() {
     private companion object {
         val SYSTEM_ACTIONS = setOf(
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED
         )
     }
-
 
     override fun onReceive(context: Context, intent: Intent) {
         val result = goAsync()
@@ -29,7 +31,7 @@ class RescheduleReceiver : BroadcastReceiver() {
                 EventLog.add(context, "reschedule after ${intent.action?.substringAfterLast('.')}")
                 AlarmScheduler(context).rescheduleAll(
                     detectKill = intent.action != Intent.ACTION_MY_PACKAGE_REPLACED,
-                    cause = intent.action?.substringAfterLast('.'),
+                    cause = intent.action?.substringAfterLast('.')
                 )
             } finally {
                 result.finish()

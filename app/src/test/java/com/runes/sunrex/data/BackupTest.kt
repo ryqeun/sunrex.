@@ -22,7 +22,11 @@ import org.xmlpull.v1.XmlPullParser
 class BackupTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    @Before fun clean() { AppDatabase.reset(); context.deleteDatabase("sunrex.db") }
+    @Before fun clean() {
+        AppDatabase.reset()
+        context.deleteDatabase("sunrex.db")
+    }
+
     @After fun close() = AppDatabase.reset()
 
     /** All <include>/<exclude> rules in a backup XML as "tag domain path". */

@@ -17,7 +17,10 @@ object MissedNotice {
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.channel_missed), NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(
-            c, 6, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            c,
+            6,
+            Intent(c, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         nm.notify(
             (1000 + id).toInt(),
@@ -28,7 +31,7 @@ object MissedNotice {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(c.getString(R.string.missed_big, why)))
                 .setContentIntent(open)
                 .setAutoCancel(true)
-                .build(),
+                .build()
         )
     }
 }

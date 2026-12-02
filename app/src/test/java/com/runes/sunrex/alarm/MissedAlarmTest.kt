@@ -23,7 +23,11 @@ class MissedAlarmTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val nm get() = context.getSystemService(NotificationManager::class.java)
 
-    @Before fun clean() { AppDatabase.reset(); context.deleteDatabase("sunrex.db") }
+    @Before fun clean() {
+        AppDatabase.reset()
+        context.deleteDatabase("sunrex.db")
+    }
+
     @After fun close() = AppDatabase.reset()
 
     private fun missedTexts() = shadowOf(nm).allNotifications.map {

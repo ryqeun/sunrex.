@@ -26,7 +26,7 @@ private val SunrexDark = darkColorScheme(
     surfaceContainer = MaroonLight,
     surfaceContainerHigh = MaroonLight,
     surfaceContainerHighest = MaroonLight,
-    outline = Cream.copy(alpha = 0.5f),
+    outline = Cream.copy(alpha = 0.5f)
 )
 
 @Composable

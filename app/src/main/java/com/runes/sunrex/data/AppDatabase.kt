@@ -14,6 +14,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         const val VERSION = 3
         private const val NAME = "sunrex.db"
+
         @Volatile private var instance: AppDatabase? = null
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -37,16 +38,15 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         // No destructive fallback, ever: a failed migration restores the pre-migration copy and throws.
-        fun get(context: Context): AppDatabase =
-            instance ?: synchronized(this) {
-                instance ?: run {
-                    val db = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                        .setJournalMode(JournalMode.TRUNCATE) // one self-contained file: safe to copy and back up
-                        .build()
-                    DbSafety.openSafely(context.getDatabasePath(NAME), VERSION, open = { db.openHelper.writableDatabase }, onFail = { db.close() })
-                    db.also { instance = it }
-                }
+        fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
+            instance ?: run {
+                val db = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .setJournalMode(JournalMode.TRUNCATE) // one self-contained file: safe to copy and back up
+                    .build()
+                DbSafety.openSafely(context.getDatabasePath(NAME), VERSION, open = { db.openHelper.writableDatabase }, onFail = { db.close() })
+                db.also { instance = it }
             }
+        }
     }
 }

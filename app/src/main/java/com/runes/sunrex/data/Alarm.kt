@@ -19,7 +19,7 @@ data class Alarm(
     /** Snooze length in minutes: 5 or 10. */
     val snoozeMinutes: Int = 5,
     /** Trigger time (epoch ms) of the one upcoming ring the user chose to skip; 0 = none. */
-    val skipAt: Long = 0,
+    val skipAt: Long = 0
 ) {
     val repeats: Boolean get() = days != 0
 }

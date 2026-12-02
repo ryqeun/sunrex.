@@ -17,6 +17,11 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Cache lint tools
+        uses: actions/cache@v4
+        with: { path: .lint-tools, key: lint-tools-ktlint-1.8.0-detekt-1.23.8 }
+      - name: ktlint + detekt
+        run: bash .github/lint.sh
       - name: Safety checks
         run: bash .github/checks.sh
       - name: Build debug APK

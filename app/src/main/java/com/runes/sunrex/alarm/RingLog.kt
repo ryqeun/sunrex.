@@ -8,9 +8,7 @@ object RingLog {
 
     // apply(): in-memory at once (the backup check reads it), written to disk in the background.
     // If the write were ever lost, the worst case is an extra backup ring: fails safe.
-    fun markStarted(c: Context, id: Long, at: Long) =
-        prefs(c).edit().putLong(id.toString(), at).apply()
+    fun markStarted(c: Context, id: Long, at: Long) = prefs(c).edit().putLong(id.toString(), at).apply()
 
-    fun hasStarted(c: Context, id: Long, at: Long) =
-        prefs(c).getLong(id.toString(), Long.MIN_VALUE) == at
+    fun hasStarted(c: Context, id: Long, at: Long) = prefs(c).getLong(id.toString(), Long.MIN_VALUE) == at
 }

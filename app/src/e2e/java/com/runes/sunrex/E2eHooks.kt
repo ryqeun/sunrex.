@@ -9,11 +9,11 @@ import com.runes.sunrex.alarm.RingService
 import com.runes.sunrex.alarm.StandbyService
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
-import leakcanary.LeakCanary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
+import leakcanary.LeakCanary
 
 /**
  * CI-only adb hook (e2e build type). Examples:
@@ -39,24 +39,35 @@ class E2eHooks : BroadcastReceiver() {
                             minute = t.minute
                         }
                         val a = Alarm(
-                            hour = hour, minute = minute, days = i.getIntExtra("days", 0),
+                            hour = hour,
+                            minute = minute,
+                            days = i.getIntExtra("days", 0),
                             label = i.getStringExtra("label") ?: "e2e",
-                            snoozeCount = i.getIntExtra("snooze", 0), snoozeMinutes = i.getIntExtra("snoozeMin", 5),
+                            snoozeCount = i.getIntExtra("snooze", 0),
+                            snoozeMinutes = i.getIntExtra("snoozeMin", 5)
                         )
                         val id = dao.upsert(a)
                         scheduler.schedule(a.copy(id = id))
                         EventLog.add(c, "e2e: added #$id at %02d:%02d days=${a.days}".format(hour, minute))
                     }
+
                     "com.runes.sunrex.e2e.DUMP_HEAP" -> {
                         LeakCanary.config = LeakCanary.config.copy(dumpHeap = true)
                         LeakCanary.dumpHeap()
                     }
+
                     "com.runes.sunrex.e2e.CLEAR" -> {
-                        dao.getAll().forEach { scheduler.cancel(it.id); scheduler.cancel(AlarmScheduler.snoozeId(it.id)); dao.delete(it) }
+                        dao.getAll().forEach {
+                            scheduler.cancel(it.id)
+                            scheduler.cancel(AlarmScheduler.snoozeId(it.id))
+                            dao.delete(it)
+                        }
                         scheduler.cancel(AlarmScheduler.TEST_ID)
                         scheduler.cancelWakeCheck()
                         // Clean slate for the next scenario: stop anything still ringing.
-                        try { RingService.stop(c) } catch (_: Exception) {}
+                        try {
+                            RingService.stop(c)
+                        } catch (_: Exception) {}
                     }
                 }
                 StandbyService.update(c)

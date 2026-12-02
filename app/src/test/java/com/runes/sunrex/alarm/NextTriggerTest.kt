@@ -1,11 +1,11 @@
 package com.runes.sunrex.alarm
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class NextTriggerTest {
     private val utc = ZoneId.of("UTC")
@@ -14,14 +14,11 @@ class NextTriggerTest {
     private fun instant(ms: Long) = Instant.ofEpochMilli(ms).toString()
     private val weekdays = 0b0011111
 
-    @Test fun oneTimeLaterToday() =
-        assertEquals("2026-12-02T07:00:00Z", instant(AlarmScheduler.nextTrigger(7, 0, 0, at("2026-12-02T06:00"))))
+    @Test fun oneTimeLaterToday() = assertEquals("2026-12-02T07:00:00Z", instant(AlarmScheduler.nextTrigger(7, 0, 0, at("2026-12-02T06:00"))))
 
-    @Test fun oneTimeAlreadyPassedGoesToTomorrow() =
-        assertEquals("2026-12-03T07:00:00Z", instant(AlarmScheduler.nextTrigger(7, 0, 0, at("2026-12-02T08:00"))))
+    @Test fun oneTimeAlreadyPassedGoesToTomorrow() = assertEquals("2026-12-03T07:00:00Z", instant(AlarmScheduler.nextTrigger(7, 0, 0, at("2026-12-02T08:00"))))
 
-    @Test fun exactlyNowIsNotNow() =
-        assertEquals("2026-12-03T07:00:00Z", instant(AlarmScheduler.nextTrigger(7, 0, 0, at("2026-12-02T07:00"))))
+    @Test fun exactlyNowIsNotNow() = assertEquals("2026-12-03T07:00:00Z", instant(AlarmScheduler.nextTrigger(7, 0, 0, at("2026-12-02T07:00"))))
 
     @Test fun weekdaysSkipTheWeekend() = // Fri 2026-12-04 after the alarm -> Mon 2026-12-07
         assertEquals("2026-12-07T07:00:00Z", instant(AlarmScheduler.nextTrigger(7, 0, weekdays, at("2026-12-04T08:00"))))
@@ -31,8 +28,7 @@ class NextTriggerTest {
         assertEquals("2026-12-09T07:00:00Z", instant(AlarmScheduler.nextTrigger(7, 0, wed, at("2026-12-02T07:30"))))
     }
 
-    @Test fun crossingMidnight() =
-        assertEquals("2026-12-03T00:10:00Z", instant(AlarmScheduler.nextTrigger(0, 10, 0, at("2026-12-02T23:50"))))
+    @Test fun crossingMidnight() = assertEquals("2026-12-03T00:10:00Z", instant(AlarmScheduler.nextTrigger(0, 10, 0, at("2026-12-02T23:50"))))
 
     @Test fun dstSpringForwardMissingTimeRingsAfterTheGap() { // 02:30 doesn't exist on 2026-03-08 in New York
         val ms = AlarmScheduler.nextTrigger(2, 30, 0, at("2026-03-08T01:00", ny))

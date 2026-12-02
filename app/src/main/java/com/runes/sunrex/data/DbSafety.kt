@@ -9,8 +9,7 @@ object DbSafety {
     private val SIDE_FILES = listOf("-journal", "-wal", "-shm")
 
     /** Schema version of the file on disk, or -1 if there is no database yet. */
-    fun onDiskVersion(db: File): Int =
-        if (!db.exists()) -1 else SQLiteDatabase.openDatabase(db.path, null, SQLiteDatabase.OPEN_READONLY).use { it.version }
+    fun onDiskVersion(db: File): Int = if (!db.exists()) -1 else SQLiteDatabase.openDatabase(db.path, null, SQLiteDatabase.OPEN_READONLY).use { it.version }
 
     fun <T> openSafely(db: File, targetVersion: Int, open: () -> T, onFail: () -> Unit = {}): T {
         val version = onDiskVersion(db)

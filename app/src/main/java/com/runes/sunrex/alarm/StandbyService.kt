@@ -30,7 +30,10 @@ class StandbyService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.channel_standby), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(
-            this, 3, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            this,
+            3,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val time = if (at > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at)) else getString(R.string.next_alarm_soon)
         val n = NotificationCompat.Builder(this, CHANNEL)
@@ -42,8 +45,10 @@ class StandbyService : Service() {
             .build()
         try {
             ServiceCompat.startForeground(
-                this, NOTIFICATION_ID, n,
-                if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0,
+                this,
+                NOTIFICATION_ID,
+                n,
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0
             )
         } catch (e: Exception) {
             EventLog.add(this, "standby could not start: $e")
@@ -62,9 +67,11 @@ class StandbyService : Service() {
         suspend fun update(c: Context) {
             if (!DeviceStorage.isUnlocked(c)) return // needs the database; back after unlock
             val now = System.currentTimeMillis()
-            val next = (AppDatabase.get(c).alarmDao().getAll().filter { it.enabled }
-                .map { AlarmScheduler.nextTrigger(it.hour, it.minute, it.days) } +
-                AlarmScheduler.pendingTest(c).takeIf { it > now })
+            val next = (
+                AppDatabase.get(c).alarmDao().getAll().filter { it.enabled }
+                    .map { AlarmScheduler.nextTrigger(it.hour, it.minute, it.days) } +
+                    AlarmScheduler.pendingTest(c).takeIf { it > now }
+                )
                 .filterNotNull().minOrNull()
             if (next == null) {
                 c.stopService(Intent(c, StandbyService::class.java))

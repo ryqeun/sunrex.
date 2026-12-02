@@ -2,6 +2,7 @@ package com.runes.sunrex.ui
 
 import android.content.Context
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,10 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.annotation.StringRes
-import androidx.compose.ui.res.stringResource
 import com.runes.sunrex.R
 
 /** One battery-saver step: what to do, and an optional shortcut that opens the right screen. */
@@ -30,15 +30,24 @@ private fun opener(@StringRes text: Int) = Step(text, R.string.open, Permissions
 /** Steps per brand (brand name is null for "your phone"). Menu names drift, so each step says what to look for. */
 private fun stepsFor(brand: String): Pair<String?, List<Step>> = when (brand) {
     "vivo", "iqoo" -> "Vivo" to listOf(opener(R.string.guide_vivo_power), appInfo(R.string.guide_vivo_autostart), lockInRecents)
+
     "xiaomi", "redmi", "poco" -> "Xiaomi" to listOf(
-        opener(R.string.guide_xiaomi_autostart), appInfo(R.string.guide_xiaomi_saver), appInfo(R.string.guide_xiaomi_popups), lockInRecents,
+        opener(R.string.guide_xiaomi_autostart),
+        appInfo(R.string.guide_xiaomi_saver),
+        appInfo(R.string.guide_xiaomi_popups),
+        lockInRecents
     )
+
     "samsung" -> "Samsung" to listOf(appInfo(R.string.guide_samsung_battery), Step(R.string.guide_samsung_sleeping))
+
     "oppo", "realme", "oneplus" -> brand.replaceFirstChar { it.uppercase() } to
         listOf(appInfo(R.string.guide_oppo_battery), opener(R.string.guide_oppo_autolaunch), lockInRecents)
+
     "tecno", "infinix", "itel" -> brand.replaceFirstChar { it.uppercase() } to
         listOf(opener(R.string.guide_tecno_autostart), appInfo(R.string.guide_tecno_battery), lockInRecents)
+
     "huawei", "honor" -> brand.replaceFirstChar { it.uppercase() } to listOf(opener(R.string.guide_huawei_launch), lockInRecents)
+
     else -> null to listOf(appInfo(R.string.guide_other_battery), lockInRecents)
 }
 

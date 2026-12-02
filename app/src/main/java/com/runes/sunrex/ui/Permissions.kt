@@ -24,8 +24,7 @@ object Permissions {
     fun exactAlarmsAllowed(c: Context) = Build.VERSION.SDK_INT < 31 ||
         c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
-    fun batteryOptimized(c: Context) =
-        !c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
+    fun batteryOptimized(c: Context) = !c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
 
     private fun pkg(c: Context) = Uri.parse("package:${c.packageName}")
 
@@ -37,8 +36,7 @@ object Permissions {
         if (Build.VERSION.SDK_INT >= 31) open(c, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg(c)))
     }
 
-    fun openNotificationSetting(c: Context) =
-        open(c, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName))
+    fun openNotificationSetting(c: Context) = open(c, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName))
 
     @SuppressLint("BatteryLife") // An alarm clock is an allowed use of this request.
     fun openBatterySetting(c: Context) {
@@ -61,7 +59,7 @@ object Permissions {
         "com.transsion.phonemaster" to "com.cyin.himgr.autostart.AutoStartActivity",
         "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
         "com.letv.android.letvsafe" to "com.letv.android.letvsafe.AutobootManageActivity",
-        "com.asus.mobilemanager" to "com.asus.mobilemanager.autostart.AutoStartActivity",
+        "com.asus.mobilemanager" to "com.asus.mobilemanager.autostart.AutoStartActivity"
     )
 
     /** Opens the phone's Autostart screen if it has one, else Sunrex's App info page. */

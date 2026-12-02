@@ -1,7 +1,5 @@
 package com.runes.sunrex.ui
 
-import com.runes.sunrex.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -10,40 +8,42 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
+import com.runes.sunrex.R
 import com.runes.sunrex.alarm.MathMission
 import com.runes.sunrex.alarm.Snooze
-import java.time.LocalTime
-import androidx.compose.ui.platform.LocalContext
 import com.runes.sunrex.alarm.clockText
+import java.time.LocalTime
 
 /** Math mission: solve [MathMission.PROBLEMS] sums to stop the alarm. */
 @Composable
@@ -69,80 +69,108 @@ fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () ->
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-      // Centred when it fits; scrolls when big fonts (e.g. 200%) make it taller than the screen.
-      BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            val now = LocalTime.now()
-            Text(clockText(now.hour, now.minute, android.text.format.DateFormat.is24HourFormat(LocalContext.current)), fontSize = 40.sp, fontWeight = FontWeight.Bold)
-            Text(label.ifBlank { stringResource(R.string.mission_default_label) }, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(16.dp))
-            Text(
-                when {
-                    wrong -> stringResource(R.string.mission_wrong)
-                    snoozing -> stringResource(R.string.mission_snoozing, snooze.minutes)
-                    else -> stringResource(R.string.mission_progress, MathMission.PROBLEMS, solved + 1, MathMission.PROBLEMS)
-                },
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (wrong) Gold else MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            Spacer(Modifier.height(8.dp))
-            Text("${problem.text} =", fontSize = 48.sp, fontWeight = FontWeight.Bold)
-            val answerDesc = if (typed.isEmpty()) stringResource(R.string.mission_answer_empty) else stringResource(R.string.mission_answer, typed)
-            Text(
-                typed.ifEmpty { "?" }, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Gold,
-                modifier = Modifier.semantics {
-                    contentDescription = answerDesc
-                    liveRegion = LiveRegionMode.Polite
-                },
-            )
-            Spacer(Modifier.height(16.dp))
-            if (snooze.max > 0 && !snoozing) {
-                if (snooze.left > 0) {
-                    OutlinedButton(onClick = { snoozing = true; solved = 0; typed = ""; wrong = false; problem = MathMission.next() }) {
-                        Text(
-                            if (snooze.isLast) stringResource(R.string.mission_snooze_last, snooze.minutes)
-                            else stringResource(R.string.mission_snooze_left, snooze.minutes, snooze.left),
-                        )
-                    }
-                } else {
-                    Text(stringResource(R.string.mission_no_snoozes), color = Gold)
-                }
+        // Centred when it fits; scrolls when big fonts (e.g. 200%) make it taller than the screen.
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                val now = LocalTime.now()
+                Text(
+                    clockText(now.hour, now.minute, android.text.format.DateFormat.is24HourFormat(LocalContext.current)),
+                    fontSize = 40.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(label.ifBlank { stringResource(R.string.mission_default_label) }, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    when {
+                        wrong -> stringResource(R.string.mission_wrong)
+                        snoozing -> stringResource(R.string.mission_snoozing, snooze.minutes)
+                        else -> stringResource(R.string.mission_progress, MathMission.PROBLEMS, solved + 1, MathMission.PROBLEMS)
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (wrong) Gold else MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
                 Spacer(Modifier.height(8.dp))
-            } else if (snoozing) {
-                TextButton(onClick = { snoozing = false; solved = 0; typed = ""; wrong = false }) { Text(stringResource(R.string.mission_never_mind)) }
-            }
-            val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "✓"))
-            rows.forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { key ->
-                        val desc = when (key) { "⌫" -> stringResource(R.string.key_delete); "✓" -> stringResource(R.string.key_submit); else -> key }
-                        Button(
-                            onClick = {
-                                when (key) {
-                                    "⌫" -> typed = typed.dropLast(1)
-                                    "✓" -> if (typed.isNotEmpty()) submit()
-                                    else -> if (typed.length < 4) typed += key
+                Text("${problem.text} =", fontSize = 48.sp, fontWeight = FontWeight.Bold)
+                val answerDesc = if (typed.isEmpty()) stringResource(R.string.mission_answer_empty) else stringResource(R.string.mission_answer, typed)
+                Text(
+                    typed.ifEmpty { "?" },
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Gold,
+                    modifier = Modifier.semantics {
+                        contentDescription = answerDesc
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                )
+                Spacer(Modifier.height(16.dp))
+                if (snooze.max > 0 && !snoozing) {
+                    if (snooze.left > 0) {
+                        OutlinedButton(onClick = {
+                            snoozing = true
+                            solved = 0
+                            typed = ""
+                            wrong = false
+                            problem = MathMission.next()
+                        }) {
+                            Text(
+                                if (snooze.isLast) {
+                                    stringResource(R.string.mission_snooze_last, snooze.minutes)
+                                } else {
+                                    stringResource(R.string.mission_snooze_left, snooze.minutes, snooze.left)
                                 }
-                            },
-                            modifier = Modifier.weight(1f).heightIn(min = 64.dp).semantics { contentDescription = desc },
-                            colors = if (key == "✓") ButtonDefaults.buttonColors() else
-                                ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream),
-                        ) { Text(key, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                            )
+                        }
+                    } else {
+                        Text(stringResource(R.string.mission_no_snoozes), color = Gold)
                     }
+                    Spacer(Modifier.height(8.dp))
+                } else if (snoozing) {
+                    TextButton(onClick = {
+                        snoozing = false
+                        solved = 0
+                        typed = ""
+                        wrong = false
+                    }) { Text(stringResource(R.string.mission_never_mind)) }
                 }
-                Spacer(Modifier.height(8.dp))
+                val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "✓"))
+                rows.forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { key ->
+                            val desc = when (key) {
+                                "⌫" -> stringResource(R.string.key_delete)
+                                "✓" -> stringResource(R.string.key_submit)
+                                else -> key
+                            }
+                            Button(
+                                onClick = {
+                                    when (key) {
+                                        "⌫" -> typed = typed.dropLast(1)
+                                        "✓" -> if (typed.isNotEmpty()) submit()
+                                        else -> if (typed.length < 4) typed += key
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 64.dp).semantics { contentDescription = desc },
+                                colors = if (key == "✓") {
+                                    ButtonDefaults.buttonColors()
+                                } else {
+                                    ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream)
+                                }
+                            ) { Text(key, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
             }
         }
-      }
     }
 }
 
 private val ProblemSaver = listSaver<MathMission.Problem, Int>(
     save = { listOf(it.a, it.b, if (it.plus) 1 else 0) },
-    restore = { MathMission.Problem(it[0], it[1], it[2] == 1) },
+    restore = { MathMission.Problem(it[0], it[1], it[2] == 1) }
 )

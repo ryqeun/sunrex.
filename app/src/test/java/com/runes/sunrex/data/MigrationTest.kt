@@ -20,34 +20,48 @@ import org.robolectric.annotation.Config
 
 /** The alarms table exactly as version 1 of the app stored it. */
 @Entity(tableName = "alarms")
-data class AlarmV1(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val hour: Int, val minute: Int, val days: Int, val label: String, val enabled: Boolean,
-)
+data class AlarmV1(@PrimaryKey(autoGenerate = true) val id: Long = 0, val hour: Int, val minute: Int, val days: Int, val label: String, val enabled: Boolean)
 
-@Dao interface AlarmV1Dao { @Insert fun insert(a: AlarmV1) }
+@Dao interface AlarmV1Dao {
+    @Insert fun insert(a: AlarmV1)
+}
 
 @Database(entities = [AlarmV1::class], version = 1, exportSchema = false)
-abstract class DbV1 : RoomDatabase() { abstract fun dao(): AlarmV1Dao }
+abstract class DbV1 : RoomDatabase() {
+    abstract fun dao(): AlarmV1Dao
+}
 
 /** The alarms table as version 2 stored it (v1 + sound). */
 @Entity(tableName = "alarms")
 data class AlarmV2(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val hour: Int, val minute: Int, val days: Int, val label: String, val enabled: Boolean, val sound: String,
+    val hour: Int,
+    val minute: Int,
+    val days: Int,
+    val label: String,
+    val enabled: Boolean,
+    val sound: String
 )
 
-@Dao interface AlarmV2Dao { @Insert fun insert(a: AlarmV2) }
+@Dao interface AlarmV2Dao {
+    @Insert fun insert(a: AlarmV2)
+}
 
 @Database(entities = [AlarmV2::class], version = 2, exportSchema = false)
-abstract class DbV2 : RoomDatabase() { abstract fun dao(): AlarmV2Dao }
+abstract class DbV2 : RoomDatabase() {
+    abstract fun dao(): AlarmV2Dao
+}
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MigrationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    @Before fun clean() { AppDatabase.reset(); context.deleteDatabase("sunrex.db") }
+    @Before fun clean() {
+        AppDatabase.reset()
+        context.deleteDatabase("sunrex.db")
+    }
+
     @After fun close() = AppDatabase.reset()
 
     @Test
@@ -61,13 +75,17 @@ class MigrationTest {
         assertEquals(2, alarms.size)
         with(alarms[0]) {
             assertEquals(listOf(7, 0, 0b0011111), listOf(hour, minute, days))
-            assertEquals("Work", label); assertEquals(true, enabled)
+            assertEquals("Work", label)
+            assertEquals(true, enabled)
             assertEquals("builtin:beeps", sound) // added in v2 with a safe default
         }
         with(alarms[1]) {
             assertEquals(listOf(23, 45, 0), listOf(hour, minute, days))
-            assertEquals("", label); assertEquals(false, enabled)
-            assertEquals(0, snoozeCount); assertEquals(5, snoozeMinutes); assertEquals(0L, skipAt) // v3 defaults
+            assertEquals("", label)
+            assertEquals(false, enabled)
+            assertEquals(0, snoozeCount)
+            assertEquals(5, snoozeMinutes)
+            assertEquals(0L, skipAt) // v3 defaults
         }
     }
 

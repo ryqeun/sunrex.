@@ -1,40 +1,5 @@
 package com.runes.sunrex.ui
 
-import com.runes.sunrex.R
-import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Surface
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
@@ -42,13 +7,48 @@ import android.media.RingtoneManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.runes.sunrex.R
 import com.runes.sunrex.alarm.Sounds
 import com.runes.sunrex.data.Alarm
 import kotlinx.coroutines.delay
@@ -56,12 +56,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlarmEditor(
-    initial: Alarm,
-    onDismiss: () -> Unit,
-    onSave: (Alarm) -> Unit,
-    onDelete: (() -> Unit)?,
-) {
+fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, onDelete: (() -> Unit)?) {
     val time = rememberTimePickerState(initial.hour, initial.minute, is24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current))
     var days by remember { mutableIntStateOf(initial.days) }
     var label by remember { mutableStateOf(initial.label) }
@@ -76,7 +71,13 @@ fun AlarmEditor(
         preview.value?.release()
         preview.value = MediaPlayer.create(context, res)?.apply { start() }
         val p = preview.value
-        scope.launch { delay(3000); if (preview.value === p) { p?.release(); preview.value = null } }
+        scope.launch {
+            delay(3000)
+            if (preview.value === p) {
+                p?.release()
+                preview.value = null
+            }
+        }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         @Suppress("DEPRECATION")
@@ -88,7 +89,18 @@ fun AlarmEditor(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = {
-                onSave(initial.copy(hour = time.hour, minute = time.minute, days = days, label = label.trim(), sound = sound, snoozeCount = snoozeCount, snoozeMinutes = snoozeMinutes, enabled = true))
+                onSave(
+                    initial.copy(
+                        hour = time.hour,
+                        minute = time.minute,
+                        days = days,
+                        label = label.trim(),
+                        sound = sound,
+                        snoozeCount = snoozeCount,
+                        snoozeMinutes = snoozeMinutes,
+                        enabled = true
+                    )
+                )
             }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
@@ -101,7 +113,7 @@ fun AlarmEditor(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TimePicker(state = time)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    (0..6).forEach { i ->
+                    for (i in 0..6) {
                         val letter = dayName(i, java.time.format.TextStyle.NARROW)
                         val fullName = dayName(i, java.time.format.TextStyle.FULL)
                         val bit = 1 shl i
@@ -111,14 +123,14 @@ fun AlarmEditor(
                             Modifier.weight(1f).heightIn(min = 48.dp)
                                 .toggleable(value = on, role = Role.Checkbox, onValueChange = { days = days xor bit })
                                 .semantics { contentDescription = fullName },
-                            contentAlignment = Alignment.Center,
+                            contentAlignment = Alignment.Center
                         ) {
                             Surface(
                                 shape = CircleShape,
                                 color = if (on) Gold else Color.Transparent,
                                 contentColor = if (on) MaroonDeep else Cream,
                                 border = BorderStroke(1.dp, Gold),
-                                modifier = Modifier.size(36.dp),
+                                modifier = Modifier.size(36.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) { Text(letter) }
                             }
@@ -129,10 +141,16 @@ fun AlarmEditor(
                 Text(stringResource(R.string.sound), style = MaterialTheme.typography.titleSmall)
                 Sounds.BUILT_IN.forEach { s ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { sound = s.id; playPreview(s.res) },
-                        verticalAlignment = Alignment.CenterVertically,
+                        Modifier.fillMaxWidth().clickable {
+                            sound = s.id
+                            playPreview(s.res)
+                        },
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(selected = sound == s.id, onClick = { sound = s.id; playPreview(s.res) })
+                        RadioButton(selected = sound == s.id, onClick = {
+                            sound = s.id
+                            playPreview(s.res)
+                        })
                         Text(stringResource(s.nameRes))
                     }
                 }
@@ -143,13 +161,15 @@ fun AlarmEditor(
                             Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
                                 .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
                                 .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false) // "default" can be silent on some phones
-                                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false),
+                                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
                         )
                     }) {
                         Text(
                             if (Sounds.builtIn(sound) == null) {
                                 stringResource(R.string.phone_sound_named, phoneSoundName(context, sound) ?: stringResource(R.string.phone_sound_chosen))
-                            } else stringResource(R.string.phone_sound),
+                            } else {
+                                stringResource(R.string.phone_sound)
+                            }
                         )
                     }
                 }
@@ -157,29 +177,34 @@ fun AlarmEditor(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0, 1, 2, 3).forEach { n ->
                         FilterChip(
-                            selected = snoozeCount == n, onClick = { snoozeCount = n },
-                            label = { Text(if (n == 0) stringResource(R.string.off) else stringResource(R.string.snooze_times, n)) },
+                            selected = snoozeCount == n,
+                            onClick = { snoozeCount = n },
+                            label = { Text(if (n == 0) stringResource(R.string.off) else stringResource(R.string.snooze_times, n)) }
                         )
                     }
                 }
-                if (snoozeCount > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(5, 10).forEach { m ->
-                        FilterChip(selected = snoozeMinutes == m, onClick = { snoozeMinutes = m }, label = { Text(stringResource(R.string.unit_minutes, m)) })
+                if (snoozeCount > 0) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(5, 10).forEach { m ->
+                            FilterChip(selected = snoozeMinutes == m, onClick = {
+                                snoozeMinutes = m
+                            }, label = { Text(stringResource(R.string.unit_minutes, m)) })
+                        }
                     }
                 }
                 Text(
                     if (snoozeCount == 0) stringResource(R.string.snooze_off_hint) else stringResource(R.string.snooze_on_hint),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it.take(40) },
                     label = { Text(stringResource(R.string.label)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
-        },
+        }
     )
 }
 

@@ -1,13 +1,13 @@
 package com.runes.sunrex.alarm
 
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.app.Notification
 import android.app.NotificationChannel
-import android.media.AudioAttributes
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.runes.sunrex.R
@@ -49,8 +49,10 @@ class AlarmReceiver : BroadcastReceiver() {
             // Some phones block background service starts; the ring screen can start the sound itself.
             EventLog.add(context, "service start BLOCKED: $e -> fallback notification")
             val open = PendingIntent.getActivity(
-                context, 2, extras(Intent(context, RingActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                context,
+                2,
+                extras(Intent(context, RingActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             val nm = context.getSystemService(NotificationManager::class.java)
             // The notification itself plays the alarm sound, so it rings even if no service or screen can start.
@@ -58,12 +60,12 @@ class AlarmReceiver : BroadcastReceiver() {
                 NotificationChannel(FALLBACK_CHANNEL, context.getString(R.string.channel_fallback), NotificationManager.IMPORTANCE_HIGH).apply {
                     setSound(
                         android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.sunrex_alarm}"),
-                        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build(),
+                        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
                     )
-                    vibrationPattern = longArrayOf(0, 800, 600)
+                    vibrationPattern = RingService.VIBRATION_PATTERN
                     enableVibration(true)
                     setBypassDnd(true)
-                },
+                }
             )
             nm.notify(
                 FALLBACK_ID,
@@ -77,7 +79,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     .setContentIntent(open)
                     .setOngoing(true)
                     .build()
-                    .apply { flags = flags or Notification.FLAG_INSISTENT }, // repeat sound until cancelled
+                    .apply { flags = flags or Notification.FLAG_INSISTENT } // repeat sound until cancelled
             )
         }
     }
@@ -85,18 +87,20 @@ class AlarmReceiver : BroadcastReceiver() {
     private fun wakeCheck(context: Context) {
         AlarmScheduler(context).scheduleWakeRing()
         val open = PendingIntent.getActivity(
-            context, 4, Intent(context, RingActivity::class.java).putExtra(RingActivity.EXTRA_CHECK, true)
+            context,
+            4,
+            Intent(context, RingActivity::class.java).putExtra(RingActivity.EXTRA_CHECK, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(WAKE_CHANNEL, context.getString(R.string.channel_wake), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(
                     android.net.Uri.parse("android.resource://${context.packageName}/${R.raw.sunrex_alarm}"),
-                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build(),
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
                 )
-            },
+            }
         )
         nm.notify(
             WAKE_ID_NOTIFICATION,
@@ -109,7 +113,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 .setFullScreenIntent(open, true)
                 .setContentIntent(open)
                 .setTimeoutAfter(AlarmScheduler.WAKE_CONFIRM_MS)
-                .build(),
+                .build()
         )
         EventLog.add(context, "wake check shown")
     }

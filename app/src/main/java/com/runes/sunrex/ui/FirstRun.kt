@@ -1,7 +1,5 @@
 package com.runes.sunrex.ui
 
-import com.runes.sunrex.R
-import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Context
 import android.os.Build
@@ -31,9 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.runes.sunrex.R
 import com.runes.sunrex.alarm.EventLog
 
 private enum class Page { NOTIFICATIONS, FULL_SCREEN, EXACT, BATTERY, BRAND, TEST }
@@ -54,41 +54,76 @@ fun FirstRun(onTest: () -> Unit, onFinish: () -> Unit) {
         }
     }
     var index by remember { mutableIntStateOf(0) }
-    fun next() { if (index < pages.lastIndex) index++ else onFinish() }
+    fun next() {
+        if (index < pages.lastIndex) index++ else onFinish()
+    }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { next() }
     BackHandler(enabled = index > 0) { index-- }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row2(step = "${index + 1}/${pages.size}") { EventLog.add(context, "setup skipped"); onFinish() }
+            Row2(step = "${index + 1}/${pages.size}") {
+                EventLog.add(context, "setup skipped")
+                onFinish()
+            }
             when (pages[index]) {
                 Page.NOTIFICATIONS -> Ask(
-                    stringResource(R.string.setup_notif_title), stringResource(R.string.setup_notif_body), stringResource(R.string.allow),
-                    onSkip = ::next,
+                    stringResource(R.string.setup_notif_title),
+                    stringResource(R.string.setup_notif_body),
+                    stringResource(R.string.allow),
+                    onSkip = ::next
                 ) { if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else next() }
+
                 Page.FULL_SCREEN -> Ask(
-                    stringResource(R.string.setup_fsi_title), stringResource(R.string.setup_fsi_body), stringResource(R.string.open_setting),
-                    onSkip = ::next,
-                ) { Permissions.openFullScreenSetting(context); next() }
+                    stringResource(R.string.setup_fsi_title),
+                    stringResource(R.string.setup_fsi_body),
+                    stringResource(R.string.open_setting),
+                    onSkip = ::next
+                ) {
+                    Permissions.openFullScreenSetting(context)
+                    next()
+                }
+
                 Page.EXACT -> Ask(
-                    stringResource(R.string.setup_exact_title), stringResource(R.string.setup_exact_body), stringResource(R.string.open_setting),
-                    onSkip = ::next,
-                ) { Permissions.openExactAlarmSetting(context); next() }
+                    stringResource(R.string.setup_exact_title),
+                    stringResource(R.string.setup_exact_body),
+                    stringResource(R.string.open_setting),
+                    onSkip = ::next
+                ) {
+                    Permissions.openExactAlarmSetting(context)
+                    next()
+                }
+
                 Page.BATTERY -> Ask(
-                    stringResource(R.string.setup_battery_title), stringResource(R.string.setup_battery_body), stringResource(R.string.turn_it_off),
-                    onSkip = ::next,
-                ) { Permissions.openBatterySetting(context); next() }
+                    stringResource(R.string.setup_battery_title),
+                    stringResource(R.string.setup_battery_body),
+                    stringResource(R.string.turn_it_off),
+                    onSkip = ::next
+                ) {
+                    Permissions.openBatterySetting(context)
+                    next()
+                }
+
                 Page.BRAND -> {
-                    SetupGuide(doneLabel = stringResource(R.string.setup_brand_done)) { markSetupDone(context); next() }
+                    SetupGuide(doneLabel = stringResource(R.string.setup_brand_done)) {
+                        markSetupDone(context)
+                        next()
+                    }
                     TextButton(onClick = ::next) { Text(stringResource(R.string.later)) }
                 }
+
                 Page.TEST -> Ask(
-                    stringResource(R.string.setup_test_title), stringResource(R.string.setup_test_body), stringResource(R.string.test_alarm_button),
-                    onSkip = onFinish,
-                ) { onTest(); onFinish() }
+                    stringResource(R.string.setup_test_title),
+                    stringResource(R.string.setup_test_body),
+                    stringResource(R.string.test_alarm_button),
+                    onSkip = onFinish
+                ) {
+                    onTest()
+                    onFinish()
+                }
             }
         }
     }

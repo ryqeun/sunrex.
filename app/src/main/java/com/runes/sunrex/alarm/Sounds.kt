@@ -9,7 +9,7 @@ object Sounds {
     val BUILT_IN = listOf(
         BuiltIn("builtin:beeps", R.string.sound_beeps, R.raw.sunrex_alarm),
         BuiltIn("builtin:siren", R.string.sound_siren, R.raw.sunrex_siren),
-        BuiltIn("builtin:chimes", R.string.sound_chimes, R.raw.sunrex_chimes),
+        BuiltIn("builtin:chimes", R.string.sound_chimes, R.raw.sunrex_chimes)
     )
     val DEFAULT = BUILT_IN.first()
 

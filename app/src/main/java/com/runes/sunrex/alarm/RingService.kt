@@ -51,13 +51,17 @@ class RingService : Service() {
 
     private var currentId = Long.MIN_VALUE
     private var currentAt = 0L
+
     /** Alarms that came due while another was ringing; each rings after the current mission. */
     private val queue = ArrayDeque<Intent>()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startedAt = System.currentTimeMillis()
         if (intent?.action == ACTION_STOP) {
-            val next = queue.removeFirstOrNull() ?: run { stopSelf(); return START_NOT_STICKY }
+            val next = queue.removeFirstOrNull() ?: run {
+                stopSelf()
+                return START_NOT_STICKY
+            }
             EventLog.add(this, "next alarm in line: #${next.getLongExtra(AlarmScheduler.EXTRA_ID, 0)}")
             stopSound()
             beginRing(next)
@@ -68,29 +72,40 @@ class RingService : Service() {
         val at = intent?.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0) ?: 0
         // Always meet the foreground-service contract first, whatever happens next.
         ServiceCompat.startForeground(
-            this, NOTIFICATION_ID,
+            this,
+            NOTIFICATION_ID,
             buildNotification(if (RingState.ringing.value) RingState.label.value else intent?.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty()),
-            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
         )
         if (RingState.ringing.value && intent != null) {
-            when {
-                id == currentId && at == currentAt -> Unit // backup or redelivery of the ring already playing
-                at / 60_000 == currentAt / 60_000 -> { // same minute: one ring, one mission
-                    RingLog.markStarted(this, id, at)
-                    EventLog.add(this, "merged #$id into the current ring (same minute)")
-                    scope.launch { scheduleNext(id) }
-                }
-                queue.any { it.getLongExtra(AlarmScheduler.EXTRA_ID, 0) == id && it.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0) == at } -> Unit
-                else -> {
-                    queue.addLast(Intent(intent))
-                    RingState.queued = queue.size
-                    EventLog.add(this, "queued #$id: another alarm is ringing, it rings right after")
-                }
-            }
+            alarmWhileRinging(intent, id, at)
             return START_REDELIVER_INTENT
         }
         if (intent != null) beginRing(intent)
         return START_REDELIVER_INTENT
+    }
+
+    /** Another alarm arrived while one is ringing: merge it (same minute), ignore duplicates, or queue it. */
+    private fun alarmWhileRinging(intent: Intent, id: Long, at: Long) {
+        when {
+            id == currentId && at == currentAt -> Unit
+
+            // backup or redelivery of the ring already playing
+
+            at / 60_000 == currentAt / 60_000 -> { // same minute: one ring, one mission
+                RingLog.markStarted(this, id, at)
+                EventLog.add(this, "merged #$id into the current ring (same minute)")
+                scope.launch { scheduleNext(id) }
+            }
+
+            queue.any { it.getLongExtra(AlarmScheduler.EXTRA_ID, 0) == id && it.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0) == at } -> Unit
+
+            else -> {
+                queue.addLast(Intent(intent))
+                RingState.queued = queue.size
+                EventLog.add(this, "queued #$id: another alarm is ringing, it rings right after")
+            }
+        }
     }
 
     /** Start (or switch to) ringing for one alarm intent. */
@@ -124,7 +139,11 @@ class RingService : Service() {
     }
 
     private suspend fun scheduleNext(id: Long) {
-        try { scheduleNextInner(id) } finally { StandbyService.update(this) }
+        try {
+            scheduleNextInner(id)
+        } finally {
+            StandbyService.update(this)
+        }
     }
 
     private suspend fun scheduleNextInner(id: Long) {
@@ -155,7 +174,7 @@ class RingService : Service() {
             mp.setVolume(RAMP_START, RAMP_START)
             mp.prepare()
             // A file with no audio "plays" silently: treat it as a failure.
-            if (mp.duration <= 0) throw IllegalStateException("no audio in $id")
+            check(mp.duration > 0) { "no audio in $id" }
             mp.start()
             playing = id
             mp
@@ -170,7 +189,9 @@ class RingService : Service() {
     /** Silent/vibrate don't mute alarm-usage sound; DND "total silence" does, and no app can override it. */
     private fun logPhoneMode() {
         val ringer = when (getSystemService(AudioManager::class.java).ringerMode) {
-            AudioManager.RINGER_MODE_SILENT -> "silent"; AudioManager.RINGER_MODE_VIBRATE -> "vibrate"; else -> "normal"
+            AudioManager.RINGER_MODE_SILENT -> "silent"
+            AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+            else -> "normal"
         }
         val dnd = when (getSystemService(NotificationManager::class.java).currentInterruptionFilter) {
             NotificationManager.INTERRUPTION_FILTER_ALL -> "off"
@@ -210,7 +231,7 @@ class RingService : Service() {
     private fun acquire() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sunrex:ring")
-            .apply { acquire(30 * 60 * 1000L) }
+            .apply { acquire(RING_WAKE_LOCK_MS) }
 
         val audio = getSystemService(AudioManager::class.java)
         // Below half volume an alarm can sleep through you: raise it while ringing, restore it after.
@@ -231,7 +252,12 @@ class RingService : Service() {
     private fun stopSound() {
         handler.removeCallbacks(ramp)
         handler.removeCallbacks(beep)
-        player?.run { try { stop() } catch (_: Exception) {}; release() }
+        player?.run {
+            try {
+                stop()
+            } catch (_: Exception) {}
+            release()
+        }
         player = null
         tone?.release()
         tone = null
@@ -256,25 +282,39 @@ class RingService : Service() {
             if (player != null) break
             EventLog.add(this, "sound '$candidate' failed")
         }
-        val vol = try { "${audio.getStreamVolume(AudioManager.STREAM_ALARM)}/${audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)}" } catch (_: Exception) { "?" }
+        val vol = try {
+            "${audio.getStreamVolume(AudioManager.STREAM_ALARM)}/${audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)}"
+        } catch (
+            _: Exception
+        ) {
+            "?"
+        }
         val took = System.currentTimeMillis() - startedAt
-        EventLog.add(this, (if (player != null) "sound playing: $playing" else "sound FAILED, using beeps") + ", alarm volume $vol, ${took}ms after service start")
+        EventLog.add(
+            this,
+            (if (player != null) "sound playing: $playing" else "sound FAILED, using beeps") + ", alarm volume $vol, ${took}ms after service start"
+        )
         if (player == null) {
             // No usable ringtone on this phone: fall back to a built-in beep.
-            tone = try { ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME) } catch (_: Exception) { null }
+            tone = try {
+                ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME)
+            } catch (_: Exception) {
+                null
+            }
             handler.post(beep)
         } else {
             rampStep = 0
             handler.postDelayed(ramp, RAMP_INTERVAL_MS)
         }
 
-        vibrator = if (Build.VERSION.SDK_INT >= 31) {
+        vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSystemService(VibratorManager::class.java).defaultVibrator
         } else {
-            @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
-        val pattern = VibrationEffect.createWaveform(longArrayOf(0, 800, 600), 0)
-        if (Build.VERSION.SDK_INT >= 33) {
+        val pattern = VibrationEffect.createWaveform(VIBRATION_PATTERN, 0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             // Alarm-usage vibration keeps going when the phone is on silent.
             vibrator?.vibrate(pattern, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
         } else {
@@ -306,7 +346,9 @@ class RingService : Service() {
 
     private fun bringBack() {
         val open = Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try { startActivity(open) } catch (_: Exception) {} // Android 14+ may block this; the alert below still works
+        try {
+            startActivity(open)
+        } catch (_: Exception) {} // Android 14+ may block this; the alert below still works
         val nm = getSystemService(NotificationManager::class.java)
         nm.cancel(COME_BACK_ID) // re-post so it alerts again
         nm.notify(
@@ -319,7 +361,7 @@ class RingService : Service() {
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setFullScreenIntent(PendingIntent.getActivity(this, 5, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true)
                 .setContentIntent(PendingIntent.getActivity(this, 5, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-                .build(),
+                .build()
         )
     }
 
@@ -361,11 +403,13 @@ class RingService : Service() {
             NotificationChannel(CHANNEL_ID, getString(R.string.channel_ringing), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null) // the service plays the sound itself
                 enableVibration(false)
-            },
+            }
         )
         val ringScreen = PendingIntent.getActivity(
-            this, 0, Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            this,
+            0,
+            Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_alarm)
@@ -385,6 +429,10 @@ class RingService : Service() {
         private const val CHANNEL_ID = "ringing"
         private const val NOTIFICATION_ID = 1
         private const val COME_BACK_ID = 5
+        private const val RING_WAKE_LOCK_MS = 30 * 60 * 1000L // safety cap; the media player keeps its own lock past this
+
+        /** Off, buzz, pause (ms), repeated while ringing. */
+        val VIBRATION_PATTERN = longArrayOf(0, 800, 600)
         private const val WATCHDOG_MS = 10_000L
         private const val RAMP_START = 0.5f
         private const val RAMP_STEPS = 10

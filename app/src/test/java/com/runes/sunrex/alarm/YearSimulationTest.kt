@@ -1,14 +1,14 @@
 package com.runes.sunrex.alarm
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
 
 /**
  * Plays every repeat pattern forward for a year, ring by ring, the way the app does
@@ -16,9 +16,17 @@ import java.time.ZonedDateTime
  */
 class YearSimulationTest {
     private val zones = listOf("Asia/Dhaka", "America/New_York", "Europe/London", "Australia/Sydney").map(ZoneId::of)
+
     // Includes times inside DST gaps/overlaps for these zones (01:30, 02:30) and the edges of the day.
-    private val times = listOf(LocalTime.of(0, 0), LocalTime.of(1, 30), LocalTime.of(2, 30), LocalTime.of(3, 0),
-        LocalTime.of(7, 0), LocalTime.of(12, 45), LocalTime.of(23, 59))
+    private val times = listOf(
+        LocalTime.of(0, 0),
+        LocalTime.of(1, 30),
+        LocalTime.of(2, 30),
+        LocalTime.of(3, 0),
+        LocalTime.of(7, 0),
+        LocalTime.of(12, 45),
+        LocalTime.of(23, 59)
+    )
 
     private fun allowed(days: Int, d: LocalDate) = days == 0 || days and (1 shl (d.dayOfWeek.value - 1)) != 0
 
@@ -28,36 +36,40 @@ class YearSimulationTest {
     @Test
     fun everyPatternEveryZoneForAYear() {
         var rings = 0
-        for (zone in zones) for (time in times) for (days in 0..127) {
-            var now = ZonedDateTime.of(LocalDate.of(2026, 1, 1).atStartOfDay(), zone)
-            val end = now.plusDays(365)
-            var lastDate: LocalDate? = null
-            while (true) {
-                val ms = AlarmScheduler.nextTrigger(time.hour, time.minute, days, now)
-                val ring = Instant.ofEpochMilli(ms).atZone(zone)
-                if (ring.isAfter(end)) break
-                val where = "zone=$zone time=$time days=$days ring=$ring"
-                // 1) always strictly in the future
-                assertTrue("not after now: $where", ring.isAfter(now))
-                // 2) right instant for that calendar day (exact minute, or the DST-shifted minute)
-                val day = sequenceOf(ring.toLocalDate(), ring.toLocalDate().minusDays(1))
-                    .firstOrNull { expectedInstant(it, time, zone).toEpochMilli() == ms }
-                    ?: fail("wrong minute: $where").let { return }
-                // 3) on an allowed day
-                assertTrue("not an allowed day: $where", allowed(days, day))
-                // 4) no skipped allowed day and no double fire since the previous ring
-                if (lastDate != null) {
-                    assertTrue("double fire on $day: $where", day.isAfter(lastDate))
-                    var d = lastDate.plusDays(1)
-                    while (d.isBefore(day)) {
-                        assertTrue("skipped $d: $where", !allowed(days, d))
-                        d = d.plusDays(1)
+        for (zone in zones) {
+            for (time in times) {
+                for (days in 0..127) {
+                    var now = ZonedDateTime.of(LocalDate.of(2026, 1, 1).atStartOfDay(), zone)
+                    val end = now.plusDays(365)
+                    var lastDate: LocalDate? = null
+                    while (true) {
+                        val ms = AlarmScheduler.nextTrigger(time.hour, time.minute, days, now)
+                        val ring = Instant.ofEpochMilli(ms).atZone(zone)
+                        if (ring.isAfter(end)) break
+                        val where = "zone=$zone time=$time days=$days ring=$ring"
+                        // 1) always strictly in the future
+                        assertTrue("not after now: $where", ring.isAfter(now))
+                        // 2) right instant for that calendar day (exact minute, or the DST-shifted minute)
+                        val day = sequenceOf(ring.toLocalDate(), ring.toLocalDate().minusDays(1))
+                            .firstOrNull { expectedInstant(it, time, zone).toEpochMilli() == ms }
+                            ?: fail("wrong minute: $where").let { return }
+                        // 3) on an allowed day
+                        assertTrue("not an allowed day: $where", allowed(days, day))
+                        // 4) no skipped allowed day and no double fire since the previous ring
+                        if (lastDate != null) {
+                            assertTrue("double fire on $day: $where", day.isAfter(lastDate))
+                            var d = lastDate.plusDays(1)
+                            while (d.isBefore(day)) {
+                                assertTrue("skipped $d: $where", !allowed(days, d))
+                                d = d.plusDays(1)
+                            }
+                        }
+                        lastDate = day
+                        now = ring // the app schedules the next ring when this one starts
+                        rings++
+                        if (days == 0) break // a one-time alarm rings once
                     }
                 }
-                lastDate = day
-                now = ring // the app schedules the next ring when this one starts
-                rings++
-                if (days == 0) break // a one-time alarm rings once
             }
         }
         assertTrue("simulation ran: $rings rings", rings > 100_000)

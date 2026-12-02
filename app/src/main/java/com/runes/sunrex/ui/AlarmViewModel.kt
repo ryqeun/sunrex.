@@ -10,12 +10,12 @@ import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AlarmViewModel(app: Application) : AndroidViewModel(app) {
     // Opening (and possibly migrating) the database is disk work: never on the main thread.

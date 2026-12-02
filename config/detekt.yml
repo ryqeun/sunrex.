@@ -1,0 +1,40 @@
+# detekt on top of the default config. Every change here has a reason.
+build:
+  maxIssues: 0
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable'] # Compose functions are PascalCase by convention
+
+complexity:
+  LongMethod:
+    ignoreAnnotated: ['Composable'] # a screen is one composable; splitting it hurts readability
+  CyclomaticComplexMethod:
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    ignoreDefaultParameters: true
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    thresholdInClasses: 25 # AlarmScheduler/RingService group one concern each; splitting would scatter the alarm path
+    thresholdInFiles: 25
+    thresholdInObjects: 25
+
+style:
+  MaxLineLength:
+    maxLineLength: 160 # same as ktlint (.editorconfig)
+  ReturnCount:
+    max: 4
+    excludeGuardClauses: true
+  MagicNumber:
+    # UI sizes (dp/sp/colors) and tests read better as literals; time units and table data are ignored below.
+    excludes: ['**/test/**', '**/ui/**', '**/e2e/**']
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreNamedArgument: true
+    ignoreNumbers: ['-1', '0', '1', '2', '3', '4', '5', '6', '7', '10', '24', '60', '100', '1000', '1024', '60000']
+
+exceptions:
+  TooGenericExceptionCaught:
+    # Reliability policy: the alarm path must survive ANY failure of an optional part (media player, an OEM's
+    # service rules, a migration) and fall back, so these catches are deliberately broad. Each one logs or recovers.
+    excludes: ['**/alarm/**', '**/data/DbSafety.kt', '**/ui/RingActivity.kt', '**/e2e/**']

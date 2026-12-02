@@ -59,8 +59,8 @@ class RingServiceTest {
     fun sameMinuteMergesAndLaterAlarmQueues() {
         val minute = 120_000L
         val c = Robolectric.buildService(RingService::class.java, ring(1, minute, "first")).create().startCommand(0, 1)
-        c.withIntent(ring(2, minute + 5_000, "twin")).startCommand(0, 2)      // same minute: merged
-        c.withIntent(ring(3, minute + 60_000, "second")).startCommand(0, 3)   // next minute: queued
+        c.withIntent(ring(2, minute + 5_000, "twin")).startCommand(0, 2) // same minute: merged
+        c.withIntent(ring(3, minute + 60_000, "second")).startCommand(0, 3) // next minute: queued
         assertEquals("first", RingState.label.value)
         assertTrue(RingLog.hasStarted(context, 2, minute + 5_000))
         assertFalse(RingLog.hasStarted(context, 3, minute + 60_000))

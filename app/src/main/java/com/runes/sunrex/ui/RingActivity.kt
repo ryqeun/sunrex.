@@ -1,13 +1,14 @@
 package com.runes.sunrex.ui
 
-import com.runes.sunrex.R
-import androidx.compose.ui.res.stringResource
+import android.app.NotificationManager
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -21,31 +22,30 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import android.app.NotificationManager
-import android.content.Intent
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmReceiver
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.EventLog
 import com.runes.sunrex.alarm.RingLog
 import com.runes.sunrex.alarm.RingService
-import kotlinx.coroutines.delay
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.Composable
 import com.runes.sunrex.alarm.RingState
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 /** Full-screen ringing screen, shown over the lock screen. */
 class RingActivity : ComponentActivity() {
@@ -91,7 +91,7 @@ class RingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge() // Android 15+ draws edge to edge anyway; this keeps system bar contrast right
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 27) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         } else {
@@ -101,43 +101,61 @@ class RingActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         check = intent.getBooleanExtra(EXTRA_CHECK, false)
-        setContent {
-            var waited by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) { delay(3000); waited = true }
-            val fallback = intent.hasExtra(AlarmScheduler.EXTRA_ID)
-            var seenRinging by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-            BackHandler { } // no escaping the mission
-            SunrexTheme {
-                val ringing by RingState.ringing.collectAsState()
-                val label by RingState.label.collectAsState()
-                // In fallback mode the notification is ringing, so stay until the mission is done.
-                LaunchedEffect(ringing, waited, check) {
-                    if (ringing) { seenRinging = true; check = false }
-                    else if (!check && (seenRinging || (waited && !fallback))) finish()
-                }
-                // Ringing always means the mission, even if this screen opened as a wake check.
-                val serial by RingState.serial.collectAsState()
-                if (check && !ringing) WakeCheck() else androidx.compose.runtime.key(serial) { Mission(label, RingState.snooze, onSnooze = {
-                    EventLog.add(this, "snooze sum solved")
-                    RingState.dismissing = true
-                    getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
-                    AlarmScheduler(this).scheduleSnooze(RingState.snooze, label, RingState.sound)
-                    if (RingState.ringing.value) RingService.stop(this)
-                    finish()
-                }) {
-                    EventLog.add(this, "mission solved")
-                    RingState.dismissing = true
-                    getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
-                    if (RingState.queued > 0) {
-                        // Another alarm is waiting: stay on screen, the mission resets for it.
-                        RingService.stop(this)
-                    } else {
-                        if (RingState.ringing.value) RingService.stop(this)
-                        AlarmScheduler(this).scheduleWakeCheck()
-                        finish()
-                    }
-                } }
+        setContent { SunrexTheme { RingScreen(fallback = intent.hasExtra(AlarmScheduler.EXTRA_ID)) } }
+    }
+
+    @Composable
+    private fun RingScreen(fallback: Boolean) {
+        var waited by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            delay(3000)
+            waited = true
+        }
+        var seenRinging by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        BackHandler { } // no escaping the mission
+        val ringing by RingState.ringing.collectAsState()
+        val label by RingState.label.collectAsState()
+        // In fallback mode the notification is ringing, so stay until the mission is done.
+        LaunchedEffect(ringing, waited, check) {
+            val ringIsOver = seenRinging || (waited && !fallback)
+            if (ringing) {
+                seenRinging = true
+                check = false
+            } else if (!check && ringIsOver) {
+                finish()
             }
+        }
+        // Ringing always means the mission, even if this screen opened as a wake check.
+        val serial by RingState.serial.collectAsState()
+        if (check && !ringing) {
+            WakeCheck()
+        } else {
+            androidx.compose.runtime.key(serial) {
+                Mission(label, RingState.snooze, onSnooze = { onSnoozed(label) }) { onSolved() }
+            }
+        }
+    }
+
+    private fun onSnoozed(label: String) {
+        EventLog.add(this, "snooze sum solved")
+        RingState.dismissing = true
+        getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
+        AlarmScheduler(this).scheduleSnooze(RingState.snooze, label, RingState.sound)
+        if (RingState.ringing.value) RingService.stop(this)
+        finish()
+    }
+
+    private fun onSolved() {
+        EventLog.add(this, "mission solved")
+        RingState.dismissing = true
+        getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
+        if (RingState.queued > 0) {
+            // Another alarm is waiting: stay on screen, the mission resets for it.
+            RingService.stop(this)
+        } else {
+            if (RingState.ringing.value) RingService.stop(this)
+            AlarmScheduler(this).scheduleWakeCheck()
+            finish()
         }
     }
 
@@ -147,7 +165,7 @@ class RingActivity : ComponentActivity() {
             Column(
                 Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.Center
             ) {
                 Text(stringResource(R.string.still_up_title), fontSize = 48.sp, fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.still_up_body), style = MaterialTheme.typography.titleMedium)
@@ -158,7 +176,7 @@ class RingActivity : ComponentActivity() {
                         getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.WAKE_ID_NOTIFICATION)
                         finish()
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
                 ) { Text(stringResource(R.string.still_up_confirm), fontSize = 26.sp, fontWeight = FontWeight.Bold) }
             }
         }

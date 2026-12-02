@@ -21,7 +21,11 @@ class DbSafetyTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val file get() = context.getDatabasePath("sunrex.db")
 
-    @Before fun clean() { AppDatabase.reset(); context.deleteDatabase("sunrex.db") }
+    @Before fun clean() {
+        AppDatabase.reset()
+        context.deleteDatabase("sunrex.db")
+    }
+
     @After fun close() = AppDatabase.reset()
 
     private fun makeV1(vararg labels: String) {
@@ -31,7 +35,10 @@ class DbSafetyTest {
     }
 
     private fun rawCount() = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-        db.rawQuery("SELECT COUNT(*) FROM alarms", null).use { it.moveToFirst(); it.getInt(0) }
+        db.rawQuery("SELECT COUNT(*) FROM alarms", null).use {
+            it.moveToFirst()
+            it.getInt(0)
+        }
     }
 
     @Test

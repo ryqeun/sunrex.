@@ -1,11 +1,11 @@
 package com.runes.sunrex.alarm
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import org.junit.Assert.assertEquals
+import org.junit.Test
 
 class EdgeCaseTest {
     private val utc = ZoneId.of("UTC")
@@ -15,8 +15,7 @@ class EdgeCaseTest {
     @Test fun alarmForTheCurrentMinuteRingsTomorrow() = // set 07:00 at 07:00:30: that minute already started
         assertEquals("2026-12-03T07:00:00Z", iso(AlarmScheduler.nextTrigger(7, 0, 0, at("2026-12-02T07:00:30"))))
 
-    @Test fun alarmForNextMinuteRingsToday() =
-        assertEquals("2026-12-02T07:01:00Z", iso(AlarmScheduler.nextTrigger(7, 1, 0, at("2026-12-02T07:00:30"))))
+    @Test fun alarmForNextMinuteRingsToday() = assertEquals("2026-12-02T07:01:00Z", iso(AlarmScheduler.nextTrigger(7, 1, 0, at("2026-12-02T07:00:30"))))
 
     @Test fun clockMovedBackRingsAgainAtItsTime() { // rang at 07:00, user sets the clock back to 06:50
         assertEquals("2026-12-02T07:00:00Z", iso(AlarmScheduler.nextTrigger(7, 0, 127, at("2026-12-02T06:50"))))

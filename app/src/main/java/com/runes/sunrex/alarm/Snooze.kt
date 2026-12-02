@@ -23,8 +23,15 @@ data class Snooze(val alarmId: Long, val max: Int, val minutes: Int, val used: I
         private const val K_MIN = "snooze_min"
         private const val K_USED = "snooze_used"
 
-        fun from(i: Intent?): Snooze = if (i == null) NONE else Snooze(
-            i.getLongExtra(K_ID, 0), i.getIntExtra(K_MAX, 0), i.getIntExtra(K_MIN, 5), i.getIntExtra(K_USED, 0),
-        )
+        fun from(i: Intent?): Snooze = if (i == null) {
+            NONE
+        } else {
+            Snooze(
+                i.getLongExtra(K_ID, 0),
+                i.getIntExtra(K_MAX, 0),
+                i.getIntExtra(K_MIN, 5),
+                i.getIntExtra(K_USED, 0)
+            )
+        }
     }
 }

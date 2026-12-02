@@ -12,8 +12,7 @@ class SoundPlanTest {
     @Test fun phoneRingtoneSkippedWhileLocked() = // media storage isn't available before the first unlock
         assertEquals(listOf(beeps), Sounds.plan("content://media/internal/audio/media/7", false))
 
-    @Test fun builtInSoundsWorkWhileLocked() =
-        assertEquals(listOf("builtin:siren", beeps), Sounds.plan("builtin:siren", false))
+    @Test fun builtInSoundsWorkWhileLocked() = assertEquals(listOf("builtin:siren", beeps), Sounds.plan("builtin:siren", false))
 
     @Test fun blankOrNullMeansBeeps() {
         assertEquals(listOf(beeps), Sounds.plan(null, true))

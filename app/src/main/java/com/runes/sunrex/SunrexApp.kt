@@ -24,7 +24,7 @@ class SunrexApp : Application() {
         StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().detectNetwork().penaltyLog().build())
         StrictMode.setVmPolicy(
             StrictMode.VmPolicy.Builder().detectLeakedClosableObjects().detectLeakedRegistrationObjects().detectActivityLeaks()
-                .penaltyLog().build(),
+                .penaltyLog().build()
         )
     }
 }
