@@ -180,10 +180,12 @@ class RingService : Service() {
     }
 
     private fun logBattery() {
-        val bm = getSystemService(BatteryManager::class.java)
-        val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        // The sticky battery broadcast is what the system itself reports (and what battery tests can override).
+        val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = b?.let { it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / it.getIntExtra(BatteryManager.EXTRA_SCALE, 100) } ?: -1
+        val plugged = (b?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
         val saver = getSystemService(PowerManager::class.java).isPowerSaveMode
-        EventLog.add(this, "battery $level%, ${if (bm.isCharging) "charging" else "not charging"}, battery saver ${if (saver) "on" else "off"}")
+        EventLog.add(this, "battery $level%, ${if (plugged) "charging" else "not charging"}, battery saver ${if (saver) "on" else "off"}")
     }
 
     private var focus: AudioFocusRequest? = null

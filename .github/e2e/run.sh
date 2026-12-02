@@ -46,7 +46,11 @@ scenario_doze() {
   # Also silent + Do Not Disturb (priority): alarms must still ring.
   adb shell cmd notification set_dnd priority >/dev/null 2>&1; adb shell cmd audio set-ringer-mode SILENT >/dev/null 2>&1
   adb shell dumpsys deviceidle enable >/dev/null
-  log "  force-idle: $( (adb shell dumpsys deviceidle force-idle deep 2>/dev/null || adb shell dumpsys deviceidle force-idle) | tr -d '\r' | head -2 | tr '\n' ' ')"
+  # Battery saver turns on quick doze, which can stop a forced deep idle halfway: retry until IDLE.
+  for _ in 1 2 3 4 5; do
+    adb shell dumpsys deviceidle force-idle deep >/dev/null 2>&1 || adb shell dumpsys deviceidle force-idle >/dev/null
+    adb shell dumpsys deviceidle get deep | grep -q IDLE && break; sleep 3
+  done
   log "  deep state: $(adb shell dumpsys deviceidle get deep | tr -d '\r')"
   check "device in deep Doze" sh -c "adb shell dumpsys deviceidle get deep | grep -q IDLE"
   check "battery saver on" sh -c "adb shell settings get global low_power | grep -q 1"
