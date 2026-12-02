@@ -195,3 +195,5 @@ Keep this exact banner art, colors and text, but scale the whole group (the SUNR
 ```
 
 - Dec 2, later: Fix 4a/4b/4c DONE. Final files: `11-banner-youtube-2560x1440.png` and `12-header-x-1500x500.png`.
+
+- Dec 2, later: APP ICON DONE (art only). See `docs/brand/app-icon/README.md`. It ships in the design milestone, not before.
