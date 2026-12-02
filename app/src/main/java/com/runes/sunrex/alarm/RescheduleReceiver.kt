@@ -21,12 +21,12 @@ class RescheduleReceiver : BroadcastReceiver() {
 
 
     override fun onReceive(context: Context, intent: Intent) {
-        // Exported only so the system can deliver these; anything else (e.g. another app poking us) is ignored.
-        if (intent.action !in SYSTEM_ACTIONS) return EventLog.add(context, "ignored unexpected broadcast: ${intent.action}")
-        EventLog.add(context, "reschedule after ${intent.action?.substringAfterLast('.')}")
         val result = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                // Exported only so the system can deliver these; anything else (e.g. another app poking us) is ignored.
+                if (intent.action !in SYSTEM_ACTIONS) return@launch EventLog.add(context, "ignored unexpected broadcast: ${intent.action}")
+                EventLog.add(context, "reschedule after ${intent.action?.substringAfterLast('.')}")
                 AlarmScheduler(context).rescheduleAll(
                     detectKill = intent.action != Intent.ACTION_MY_PACKAGE_REPLACED,
                     cause = intent.action?.substringAfterLast('.'),

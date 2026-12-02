@@ -54,17 +54,18 @@ scenario_doze() {
   hook ADD --ei inMinutes 2 --es label doze
   home; screen_off
   adb shell dumpsys battery unplug; adb shell dumpsys battery set level 5
-  adb shell settings put global low_power 1; adb shell cmd power set-mode 1 >/dev/null 2>&1
-  # Also silent + Do Not Disturb (priority): alarms must still ring.
-  adb shell cmd notification set_dnd priority >/dev/null 2>&1; adb shell cmd audio set-ringer-mode SILENT >/dev/null 2>&1
+  # Deep Doze first (battery saver's quick doze would stop a forced deep idle), then battery saver on top.
   adb shell dumpsys deviceidle enable >/dev/null
-  # Battery saver turns on quick doze, which can stop a forced deep idle halfway: retry until IDLE.
   for _ in 1 2 3 4 5; do
     adb shell dumpsys deviceidle force-idle deep >/dev/null 2>&1 || adb shell dumpsys deviceidle force-idle >/dev/null
     adb shell dumpsys deviceidle get deep | grep -q IDLE && break; sleep 3
   done
   log "  deep state: $(adb shell dumpsys deviceidle get deep | tr -d '\r')"
-  check "device in deep Doze" sh -c "adb shell dumpsys deviceidle get deep | grep -q IDLE"
+  DEEP=$(adb shell dumpsys deviceidle get deep | tr -d '\r')
+  adb shell settings put global low_power 1; adb shell cmd power set-mode 1 >/dev/null 2>&1
+  # Also silent + Do Not Disturb (priority): alarms must still ring.
+  adb shell cmd notification set_dnd priority >/dev/null 2>&1; adb shell cmd audio set-ringer-mode SILENT >/dev/null 2>&1
+  check "device reached deep Doze" sh -c "echo '$DEEP' | grep -q IDLE"
   check "battery saver on" sh -c "adb shell settings get global low_power | grep -q 1"
   check "rings in Doze + saver" wait_for 200 ringing
   check "sound playing (Doze)" wait_for 10 sound_on

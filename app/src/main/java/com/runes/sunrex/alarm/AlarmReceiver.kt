@@ -16,6 +16,21 @@ import com.runes.sunrex.ui.RingActivity
 /** Fires at alarm time (ACTION_RING) and again 60 s later (ACTION_BACKUP). */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // Off the main thread: a cold start after an alarm reads small files from disk. goAsync keeps the
+        // broadcast (and the system's permission to start the ringing service) alive meanwhile.
+        val result = goAsync()
+        Thread {
+            try {
+                handle(context, intent)
+            } catch (e: Exception) {
+                EventLog.add(context, "alarm receiver error: $e")
+            } finally {
+                result.finish()
+            }
+        }.start()
+    }
+
+    private fun handle(context: Context, intent: Intent) {
         if (intent.action == ACTION_WAKE_CHECK) return wakeCheck(context)
         val id = intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0)
         val at = intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0)
