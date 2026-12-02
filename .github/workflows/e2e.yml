@@ -6,9 +6,9 @@ on:
     inputs:
       apis:
         description: "API levels (JSON list)"
-        default: '[26, 34, 37]'
+        default: '[26, 34, "37.0"]'
   schedule:
-    - cron: "23 21 * * 1-6" # nightly: newest API only (37)
+    - cron: "23 21 * * 1-6" # nightly: newest API only (37.0; Android now names platforms with a minor version)
     - cron: "23 21 * * 0"   # weekly: all API levels
 
 jobs:
@@ -27,8 +27,8 @@ jobs:
       - id: m
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo 'apis=${{ inputs.apis }}' >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "23 21 * * 0" ]; then echo 'apis=[26, 34, 37]' >> "$GITHUB_OUTPUT"
-          else echo 'apis=[37]' >> "$GITHUB_OUTPUT"; fi
+          elif [ "${{ github.event.schedule }}" = "23 21 * * 0" ]; then echo 'apis=[26, 34, "37.0"]' >> "$GITHUB_OUTPUT"
+          else echo 'apis=["37.0"]' >> "$GITHUB_OUTPUT"; fi
 
   emulator:
     needs: build
