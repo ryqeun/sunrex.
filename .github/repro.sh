@@ -21,6 +21,7 @@ dump | grep -o 'text="07:00"' | head -1
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n $P/.MainActivity; sleep 6
 dump | grep -q 'text="07:00"' && echo "alarm survived upgrade: OK" || echo "ALARM LOST OR CRASH"
+dump | grep -q 'force-closed' && echo "FALSE FORCE-CLOSE BANNER AFTER UPDATE" || echo "no false banner: OK"
 adb logcat -d -b crash | head -20
 echo "=== sound picker: switch the 07:00 alarm to Siren ==="
 tapat text "07:00"; sleep 2; tapat text "Siren"; sleep 1; tapat text "Save"; sleep 2

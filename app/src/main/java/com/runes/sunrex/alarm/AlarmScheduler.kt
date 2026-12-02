@@ -64,9 +64,10 @@ class AlarmScheduler(private val context: Context) {
         alarmManager.cancel(pending(id, AlarmReceiver.ACTION_BACKUP, 0, "")!!)
     }
 
-    suspend fun rescheduleAll() {
+    /** [detectKill] is false after an app update, which may drop alarms legitimately. */
+    suspend fun rescheduleAll(detectKill: Boolean = true) {
         // Alarms gone without a reboot since we set them = the phone force-stopped Sunrex.
-        if (alarmsErased() && bootCount() == prefs().getInt(BOOT_COUNT, -1)) {
+        if (detectKill && alarmsErased() && bootCount() == prefs().getInt(BOOT_COUNT, -1)) {
             EventLog.add(context, "alarms were ERASED without a reboot: the phone force-stopped Sunrex")
             prefs().edit().putBoolean(KILLED, true).apply()
         }

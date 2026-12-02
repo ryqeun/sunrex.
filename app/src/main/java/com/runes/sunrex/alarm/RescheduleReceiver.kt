@@ -15,7 +15,7 @@ class RescheduleReceiver : BroadcastReceiver() {
         val result = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                AlarmScheduler(context).rescheduleAll()
+                AlarmScheduler(context).rescheduleAll(detectKill = intent.action != Intent.ACTION_MY_PACKAGE_REPLACED)
             } finally {
                 result.finish()
             }
