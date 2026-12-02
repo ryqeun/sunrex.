@@ -158,6 +158,22 @@ scenario_two_alarms
 scenario_doze
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+# H23: accessibility audit (labels + 48dp targets) on the main screen, editor and mission; mission at 200% font.
+log "== H23: accessibility =="
+open_app; hook CLEAR; hook ADD --ei hour 9 --ei minute 0 --ei days 31 --es label a11y; sleep 1
+note "a11y: main screen" a11y_audit "main screen"
+tap_desc "Add alarm"; sleep 2
+note "a11y: editor" a11y_audit "editor"
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell settings put system font_scale 2.0; sleep 2
+hook CLEAR; hook ADD --ei hour 9 --ei minute 30 --es label big; set_clock 0929 45; screen_off
+check "rings with 200% font" wait_for 60 ringing
+check "mission screen on top (200% font)" wait_for 20 ring_screen_top
+note "a11y: mission screen" a11y_audit "mission"
+check "mission solvable at 200% font" solve_rest
+check "quiet after mission (200% font)" wait_for 10 quiet
+adb shell settings put system font_scale 1.0; hook CLEAR
+
 # Cold start (process killed in the background, not force-stopped) and "open app -> alarm saved".
 hook CLEAR; starts=""
 for _ in 1 2 3; do

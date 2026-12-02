@@ -28,6 +28,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
@@ -97,15 +102,22 @@ fun AlarmEditor(
                     DAY_LETTERS.forEachIndexed { i, letter ->
                         val bit = 1 shl i
                         val on = days and bit != 0
-                        Surface(
-                            onClick = { days = days xor bit },
-                            shape = CircleShape,
-                            color = if (on) Gold else Color.Transparent,
-                            contentColor = if (on) MaroonDeep else Cream,
-                            border = BorderStroke(1.dp, Gold),
-                            modifier = Modifier.size(34.dp),
+                        // Whole 48dp-tall cell is the touch target; TalkBack reads "Monday, checked".
+                        Box(
+                            Modifier.weight(1f).heightIn(min = 48.dp)
+                                .toggleable(value = on, role = Role.Checkbox, onValueChange = { days = days xor bit })
+                                .semantics { contentDescription = DAY_NAMES[i] },
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(contentAlignment = Alignment.Center) { Text(letter) }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (on) Gold else Color.Transparent,
+                                contentColor = if (on) MaroonDeep else Cream,
+                                border = BorderStroke(1.dp, Gold),
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) { Text(letter) }
+                            }
                         }
                     }
                 }
@@ -172,3 +184,5 @@ private fun phoneSoundName(context: Context, uri: String): String = try {
 } catch (_: Exception) {
     "chosen"
 }
+
+private val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")

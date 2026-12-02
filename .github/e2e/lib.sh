@@ -64,3 +64,23 @@ solve() { # solve N sums on the mission keypad
 solve_rest() { # solve whatever is left (progress may or may not have been restored)
   for _ in 1 2 3; do ui | grep -q 'text="[0-9]* [+−] [0-9]* ="' || return 0; solve 1 || return 1; done
 }
+a11y_audit() { # a11y_audit NAME: every clickable control needs a label and a >=48dp touch target
+  local dens min bad
+  dens=$(adb shell wm density | grep -oE '[0-9]+' | tail -1); min=$((48 * dens / 160 - 2))
+  bad=$(ui | python3 -c '
+import re, sys
+xml, mn = sys.stdin.read(), int(sys.argv[1])
+for m in re.finditer(r"<node [^>]*>", xml):
+    n = m.group(0)
+    if "clickable=\"true\"" not in n: continue
+    text = re.search(r" text=\"([^\"]*)\"", n).group(1)
+    desc = re.search(r"content-desc=\"([^\"]*)\"", n).group(1)
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", re.search(r"bounds=\"([^\"]*)\"", n).group(1)))
+    label = text or desc
+    if not label and "class=\"android.view.View\"" in n and (x2 - x1) > 900: continue  # full-width containers
+    problems = ([] if label else ["no label"]) + ([f"{x2-x1}x{y2-y1}px"] if min(x2 - x1, y2 - y1) < mn else [])
+    if problems: print(f"  {label or n[:80]}: {\", \".join(problems)}")
+' "$min")
+  [ -n "$bad" ] && { log "  a11y issues on $1:"; echo "$bad"; }
+  [ -z "$bad" ]
+}

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Button
@@ -155,7 +156,7 @@ class RingActivity : ComponentActivity() {
                         getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.WAKE_ID_NOTIFICATION)
                         finish()
                     },
-                    modifier = Modifier.fillMaxWidth().height(96.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
                 ) { Text("I'm up, I swear", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
             }
         }

@@ -1,6 +1,7 @@
 package com.runes.sunrex.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -61,8 +67,10 @@ fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () ->
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+      // Centred when it fits; scrolls when big fonts (e.g. 200%) make it taller than the screen.
+      BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -78,10 +86,17 @@ fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () ->
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (wrong) Gold else MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             Spacer(Modifier.height(8.dp))
             Text("${problem.text} =", fontSize = 48.sp, fontWeight = FontWeight.Bold)
-            Text(typed.ifEmpty { "?" }, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Gold)
+            Text(
+                typed.ifEmpty { "?" }, fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Gold,
+                modifier = Modifier.semantics {
+                    contentDescription = if (typed.isEmpty()) "Your answer: nothing typed yet" else "Your answer: $typed"
+                    liveRegion = LiveRegionMode.Polite
+                },
+            )
             Spacer(Modifier.height(16.dp))
             if (snooze.max > 0 && !snoozing) {
                 if (snooze.left > 0) {
@@ -108,7 +123,7 @@ fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () ->
                                     else -> if (typed.length < 4) typed += key
                                 }
                             },
-                            modifier = Modifier.weight(1f).height(64.dp).semantics { contentDescription = desc },
+                            modifier = Modifier.weight(1f).heightIn(min = 64.dp).semantics { contentDescription = desc },
                             colors = if (key == "✓") ButtonDefaults.buttonColors() else
                                 ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream),
                         ) { Text(key, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
@@ -117,6 +132,7 @@ fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () ->
                 Spacer(Modifier.height(8.dp))
             }
         }
+      }
     }
 }
 

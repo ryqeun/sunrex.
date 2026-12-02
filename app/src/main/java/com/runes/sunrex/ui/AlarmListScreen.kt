@@ -49,6 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.runes.sunrex.alarm.AlarmScheduler
@@ -218,7 +220,11 @@ private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> U
                 Text(sub, style = MaterialTheme.typography.bodyMedium)
                 if (skipping) Text("Skipping ${dayName(alarm.skipAt)}", color = Gold, style = MaterialTheme.typography.bodyMedium)
             }
-            Switch(checked = alarm.enabled, onCheckedChange = onToggle)
+            val time = clockText(alarm.hour, alarm.minute, is24)
+            Switch(
+                checked = alarm.enabled, onCheckedChange = onToggle,
+                modifier = Modifier.semantics { contentDescription = "Alarm $time" },
+            )
         }
     }
     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
