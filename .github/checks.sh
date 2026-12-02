@@ -13,7 +13,7 @@ for f in pathlib.Path("app/src").rglob("*.kt"):
     lines = f.read_text().splitlines()
     for i, l in enumerate(lines):
         if re.search(r"PendingIntent\.get(Activity|Broadcast|Service|ForegroundService)\(", l):
-            window = " ".join(lines[i:i + 5])
+            window = " ".join(lines[i:i + 10])  # the whole call, however it is wrapped
             if "FLAG_IMMUTABLE" not in window:
                 bad.append(f"{f}:{i + 1}")
 for b in bad: print(f"::error::PendingIntent without FLAG_IMMUTABLE at {b}")
