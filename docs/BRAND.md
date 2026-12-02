@@ -17,6 +17,9 @@ in memes, ads and short animations.
 | `06-style-modes.png` | The 5 style modes side by side | Official |
 | `07-pfp.png` | Profile picture: deadpan stare, raised brow, maroon background, gold glow | Official |
 | `08-banner.png` | First banner, about 2.5:1 | Archive |
+| `11-banner-youtube-2560x1440.png` | **Final YouTube banner**, everything inside the 1546x423 safe band | Official |
+| `12-header-x-1500x500.png` | **Final X/Twitter header** | Official |
+| `10-banner-chatgpt-safe-area.png` | ChatGPT's Fix 4c output (wordmark top was ~18 px outside the band; Claude shrank it 10% to make 11) | Archive |
 | `09-banner-16x9-draft.png` | 16:9 banner, all 5 modes incl. Gross-up | Draft: good for the X crop; for YouTube the content must shrink into the centre band (Known fixes) |
 | `01-sheet-v2-original.png` | First meme-style sheet that set the look | Archive |
 | `00-retired-cute-v0.png` | First cute version | **Retired.** Too cute. Do not use. |
@@ -190,3 +193,5 @@ Make an Android app icon, 1024x1024: only Sunrex's head and the top of his tiny 
 ```
 Keep this exact banner art, colors and text, but scale the whole group (the SUNREX wordmark, the tagline and all six dinosaurs) down together so all of it fits inside a horizontal strip across the middle of the image: from 35% to 65% of the image height, and within the centre 60% of the width. Fill everything outside that strip with more of the same maroon night sky, stars, clouds and dark ground. Output 2560x1440. Spell the text exactly as it is now.
 ```
+
+- Dec 2, later: Fix 4a/4b/4c DONE. Final files: `11-banner-youtube-2560x1440.png` and `12-header-x-1500x500.png`.
