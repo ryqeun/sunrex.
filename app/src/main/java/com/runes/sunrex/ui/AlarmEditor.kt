@@ -141,7 +141,7 @@ fun AlarmEditor(
                     listOf(0, 1, 2, 3).forEach { n ->
                         FilterChip(
                             selected = snoozeCount == n, onClick = { snoozeCount = n },
-                            label = { Text(if (n == 0) "Off" else "$n") },
+                            label = { Text(if (n == 0) "Off" else "$n×") },
                         )
                     }
                 }
