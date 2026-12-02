@@ -43,7 +43,10 @@ class RingService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var startedAt = 0L
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startedAt = System.currentTimeMillis()
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
@@ -114,7 +117,8 @@ class RingService : Service() {
             null
         }
         val vol = try { "${audio.getStreamVolume(AudioManager.STREAM_ALARM)}/${audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)}" } catch (_: Exception) { "?" }
-        EventLog.add(this, if (player != null) "sound playing: built-in, alarm volume $vol" else "sound FAILED, using beeps, alarm volume $vol")
+        val took = System.currentTimeMillis() - startedAt
+        EventLog.add(this, (if (player != null) "sound playing: built-in" else "sound FAILED, using beeps") + ", alarm volume $vol, ${took}ms after service start")
         if (player == null) {
             // No usable ringtone on this phone: fall back to a built-in beep.
             tone = try { ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME) } catch (_: Exception) { null }

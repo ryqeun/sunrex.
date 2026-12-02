@@ -1,7 +1,10 @@
 package com.runes.sunrex.alarm
 
 import android.content.Context
+import android.app.ActivityManager
+import android.app.usage.UsageStatsManager
 import android.os.Build
+import android.os.PowerManager
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -21,6 +24,43 @@ object EventLog {
     }
 
     fun read(c: Context): String =
-        "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
+        "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n${status(c)}\n" +
             file(c).let { if (it.exists()) it.readText() else "(empty)" }
+
+    /** What the phone currently does to Sunrex in the background (what adb would tell us). */
+    private fun status(c: Context): String {
+        val pm = c.getSystemService(PowerManager::class.java)
+        val am = c.getSystemService(ActivityManager::class.java)
+        val bucket = if (Build.VERSION.SDK_INT >= 28) {
+            when (val b = c.getSystemService(UsageStatsManager::class.java).appStandbyBucket) {
+                5 -> "exempted"; 10 -> "active"; 20 -> "working set"; 30 -> "frequent"; 40 -> "rare"; 45 -> "RESTRICTED"; else -> "$b"
+            }
+        } else "n/a"
+        val restricted = if (Build.VERSION.SDK_INT >= 28) am.isBackgroundRestricted else false
+        return "battery optimized: ${!pm.isIgnoringBatteryOptimizations(c.packageName)}, " +
+            "background restricted: $restricted, standby bucket: $bucket"
+    }
+
+    private val EXIT_REASONS = mapOf(
+        1 to "exited", 2 to "killed by signal", 3 to "low memory", 4 to "crash", 5 to "native crash", 6 to "ANR",
+        7 to "init failure", 8 to "permission change", 9 to "excessive resource use", 10 to "USER REQUESTED (force stop)",
+        11 to "USER STOPPED", 12 to "dependency died", 13 to "other", 14 to "freezer", 15 to "package state change",
+        16 to "package updated",
+    )
+
+    /** Logs why the app's process ended since last time, as recorded by Android itself. */
+    fun logExitReasons(c: Context) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val prefs = c.getSharedPreferences("exit_log", Context.MODE_PRIVATE)
+        val seen = prefs.getLong("last", 0)
+        val exits = c.getSystemService(ActivityManager::class.java)
+            .getHistoricalProcessExitReasons(c.packageName, 0, 10)
+            .filter { it.timestamp > seen }.sortedBy { it.timestamp }
+        val fmt = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
+        exits.forEach {
+            add(c, "process ended at ${fmt.format(Date(it.timestamp))}: ${EXIT_REASONS[it.reason] ?: it.reason}" +
+                (it.description?.let { d -> " ($d)" } ?: ""))
+        }
+        exits.lastOrNull()?.let { prefs.edit().putLong("last", it.timestamp).apply() }
+    }
 }

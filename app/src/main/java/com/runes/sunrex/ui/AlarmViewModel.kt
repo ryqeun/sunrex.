@@ -21,6 +21,7 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         // Cheap safety net: every app open re-arms all alarms.
+        EventLog.logExitReasons(app)
         EventLog.add(app, "app opened")
         viewModelScope.launch {
             scheduler.rescheduleAll()
