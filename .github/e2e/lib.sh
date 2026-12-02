@@ -4,6 +4,10 @@ FAILS=0
 mkdir -p shots
 log() { echo "[$(adb shell date +%H:%M:%S 2>/dev/null | tr -d '\r')] $*"; }
 shot() { adb exec-out screencap -p > "shots/$1.png" 2>/dev/null || true; }
+note() { # like check, but only logs: for known platform limits that aren't app bugs
+  local name="$1"; shift
+  if "$@"; then log "PASS $name"; else log "NOTE $name (known platform limit, not counted)"; shot "note-$(echo "$name" | tr -c 'a-zA-Z0-9' '_')"; fi
+}
 check() { # check "name" command args...
   local name="$1"; shift
   if "$@"; then log "PASS $name"; else log "FAIL $name"; FAILS=$((FAILS + 1)); shot "fail-$(echo "$name" | tr -c 'a-zA-Z0-9' '_')"; fi

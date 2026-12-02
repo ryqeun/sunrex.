@@ -65,6 +65,15 @@ scenario_doze() {
 }
 
 locked() { adb shell dumpsys user | grep -q "RUNNING_LOCKED"; }
+unlock_pin() {
+  for _ in 1 2 3; do
+    screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 2
+    adb shell input text 1234; adb shell input keyevent KEYCODE_ENTER; sleep 5
+    locked || return 0
+    adb shell input keyevent 82; sleep 2
+  done
+  return 1
+}
 boot_wait() { # wait for the device to actually go down, then for a full boot
   local d=60; while [ $d -gt 0 ] && adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 1; d=$((d - 1)); done
   adb wait-for-device; local t=480; while [ $t -gt 0 ]; do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; t=$((t - 3)); done; adb root >/dev/null; sleep 4; adb wait-for-device; sleep 6; }
@@ -85,15 +94,19 @@ scenario_reboot() {
   fi
   check "rings after reboot" wait_for 600 ringing
   check "sound playing after reboot" wait_for 10 sound_on
-  check "mission screen on top after reboot" wait_for 30 ring_screen_top
+  if [ "$LOCKED_TEST" = 1 ] && [ "$API" -lt 35 ]; then
+    note "mission screen on top before first unlock" wait_for 30 ring_screen_top # Android 14 holds full-screen alerts until unlock
+  else
+    check "mission screen on top after reboot" wait_for 30 ring_screen_top
+  fi
   shot "reboot-ringing"
-  # UI inspection doesn't work before the first unlock: verify the PIN over adb (unlocks storage), then solve.
-  adb shell locksettings clear --old 1234 >/dev/null 2>&1 || adb shell cmd lock_settings clear --old 1234 >/dev/null 2>&1
-  sleep 6
-  [ "$LOCKED_TEST" = 1 ] && check "unlocked after PIN" sh -c "! adb shell dumpsys user | grep -q RUNNING_LOCKED"
+  # UI inspection doesn't work before the first unlock: enter the PIN on the real bouncer, then solve.
+  unlock_pin
+  [ "$LOCKED_TEST" = 1 ] && check "unlocked with PIN" sh -c "! adb shell dumpsys user | grep -q RUNNING_LOCKED"
   check "mission solved after reboot" solve 3
   check "quiet after mission (reboot)" wait_for 10 quiet
   [ "$LOCKED_TEST" = 1 ] && check "one-time alarm switched off after unlock" wait_for 20 evlog_has "switched off one-time alarm"
+  adb shell locksettings clear --old 1234 >/dev/null 2>&1 || adb shell cmd lock_settings clear --old 1234 >/dev/null 2>&1
   hook CLEAR
 }
 
@@ -119,10 +132,11 @@ scenario_two_alarms() {
   hook CLEAR
 }
 
-scenario_reboot   # first: needs the emulator's real clock
 scenario_flow
 scenario_two_alarms
 scenario_doze
+adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
+scenario_reboot   # last: a stuck lock screen can't spoil the other runs
 log "== done: $FAILS failed check(s) =="
 adb logcat -d -b crash | head -40
 evlog | tail -60 > shots/events.log
