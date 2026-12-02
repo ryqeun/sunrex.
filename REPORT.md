@@ -54,6 +54,14 @@ Branch `ccr-cbd1dcb2-cfbr56`, merged to `main`. Every item was one or more small
 
 Nothing was reverted.
 
+## After the Vivo report: "Display over other apps"
+
+The owner's Vivo blocks full-screen alarm notifications while the screen is off, so the mission screen never
+appeared. Sunrex now also asks for **Display over other apps** (SYSTEM_ALERT_WINDOW), the one permission that lets
+an app open its own screen from the background. With it, the ringing service opens the mission directly; the
+full-screen notification stays as the second route. Every ring logs both routes ("screen routes: …").
+E2e: "mission screen opened directly" passes on Android 14 and 17 with the phone awake on another app.
+
 ## Known issues and risks
 
 1. **After the app is killed mid-ring, the screen may not come back by itself.** The sound always returns, and the notification opens the mission. Seen only with a forced `kill -9` on emulators; a real phone rarely kills a ringing foreground service. Cause not found yet.
@@ -75,5 +83,6 @@ Nothing was reverted.
 - VIBRATE: vibrate while ringing.
 - WAKE_LOCK: stop the phone sleeping mid-alarm.
 - REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: ask to be left out of battery optimization.
+- SYSTEM_ALERT_WINDOW: open the alarm screen when the phone blocks full-screen alarm notifications (Vivo).
 - (DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: added by androidx for its own internal use, signature-protected.)
 - No INTERNET. CI fails if any other permission appears.
