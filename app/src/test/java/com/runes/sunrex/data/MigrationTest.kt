@@ -67,7 +67,7 @@ class MigrationTest {
         with(alarms[1]) {
             assertEquals(listOf(23, 45, 0), listOf(hour, minute, days))
             assertEquals("", label); assertEquals(false, enabled)
-            assertEquals(listOf(0, 5, 0L), listOf<Any>(snoozeCount, snoozeMinutes, skipAt)) // v3 defaults
+            assertEquals(0, snoozeCount); assertEquals(5, snoozeMinutes); assertEquals(0L, skipAt) // v3 defaults
         }
     }
 
