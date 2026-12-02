@@ -1,8 +1,10 @@
 Sunrex — project rules for Claude
 
-Sunrex is an Android mission alarm clock by the studio Runes.
+Sunrex is an Android mission alarm clock by the studio Spry (renamed from Runes on Dec 2, 2026).
 Store title: "Sunrex: Mission Alarm Clock". Tagline: "The Alarm That Fights Back."
 Full plan: https://claude.ai/artifact/TY1AyfjAhD2jTTnXtbCYiC
+
+Read first: docs/CONTEXT.md (status, decisions, lessons) and docs/BRAND.md (mascot and style rules).
 
 The one rule
 
@@ -31,7 +33,8 @@ Brand
 
 • Colours: maroon base (dark theme default), sunrise gold accent #F5A623, warm cream text #FFF4E6.
 Exact maroon hex: TODO (owner will supply). Use #6B1E2E as a placeholder.
-• Mascot: Sunrex, a tiny gold-orange T-rex with stubby arms. Must not resemble Snorlax or a
+• Mascot: Sunrex, a chunky gold-orange meme-style T-rex: deadpan, judgmental, tiny useless arms.
+Not cute. Rules and reference images in docs/BRAND.md. Must not resemble Snorlax or a
 grumpy alarm clock.
 • Voice in UI copy: cheeky, a little rude, never mean.
 
