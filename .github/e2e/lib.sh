@@ -1,0 +1,52 @@
+# Helpers for the emulator end-to-end tests. Sourced by run.sh.
+P=com.runes.sunrex
+FAILS=0
+mkdir -p shots
+log() { echo "[$(adb shell date +%H:%M:%S 2>/dev/null | tr -d '\r')] $*"; }
+shot() { adb exec-out screencap -p > "shots/$1.png" 2>/dev/null || true; }
+check() { # check "name" command args...
+  local name="$1"; shift
+  if "$@"; then log "PASS $name"; else log "FAIL $name"; FAILS=$((FAILS + 1)); shot "fail-$(echo "$name" | tr -c 'a-zA-Z0-9' '_')"; fi
+}
+ui() { # UI tree with XML apostrophes/ampersands decoded
+  for _ in 1 2 3; do adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && break; sleep 1; done
+  adb shell cat /sdcard/ui.xml 2>/dev/null | sed "s/&apos;/'/g; s/&amp;/\&/g"
+}
+bounds() { ui | grep -o "$1=\"$2[^\"]*\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' '; }
+tap() { local b; b=$(bounds "$1" "$2"); [ -z "$b" ] && { log "  not found: $2"; return 1; }; set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+tap_text() { tap text "$1"; }        # matches text that STARTS WITH $1
+tap_desc() { tap content-desc "$1"; }
+long_press() { local b; b=$(bounds text "$1"); [ -z "$b" ] && return 1; set -- $b; local x=$((($1 + $3) / 2)) y=$((($2 + $4) / 2)); adb shell input swipe $x $y $x $y 1200; }
+has_text() { ui | grep -q "$1"; }
+no_text() { ! has_text "$1"; }
+wait_for() { local t=$1; shift; while [ "$t" -gt 0 ]; do "$@" && return 0; sleep 2; t=$((t - 2)); done; return 1; }
+ringing() { adb shell dumpsys activity services $P | grep -q 'RingService'; }
+quiet() { ! ringing; }
+quiet_for() { local t=$1; while [ "$t" -gt 0 ]; do ringing && return 1; sleep 2; t=$((t - 2)); done; return 0; }
+sound_on() { adb shell dumpsys audio | grep 'state:started' | grep -q 'USAGE_ALARM'; }
+ring_screen_top() { adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1 | grep -q 'RingActivity'; }
+hook() { local a=$1; shift; adb shell am broadcast -n $P/.E2eHooks -a com.runes.sunrex.e2e.$a "$@" >/dev/null; sleep 2; }
+evlog() { adb shell run-as $P cat /data/user_de/0/$P/files/events.log 2>/dev/null; adb shell run-as $P cat files/events.log 2>/dev/null; }
+evlog_has() { evlog | grep -q "$1"; }
+screen_off() { adb shell input keyevent KEYCODE_SLEEP; sleep 1; }
+screen_on() { adb shell input keyevent KEYCODE_WAKEUP; sleep 1; }
+home() { adb shell input keyevent KEYCODE_HOME; sleep 1; }
+open_app() { adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3; has_text "Skip setup" && { tap_text "Skip setup"; sleep 2; }; return 0; }
+set_clock() { # set_clock HHMM [SS] (today); root needed
+  adb shell "date $(adb shell date +%m%d | tr -d '\r')$1$(adb shell date +%Y | tr -d '\r').${2:-00}" >/dev/null; sleep 2
+}
+clock_plus() { # clock_plus SECONDS
+  local now; now=$(adb shell date +%s | tr -d '\r'); adb shell "date @$((now + $1))" >/dev/null 2>&1 || \
+    adb shell "date $(adb shell date -d @$((now + $1)) +%m%d%H%M%Y.%S | tr -d '\r')" >/dev/null; sleep 2
+}
+solve() { # solve N sums on the mission keypad
+  local n=$1 q a d
+  for _ in $(seq "$n"); do
+    q=$(ui | grep -o 'text="[0-9]* [+−] [0-9]* ="' | head -1 | sed 's/text="//; s/ ="//')
+    [ -z "$q" ] && { log "  no sum on screen"; return 1; }
+    a=$(($(echo "$q" | sed 's/−/-/')))
+    for d in $(echo "$a" | grep -o .); do tap_desc "$d" || return 1; done
+    tap_desc "Submit" || return 1
+    sleep 1
+  done
+}

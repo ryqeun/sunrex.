@@ -29,6 +29,14 @@ android {
         }
     }
 
+    buildTypes {
+        // CI-only build for emulator tests: debug + an adb test hook. Never shipped to the phone.
+        create("e2e") {
+            initWith(getByName("debug"))
+            matchingFallbacks += listOf("debug")
+        }
+    }
+
     buildFeatures { compose = true }
 
     testOptions {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CI-only (e2e build type): lets the emulator tests create alarms at exact real times over adb. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".E2eHooks"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.runes.sunrex.e2e.ADD" />
+                <action android:name="com.runes.sunrex.e2e.CLEAR" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
