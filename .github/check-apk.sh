@@ -17,6 +17,7 @@ android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED
 android.permission.VIBRATE
 android.permission.WAKE_LOCK
 android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+android.permission.SYSTEM_ALERT_WINDOW
 com.runes.sunrex.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
 fail=0
 if echo "$perms" | grep -qx "android.permission.INTERNET"; then

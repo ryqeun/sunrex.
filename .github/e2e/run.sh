@@ -12,6 +12,7 @@ if [ "$API" -ge 34 ]; then
   log "full-screen intent default: $(adb shell appops get $P USE_FULL_SCREEN_INTENT | tr -d '\r')"
   adb shell appops set $P USE_FULL_SCREEN_INTENT allow
 fi
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow # like a user who granted "Display over other apps" in setup
 log "API $API"
 
 scenario_flow() {
@@ -159,7 +160,21 @@ scenario_two_alarms() {
   hook CLEAR
 }
 
+scenario_overlay() {
+  log "== Ring screen opens by itself while the phone is awake and on another app (display over other apps) =="
+  open_app; hook CLEAR
+  hook ADD --ei hour 6 --ei minute 30 --es label overlay
+  home; set_clock 0629 50 # screen stays on and unlocked: full-screen alerts only show as a heads-up here
+  check "rings (screen on, other app)" wait_for 60 ringing
+  check "mission screen opened directly" wait_for 15 ring_screen_top
+  check "log: screen routes recorded" evlog_has "screen routes:"
+  check "mission solved (overlay)" solve 3
+  check "quiet (overlay)" wait_for 10 quiet
+  hook CLEAR
+}
+
 scenario_flow
+scenario_overlay
 scenario_two_alarms
 scenario_doze
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run

@@ -28,6 +28,11 @@ object Permissions {
 
     private fun pkg(c: Context) = Uri.parse("package:${c.packageName}")
 
+    /** "Display over other apps": lets the ring service open the alarm screen itself when full-screen alerts are blocked. */
+    fun overlayAllowed(c: Context) = Settings.canDrawOverlays(c)
+
+    fun openOverlaySetting(c: Context) = open(c, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg(c)))
+
     fun openFullScreenSetting(c: Context) {
         if (Build.VERSION.SDK_INT >= 34) open(c, Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg(c)))
     }

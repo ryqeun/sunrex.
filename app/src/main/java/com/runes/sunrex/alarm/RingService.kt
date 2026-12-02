@@ -129,6 +129,7 @@ class RingService : Service() {
         logPhoneMode()
         logBattery()
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(label))
+        showScreen()
         if (!RingState.ringing.value) {
             RingState.ringing.value = true
             acquire()
@@ -341,6 +342,27 @@ class RingService : Service() {
                 bringBack()
             }
             handler.postDelayed(this, WATCHDOG_MS)
+        }
+    }
+
+    /**
+     * Two routes to the ring screen: the full-screen notification (some phones, e.g. Vivo, block it) and, with
+     * "Display over other apps", opening the screen directly. Both are logged so a missing screen can be explained.
+     */
+    private fun showScreen() {
+        val overlay = android.provider.Settings.canDrawOverlays(this)
+        val fullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+            getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+        EventLog.add(
+            this,
+            "screen routes: full-screen alert ${if (fullScreen) "allowed" else "BLOCKED"}, display over apps ${if (overlay) "allowed" else "off"}"
+        )
+        if (overlay) {
+            try {
+                startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: Exception) {
+                EventLog.add(this, "could not open the ring screen directly: $e")
+            }
         }
     }
 

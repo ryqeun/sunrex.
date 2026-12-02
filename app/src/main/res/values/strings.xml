@@ -81,6 +81,12 @@
     <string name="setup_notif_body">Sunrex needs notifications to ring and show the mission over your lock screen.</string>
     <string name="setup_fsi_title">Take over the lock screen</string>
     <string name="setup_fsi_body">So the alarm fills your screen instead of hiding in a notification.</string>
+    <string name="setup_overlay_title">Barge onto the screen</string>
+    <string name="setup_overlay_body">Some phones block alarm screens. "Display over other apps" lets Sunrex show the mission anyway.</string>
+    <string name="check_overlay">Display over other apps</string>
+    <string name="check_overlay_why">Lets the alarm screen appear even when your phone blocks full-screen alarms.</string>
+    <string name="guide_vivo_lockscreen">App info → Permissions → allow "Display on lock screen" and "Background pop-ups" (or "Pop-up windows").</string>
+    <string name="guide_overlay">Allow "Display over other apps" for Sunrex.</string>
     <string name="setup_exact_title">Ring on the exact minute</string>
     <string name="setup_exact_body">Android lets alarms drift unless you allow exact alarms.</string>
     <string name="setup_battery_title">Don\'t let the battery saver win</string>
@@ -141,6 +147,7 @@
         <item>Standby notification: show your next alarm and stop the phone freezing Sunrex.</item>
         <item>Vibration: shake the phone while the alarm rings.</item>
         <item>Keep awake: stop the phone sleeping mid-alarm.</item>
+        <item>Display over other apps: open the alarm screen when your phone blocks full-screen alarms.</item>
         <item>Battery optimization request: ask to skip the battery saver so the alarm is not killed.</item>
     </string-array>
 

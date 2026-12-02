@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.EventLog
 
-private enum class Page { NOTIFICATIONS, FULL_SCREEN, EXACT, BATTERY, BRAND, TEST }
+private enum class Page { NOTIFICATIONS, FULL_SCREEN, OVERLAY, EXACT, BATTERY, BRAND, TEST }
 
 /** One-time setup: each needed permission on its own screen, then the brand guide, then a test alarm. */
 @Composable
@@ -47,6 +47,7 @@ fun FirstRun(onTest: () -> Unit, onFinish: () -> Unit) {
         buildList {
             if (!Permissions.notificationsAllowed(context)) add(Page.NOTIFICATIONS)
             if (!Permissions.fullScreenAllowed(context)) add(Page.FULL_SCREEN)
+            if (!Permissions.overlayAllowed(context)) add(Page.OVERLAY)
             if (!Permissions.exactAlarmsAllowed(context)) add(Page.EXACT)
             if (Permissions.batteryOptimized(context)) add(Page.BATTERY)
             add(Page.BRAND)
@@ -76,6 +77,16 @@ fun FirstRun(onTest: () -> Unit, onFinish: () -> Unit) {
                     stringResource(R.string.allow),
                     onSkip = ::next
                 ) { if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else next() }
+
+                Page.OVERLAY -> Ask(
+                    stringResource(R.string.setup_overlay_title),
+                    stringResource(R.string.setup_overlay_body),
+                    stringResource(R.string.open_setting),
+                    onSkip = ::next
+                ) {
+                    Permissions.openOverlaySetting(context)
+                    next()
+                }
 
                 Page.FULL_SCREEN -> Ask(
                     stringResource(R.string.setup_fsi_title),

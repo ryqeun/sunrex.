@@ -29,7 +29,13 @@ private fun opener(@StringRes text: Int) = Step(text, R.string.open, Permissions
 
 /** Steps per brand (brand name is null for "your phone"). Menu names drift, so each step says what to look for. */
 private fun stepsFor(brand: String): Pair<String?, List<Step>> = when (brand) {
-    "vivo", "iqoo" -> "Vivo" to listOf(opener(R.string.guide_vivo_power), appInfo(R.string.guide_vivo_autostart), lockInRecents)
+    "vivo", "iqoo" -> "Vivo" to listOf(
+        opener(R.string.guide_vivo_power),
+        appInfo(R.string.guide_vivo_autostart),
+        appInfo(R.string.guide_vivo_lockscreen),
+        Step(R.string.guide_overlay, R.string.open, Permissions::openOverlaySetting),
+        lockInRecents
+    )
 
     "xiaomi", "redmi", "poco" -> "Xiaomi" to listOf(
         opener(R.string.guide_xiaomi_autostart),

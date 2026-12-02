@@ -99,6 +99,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                 CheckRow(stringResource(R.string.check_fsi), stringResource(R.string.check_fsi_why), Permissions.fullScreenAllowed(context)) {
                     Permissions.openFullScreenSetting(context)
                 }
+                CheckRow(stringResource(R.string.check_overlay), stringResource(R.string.check_overlay_why), Permissions.overlayAllowed(context)) {
+                    Permissions.openOverlaySetting(context)
+                }
                 CheckRow(stringResource(R.string.check_exact), stringResource(R.string.check_exact_why), Permissions.exactAlarmsAllowed(context)) {
                     Permissions.openExactAlarmSetting(context)
                 }
