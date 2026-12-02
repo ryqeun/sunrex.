@@ -1,0 +1,135 @@
+# Sunrex brand and mascot bible
+
+Sunrex is the mascot and the app. He is a meme character first: deadpan, judgmental, sometimes unhinged,
+never mean. He has to work for every age and every kind of humour (dry, wholesome, absurd, dark),
+in memes, ads and short animations.
+
+## Official reference images (docs/brand/)
+
+| File | What it is | Status |
+|---|---|---|
+| `02-model-sheet.png` | Front, 3/4, side, back, height chart, close-ups of eye, teeth, arm, foot | **Master reference.** Attach to every new image prompt. |
+| `03-expressions-a-dry-light.png` | 12 faces: deadpan, side-eye, smug, fake innocent, happy, proud, confused, slow blink, embarrassed, yawn, giggle, "really?" | Official |
+| `04-expressions-b-dark-absurd.png` | 12 faces: unhinged roar, maniacal laugh, scheming, thousand-yard stare, panic, sobbing, betrayed, villain smirk, twitch smile, soul leaving body, menacing stare from dark, gremlin glee | Official |
+| `05-poses-actions.png` | 12 full-body poses for animation | Official |
+| `06-style-modes.png` | The 5 style modes side by side | Official |
+| `07-pfp.png` | Profile picture: deadpan stare, raised brow, maroon background, gold glow | Official |
+| `08-banner.png` | Banner: style-mode lineup, big roar in the middle, SUNREX wordmark + tagline | Official (needs resize, see Known fixes) |
+| `01-sheet-v2-original.png` | First meme-style sheet that set the look | Archive |
+| `00-retired-cute-v0.png` | First cute version | **Retired.** Too cute. Do not use. |
+
+All images were made in ChatGPT (raster, about 1254 px). They are not vector.
+
+## Character rules
+
+- Chunky, pear-shaped cartoon T-rex, about 3 heads tall.
+- Gold-orange skin `#F5A623`, cream belly `#FFF4E6`, darker orange spikes.
+- ONE single row of triangle spikes from head to tail tip.
+- Big heavy jaw, small white triangle teeth.
+- Default face: heavy half-closed lids, small black pupils, flat unimpressed mouth.
+- Extremely tiny, useless arms with 3 little claws. The arms are the running gag: they cannot reach things.
+  Props (phone, mug) are held close against the chest; the arms never get longer.
+- Thick legs, short tail.
+- Rough, slightly wobbly dark-brown marker outline `#3A1A12`.
+- Flat colours, at most one soft shadow tone. Never cute, chibi or sparkly-eyed.
+- Brand background: maroon `#6B1E2E` (placeholder until the exact hex is chosen).
+- Must not resemble RUCKUS's grumpy alarm clock, the Chrome dino, Toy Story's Rex, Snorlax,
+  or memes like Pepe, Wojak, Doge, Trollface or "This is fine".
+
+## Five style modes (one character, every humour)
+
+| Mode | Humour | Look |
+|---|---|---|
+| BASE | everyday, dry | flat, deadpan |
+| GROSS-UP | dramatic, absurd | sudden over-detailed close-up: scales, bloodshot eyes, sweat |
+| DOODLE | low-effort internet humour | crude MS-Paint scribble |
+| NOIR | dark humour | night, red alarm-clock glow from below, long shadows |
+| SOFT | wholesome | warm golden light, gentle smile, holding a tiny sun |
+
+Dark humour stays about mornings, sleep and alarm suffering. No gore, no real tragedies, never mean.
+
+## STYLE LOCK (paste at the top of every image prompt, and attach 02-model-sheet.png)
+
+```
+STYLE LOCK — Sunrex: a chunky, pear-shaped cartoon T-rex. Gold-orange skin #F5A623, cream belly #FFF4E6, one single row of darker orange triangle spikes from head to tail tip. Big heavy jaw with small white triangle teeth. Default face: heavy half-closed eyelids, small black pupils, flat unimpressed mouth. Extremely tiny, useless arms with 3 little claws; props are held close to the chest and the arms never get longer. Thick legs, short tail. Rough, slightly wobbly dark-brown marker outline #3A1A12. Flat colors with at most one soft shadow tone. Match the attached reference sheet exactly; never make him cute, chibi or sparkly-eyed.
+```
+
+## Prompts used (ChatGPT image generation)
+
+### Model sheet
+```
+[STYLE LOCK]
+Make a clean animation model sheet of Sunrex on white: front, 3/4, side and back views (back shows ONE row of spikes, same as the side view), with a height chart showing he's about 3 heads tall, and close-ups of his eye shape, teeth, arm and foot. No text except small view labels.
+```
+
+### Expressions A: dry and light
+```
+[STYLE LOCK]
+Expression sheet, 12 head-and-shoulders faces in a 4x3 grid on white, each clearly different at a glance: deadpan stare, judging side-eye (one brow up), smug, fake innocent smile, genuine happy grin, proud chest-out, confused, unimpressed slow blink, embarrassed sweat, sleepy yawn, quiet giggle, "really?" squint. No text.
+```
+
+### Expressions B: dark, absurd, chaos
+```
+[STYLE LOCK]
+Expression sheet, 12 faces in a 4x3 grid on white: unhinged roar (tiny pin-dot pupils, jaw extremely wide, sound lines), maniacal laugh, evil scheming grin with steepled tiny claws, thousand-yard stare (dead-inside, empty eyes, dark circles), screaming panic, dramatic sobbing waterfall tears, betrayed gasp, villain smirk in shadow, twitching eye with forced smile, soul leaving body (faint ghost Sunrex floating up), menacing slow stare from the dark, chaotic gremlin glee. Funny, never gory. No text.
+```
+
+### Poses and actions
+```
+[STYLE LOCK]
+Full-body action sheet, 12 poses on white: walking, running with tiny arms flailing, sneaking on tiptoe, sleeping curled up, falling flat on his face, failing to reach a high object (arms way too short), typing on a phone with tiny claws, dancing badly, sitting cross-legged scrolling, jumping on a bed, holding a coffee mug with both tiny arms, dramatic slow walk away from an explosion. Same proportions in every pose. No text.
+```
+
+### Style modes
+```
+[STYLE LOCK]
+Show the same Sunrex in 5 panels side by side, labeled small underneath:
+BASE (normal flat style, deadpan),
+GROSS-UP (sudden over-detailed dramatic close-up of his face: textured scales, veiny bloodshot eyes, sweat drops, gritted teeth, still funny),
+DOODLE (crude low-effort MS-Paint scribble version, wobbly lines, uneven fill),
+NOIR (dark humour mood: night bedroom, harsh red alarm-clock glow from below, long shadows, unsettling grin),
+SOFT (wholesome: warm golden morning light, gentle smile, holding a tiny sun).
+Each panel must clearly be the same character.
+```
+
+### Profile picture
+```
+[STYLE LOCK]
+Square profile picture: Sunrex head and shoulders, centered, with his signature deadpan half-lidded stare looking straight at the viewer, one brow very slightly raised, like he knows you snoozed. Solid deep maroon background #6B1E2E with a subtle gold sunrise glow behind his head. Bold and readable at tiny sizes, safe for a circle crop. No text.
+```
+
+### Banner
+```
+[STYLE LOCK]
+Wide banner 2560x1440: a lineup of Sunrex in his style modes walking left to right like a band poster: Soft Sunrex, Base deadpan Sunrex, Doodle Sunrex, Noir Sunrex lit red, and in the middle a big Base Sunrex doing his unhinged roar. Background: deep maroon #6B1E2E night turning into a gold dawn. Left of center: "SUNREX" in a bold chunky rounded cream (#FFF4E6) wordmark, and below it, smaller: "The Alarm That Fights Back." Keep all characters and text inside the centre 1546x423 area. Spell the text exactly. No other text.
+```
+
+### Meme template
+```
+[STYLE LOCK]
+Using the attached Sunrex sheets exactly, make a meme image: [SCENE]. Sunrex's expression: [EXPRESSION from the sheets]. Style mode: [BASE / GROSS-UP / DOODLE / NOIR / SOFT]. Bold and readable on a phone. Leave space at the top and bottom for meme text. No text in the image.
+```
+Add the captions yourself (Canva or a meme app): it's faster, the spelling is always right, and one image can test many jokes.
+
+## Ad meme ideas
+
+- Unhinged roar into a sleeping person's ear: "OTHER ALARMS: gentle chimes / SUNREX:"
+- Judging side-eye at a finger reaching for snooze: "YOU: just 5 more minutes / SUNREX: we both know that's a lie"
+- Tiny arms failing to reach a ringing phone on a shelf: "ME TRYING TO SNOOZE SUNREX / NOT HAPPENING"
+- Smug next to a math problem: "Solve it or stay awake. Your choice."
+- Side-eye 3 minutes after dismissing: "Still up? Sunrex will check."
+- Proud: "No ads. No subscription. Just violence (gentle)."
+
+## Known fixes (Dec 2, 2026)
+
+1. **Back view spikes** (model sheet): drawn as a chain of diamonds down the middle of the back. They should be one row of
+   triangles along the spine, matching the side view. Low priority: the back is rarely seen in memes, but fix it before animating turnarounds.
+2. **Arms grow when holding props** (poses: phone, mug): the arms stretch longer than on the model sheet. Rule added to STYLE LOCK.
+3. **Expressions A**: "proud chest-out" has an oddly twisted arm. "Confused" and the big round-eye faces use a different eye
+   style; fine for surprise, but don't use round eyes as the default.
+4. **Banner size**: the image is about 2.5:1, not 16:9. For YouTube (2560x1440, safe area 1546x423), extend the sky up and
+   down, and keep only the roar, the wordmark and the 2 nearest dinos inside the safe area; the outer dinos get cropped on phones.
+   For X (1500x500) it needs only a light crop. The lineup also has two Base dinos (2nd and last); swap the last for Gross-up.
+5. **App icon**: not made yet. The pfp is the starting point, but an Android adaptive icon needs the head inside the centre
+   66% safe zone, on a separate background layer, and must read at 48 px. Do it in the design milestone.
+6. **Raster only**: for print or very large use, redraw or vectorise the final approved poses.
