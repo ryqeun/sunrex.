@@ -54,7 +54,7 @@ fun AlarmEditor(
     onSave: (Alarm) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
-    val time = rememberTimePickerState(initial.hour, initial.minute, is24Hour = true)
+    val time = rememberTimePickerState(initial.hour, initial.minute, is24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current))
     var days by remember { mutableIntStateOf(initial.days) }
     var label by remember { mutableStateOf(initial.label) }
     var sound by remember { mutableStateOf(initial.sound) }

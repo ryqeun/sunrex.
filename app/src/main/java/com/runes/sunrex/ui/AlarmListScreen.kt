@@ -46,6 +46,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.runes.sunrex.alarm.AlarmScheduler
+import com.runes.sunrex.alarm.clockText
+import com.runes.sunrex.alarm.ringsIn
 import com.runes.sunrex.data.Alarm
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -161,6 +164,8 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
             onSave = {
                 vm.save(it)
                 editing = null
+                val inMs = AlarmScheduler.nextTrigger(it.hour, it.minute, it.days) - System.currentTimeMillis()
+                scope.launch { snackbar.showSnackbar(ringsIn(inMs)) }
                 if (!notifOk && Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             },
             onDelete = if (alarm.id != 0L) ({ vm.delete(alarm); editing = null }) else null,
@@ -180,11 +185,12 @@ private fun Banner(text: String, action: String, onClick: () -> Unit) {
 
 @Composable
 private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> Unit) {
+    val is24 = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "%02d:%02d".format(alarm.hour, alarm.minute),
+                    clockText(alarm.hour, alarm.minute, is24),
                     fontSize = 40.sp, fontWeight = FontWeight.Bold,
                     color = if (alarm.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
                 )

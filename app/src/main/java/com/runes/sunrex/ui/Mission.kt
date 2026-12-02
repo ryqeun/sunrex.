@@ -28,7 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.runes.sunrex.alarm.MathMission
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
+import androidx.compose.ui.platform.LocalContext
+import com.runes.sunrex.alarm.clockText
 
 /** Math mission: solve [MathMission.PROBLEMS] sums to stop the alarm. */
 @Composable
@@ -56,7 +57,8 @@ fun Mission(label: String, onSolved: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), fontSize = 40.sp, fontWeight = FontWeight.Bold)
+            val now = LocalTime.now()
+            Text(clockText(now.hour, now.minute, android.text.format.DateFormat.is24HourFormat(LocalContext.current)), fontSize = 40.sp, fontWeight = FontWeight.Bold)
             Text(label.ifBlank { "Up. Now. Please." }, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(16.dp))
             Text(
