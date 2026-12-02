@@ -139,6 +139,7 @@ class RingService : Service() {
         val mp = MediaPlayer()
         return try {
             mp.setAudioAttributes(attrs)
+            mp.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK) // keeps playing past our 30-min wake lock
             val builtIn = Sounds.builtIn(id)
             if (builtIn != null) {
                 resources.openRawResourceFd(builtIn.res).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
