@@ -26,10 +26,7 @@ class AlarmReceiver : BroadcastReceiver() {
         // Backup only rings if the first ring never started.
         if (intent.action == ACTION_BACKUP && started) return
         val extras = { i: Intent ->
-            i.putExtra(AlarmScheduler.EXTRA_ID, id)
-                .putExtra(AlarmScheduler.EXTRA_TRIGGER_AT, at)
-                .putExtra(AlarmScheduler.EXTRA_LABEL, label)
-                .putExtra(AlarmScheduler.EXTRA_SOUND, intent.getStringExtra(AlarmScheduler.EXTRA_SOUND))
+            i.putExtras(intent) // id, time, label, sound and snooze info
         }
         try {
             ContextCompat.startForegroundService(context, extras(Intent(context, RingService::class.java)))

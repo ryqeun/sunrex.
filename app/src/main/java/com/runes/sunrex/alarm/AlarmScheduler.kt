@@ -17,8 +17,16 @@ class AlarmScheduler(private val context: Context) {
 
     fun schedule(alarm: Alarm) {
         if (!alarm.enabled) return cancel(alarm.id)
-        val at = nextTrigger(alarm.hour, alarm.minute, alarm.days)
-        scheduleAt(alarm.id, at, alarm.label, alarm.sound)
+        val at = nextRing(alarm.hour, alarm.minute, alarm.days, alarm.skipAt)
+        scheduleAt(alarm.id, at, alarm.label, alarm.sound, Snooze(alarm.id, alarm.snoozeCount, alarm.snoozeMinutes, 0))
+    }
+
+    /** Snoozes use their own slot, so re-arming the alarm (e.g. opening the app) never cancels one. */
+    fun scheduleSnooze(s: Snooze, label: String, sound: String): Long {
+        val at = System.currentTimeMillis() + s.minutes * 60_000L
+        scheduleAt(snoozeId(s.alarmId), at, label, sound, s.copy(used = s.used + 1))
+        EventLog.add(context, "snoozed #${s.alarmId} for ${s.minutes} min (${s.used + 1}/${s.max})")
+        return at
     }
 
     fun scheduleTest(): Long {
@@ -102,7 +110,7 @@ class AlarmScheduler(private val context: Context) {
         StandbyService.update(context)
     }
 
-    private fun scheduleAt(id: Long, at: Long, label: String, sound: String = Sounds.DEFAULT.id) {
+    private fun scheduleAt(id: Long, at: Long, label: String, sound: String = Sounds.DEFAULT.id, snooze: Snooze = Snooze.NONE) {
         val show = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -111,11 +119,11 @@ class AlarmScheduler(private val context: Context) {
         try {
             alarmManager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(at, show),
-                pending(id, AlarmReceiver.ACTION_RING, at, label, sound = sound)!!,
+                pending(id, AlarmReceiver.ACTION_RING, at, label, sound = sound, snooze = snooze)!!,
             )
             alarmManager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(at + BACKUP_DELAY_MS, show),
-                pending(id, AlarmReceiver.ACTION_BACKUP, at, label, sound = sound)!!,
+                pending(id, AlarmReceiver.ACTION_BACKUP, at, label, sound = sound, snooze = snooze)!!,
             )
             EventLog.add(context, "scheduled #$id for $time")
             prefs().edit().putLong("$AT$id", at).putString("$LABEL$id", label).apply()
@@ -139,13 +147,16 @@ class AlarmScheduler(private val context: Context) {
         return ids.any { pending(it, AlarmReceiver.ACTION_RING, 0, "", PendingIntent.FLAG_NO_CREATE) == null }
     }
 
-    private fun pending(id: Long, action: String, at: Long, label: String, extraFlags: Int = 0, sound: String = ""): PendingIntent? {
+    private fun pending(
+        id: Long, action: String, at: Long, label: String, extraFlags: Int = 0, sound: String = "", snooze: Snooze = Snooze.NONE,
+    ): PendingIntent? {
         val intent = Intent(context, AlarmReceiver::class.java)
             .setAction(action)
             .putExtra(EXTRA_ID, id)
             .putExtra(EXTRA_TRIGGER_AT, at)
             .putExtra(EXTRA_LABEL, label)
             .putExtra(EXTRA_SOUND, sound)
+            .also { snooze.putInto(it) }
         val code = (id * 2 + if (action == AlarmReceiver.ACTION_BACKUP) 1 else 0).toInt()
         return PendingIntent.getBroadcast(
             context, code, intent,
@@ -155,6 +166,14 @@ class AlarmScheduler(private val context: Context) {
 
     companion object {
         const val TEST_ID = -1L
+        fun snoozeId(alarmId: Long) = -1_000_000L - alarmId
+
+        /** Next ring time, passing over the one ring the user chose to skip (repeating alarms only). */
+        fun nextRing(hour: Int, minute: Int, days: Int, skipAt: Long, now: ZonedDateTime = ZonedDateTime.now()): Long {
+            val t = nextTrigger(hour, minute, days, now)
+            if (days == 0 || t != skipAt) return t
+            return nextTrigger(hour, minute, days, java.time.Instant.ofEpochMilli(t).atZone(now.zone))
+        }
         const val WAKE_ID = -2L // the re-ring after a missed wake check
         private const val WAKE_CHECK_CODE = -1000
         const val WAKE_CHECK_DELAY_MS = 3 * 60_000L
