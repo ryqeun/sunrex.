@@ -33,3 +33,13 @@ class MathAnswerCheckTest {
     @Test
     fun missionIsAlwaysThreeProblems() = assertEquals(3, MathMission.PROBLEMS)
 }
+
+class SnoozeEncodingTest {
+    @Test
+    fun snapshotRoundTrips() {
+        val s = Snooze(42, 3, 10, 1)
+        assertEquals(s, Snooze.parse(s.encode()))
+        assertEquals(Snooze.NONE, Snooze.parse(null))
+        assertEquals(Snooze.NONE, Snooze.parse("garbage"))
+    }
+}

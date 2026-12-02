@@ -7,7 +7,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Reboot, clock change, time-zone change, app update: schedule everything again. */
+/**
+ * Reboot, clock change, time-zone change, app update: schedule everything again.
+ * LOCKED_BOOT_COMPLETED arrives before the first unlock; then alarms are re-armed from the snapshot.
+ */
 class RescheduleReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {

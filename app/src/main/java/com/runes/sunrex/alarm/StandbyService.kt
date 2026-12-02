@@ -60,6 +60,7 @@ class StandbyService : Service() {
 
         /** Show the standby notification for the earliest armed alarm (or test), or stop it if none. */
         suspend fun update(c: Context) {
+            if (!DeviceStorage.isUnlocked(c)) return // needs the database; back after unlock
             val now = System.currentTimeMillis()
             val next = (AppDatabase.get(c).alarmDao().getAll().filter { it.enabled }
                 .map { AlarmScheduler.nextTrigger(it.hour, it.minute, it.days) } +

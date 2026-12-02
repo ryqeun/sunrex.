@@ -83,6 +83,7 @@ class RingService : Service() {
 
     private suspend fun scheduleNextInner(id: Long) {
         if (id == AlarmScheduler.TEST_ID) return
+        if (!DeviceStorage.isUnlocked(this)) return AlarmScheduler(this).scheduleNextLocked(id) // database still locked
         val dao = AppDatabase.get(this).alarmDao()
         val alarm = dao.get(id) ?: return
         if (alarm.repeats) {

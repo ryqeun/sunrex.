@@ -19,6 +19,50 @@ class AlarmScheduler(private val context: Context) {
         if (!alarm.enabled) return cancel(alarm.id)
         val at = nextRing(alarm.hour, alarm.minute, alarm.days, alarm.skipAt)
         scheduleAt(alarm.id, at, alarm.label, alarm.sound, Snooze(alarm.id, alarm.snoozeCount, alarm.snoozeMinutes, 0))
+        // Enough to compute the next ring without the database (before first unlock).
+        prefs().edit().putInt("$DAYS${alarm.id}", alarm.days).putInt("$HM${alarm.id}", alarm.hour * 60 + alarm.minute).apply()
+    }
+
+    /** Before first unlock: re-arm every future alarm from the snapshot, since the database is still locked. */
+    fun rearmFromSnapshot() {
+        val p = prefs()
+        val now = System.currentTimeMillis()
+        var n = 0
+        p.all.keys.filter { it.startsWith(AT) }.forEach { key ->
+            val id = key.removePrefix(AT).toLongOrNull() ?: return@forEach
+            val at = p.getLong(key, 0)
+            if (at <= now) return@forEach // passed while the phone was off: reported as missed after unlock
+            scheduleAt(id, at, p.getString("$LABEL$id", "").orEmpty(), p.getString("$SOUND$id", null) ?: Sounds.DEFAULT.id,
+                Snooze.parse(p.getString("$SNZ$id", null)), rememberBoot = false)
+            n++
+        }
+        EventLog.add(context, "phone still locked: re-armed $n alarm(s) from snapshot")
+    }
+
+    /** Before first unlock, after alarm [id] started ringing: what the database path would do, from the snapshot. */
+    fun scheduleNextLocked(id: Long) {
+        val p = prefs()
+        val days = p.getInt("$DAYS$id", -1)
+        val hm = p.getInt("$HM$id", -1)
+        when {
+            days > 0 && hm >= 0 -> scheduleAt(id, nextTrigger(hm / 60, hm % 60, days), p.getString("$LABEL$id", "").orEmpty(),
+                p.getString("$SOUND$id", null) ?: Sounds.DEFAULT.id, Snooze.parse(p.getString("$SNZ$id", null)).copy(used = 0))
+            days == 0 -> { // one-time: switch it off in the database once the phone is unlocked
+                p.edit().putBoolean("$DISABLE$id", true).apply()
+                cancel(id)
+            }
+        }
+    }
+
+    /** One-time alarms that rang before first unlock get switched off now. */
+    private suspend fun applyPendingDisables() {
+        val p = prefs()
+        val dao = AppDatabase.get(context).alarmDao()
+        p.all.keys.filter { it.startsWith(DISABLE) }.forEach { key ->
+            key.removePrefix(DISABLE).toLongOrNull()?.let { id -> dao.get(id)?.let { dao.upsert(it.copy(enabled = false)) } }
+            p.edit().remove(key).apply()
+            EventLog.add(context, "switched off one-time alarm ${key.removePrefix(DISABLE)} that rang before unlock")
+        }
     }
 
     /** Snoozes use their own slot, so re-arming the alarm (e.g. opening the app) never cancels one. */
@@ -32,7 +76,7 @@ class AlarmScheduler(private val context: Context) {
     fun scheduleTest(): Long {
         val at = System.currentTimeMillis() + 60_000
         scheduleAt(TEST_ID, at, "Test alarm")
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(TEST_AT, at).apply()
+        prefs().edit().putLong(TEST_AT, at).apply()
         return at
     }
 
@@ -70,7 +114,7 @@ class AlarmScheduler(private val context: Context) {
     fun cancel(id: Long) {
         alarmManager.cancel(pending(id, AlarmReceiver.ACTION_RING, 0, "")!!)
         alarmManager.cancel(pending(id, AlarmReceiver.ACTION_BACKUP, 0, "")!!)
-        prefs().edit().remove("$AT$id").remove("$LABEL$id").apply()
+        prefs().edit().apply { listOf(AT, LABEL, SOUND, SNZ, DAYS, HM).forEach { remove("$it$id") } }.apply()
     }
 
     /** Any alarm we set that came due and never rang gets one "you missed it" notification. */
@@ -98,6 +142,8 @@ class AlarmScheduler(private val context: Context) {
 
     /** [detectKill] is false after an app update, which may drop alarms legitimately. */
     suspend fun rescheduleAll(detectKill: Boolean = true, cause: String? = null) {
+        if (!DeviceStorage.isUnlocked(context)) return rearmFromSnapshot()
+        applyPendingDisables()
         // Alarms gone without a reboot since we set them = the phone force-stopped Sunrex.
         alarmsErasedFlag = detectKill && alarmsErased() && bootCount() == prefs().getInt(BOOT_COUNT, -1)
         reportMissed(cause)
@@ -110,7 +156,10 @@ class AlarmScheduler(private val context: Context) {
         StandbyService.update(context)
     }
 
-    private fun scheduleAt(id: Long, at: Long, label: String, sound: String = Sounds.DEFAULT.id, snooze: Snooze = Snooze.NONE) {
+    private fun scheduleAt(
+        id: Long, at: Long, label: String, sound: String = Sounds.DEFAULT.id, snooze: Snooze = Snooze.NONE,
+        rememberBoot: Boolean = true,
+    ) {
         val show = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -126,8 +175,9 @@ class AlarmScheduler(private val context: Context) {
                 pending(id, AlarmReceiver.ACTION_BACKUP, at, label, sound = sound, snooze = snooze)!!,
             )
             EventLog.add(context, "scheduled #$id for $time")
-            prefs().edit().putLong("$AT$id", at).putString("$LABEL$id", label).apply()
-            prefs().edit().putInt(BOOT_COUNT, bootCount()).apply()
+            prefs().edit().putLong("$AT$id", at).putString("$LABEL$id", label).putString("$SOUND$id", sound)
+                .putString("$SNZ$id", snooze.encode()).apply()
+            if (rememberBoot) prefs().edit().putInt(BOOT_COUNT, bootCount()).apply()
         } catch (e: SecurityException) {
             // Exact-alarm permission revoked (Android 12). Settings screen shows the fix.
             Log.e("Sunrex", "Cannot schedule exact alarm", e)
@@ -135,7 +185,7 @@ class AlarmScheduler(private val context: Context) {
         }
     }
 
-    private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs() = DeviceStorage.prefs(context, PREFS) // readable before first unlock
     private fun bootCount() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
     fun wasKilled() = prefs().getBoolean(KILLED, false)
     fun clearKilled() = prefs().edit().putBoolean(KILLED, false).apply()
@@ -183,9 +233,14 @@ class AlarmScheduler(private val context: Context) {
         private const val BOOT_COUNT = "boot_count"
         private const val AT = "at_"
         private const val LABEL = "label_"
+        private const val SOUND = "sound_"
+        private const val SNZ = "snz_"
+        private const val DAYS = "days_"
+        private const val HM = "hm_"
+        private const val DISABLE = "disable_"
         private const val KILLED = "killed"
 
-        fun pendingTest(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(TEST_AT, 0)
+        fun pendingTest(c: Context) = DeviceStorage.prefs(c, PREFS).getLong(TEST_AT, 0)
         const val BACKUP_DELAY_MS = 60_000L
         const val EXTRA_ID = "id"
         const val EXTRA_TRIGGER_AT = "trigger_at"

@@ -13,7 +13,7 @@ import java.util.Locale
 /** Small on-device log so the owner can copy what happened from Settings (no PC, no adb). */
 object EventLog {
     private const val MAX_LINES = 150
-    private fun file(c: Context) = File(c.filesDir, "events.log")
+    private fun file(c: Context) = File(DeviceStorage.context(c).filesDir, "events.log") // writable before first unlock
 
     @Synchronized
     fun add(c: Context, msg: String) {
@@ -51,7 +51,7 @@ object EventLog {
     /** Logs why the app's process ended since last time, as recorded by Android itself. */
     fun logExitReasons(c: Context) {
         if (Build.VERSION.SDK_INT < 30) return
-        val prefs = c.getSharedPreferences("exit_log", Context.MODE_PRIVATE)
+        val prefs = DeviceStorage.prefs(c, "exit_log")
         val seen = prefs.getLong("last", 0)
         val exits = c.getSystemService(ActivityManager::class.java)
             .getHistoricalProcessExitReasons(c.packageName, 0, 10)

@@ -11,8 +11,13 @@ data class Snooze(val alarmId: Long, val max: Int, val minutes: Int, val used: I
         i.putExtra(K_ID, alarmId).putExtra(K_MAX, max).putExtra(K_MIN, minutes).putExtra(K_USED, used)
     }
 
+    fun encode() = "$alarmId,$max,$minutes,$used"
+
     companion object {
         val NONE = Snooze(0, 0, 5, 0)
+
+        fun parse(s: String?): Snooze = s?.split(",")?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == 4 }
+            ?.let { Snooze(it[0], it[1].toInt(), it[2].toInt(), it[3].toInt()) } ?: NONE
         private const val K_ID = "snooze_alarm"
         private const val K_MAX = "snooze_max"
         private const val K_MIN = "snooze_min"
