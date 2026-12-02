@@ -66,8 +66,10 @@ class RingService : Service() {
         RingState.label.value = label
         RingState.alarmId = id
         if (!RingState.ringing.value) {
+            RingState.dismissing = false
             RingState.ringing.value = true
             startRinging()
+            handler.postDelayed(watchdog, WATCHDOG_MS)
         }
         scope.launch { scheduleNext(id) }
         return START_REDELIVER_INTENT
@@ -158,6 +160,46 @@ class RingService : Service() {
         vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 600), 0), attrs)
     }
 
+    private var absentSince = 0L
+
+    /** While ringing, keep bringing the mission screen back if it was closed or lost focus. */
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (!RingState.ringing.value || RingState.dismissing) return
+            if (RingState.screenVisible) {
+                absentSince = 0
+                getSystemService(NotificationManager::class.java).cancel(COME_BACK_ID)
+            } else {
+                val now = System.currentTimeMillis()
+                if (absentSince == 0L) {
+                    absentSince = now
+                    EventLog.add(this@RingService, "ring screen gone while ringing: bringing it back")
+                }
+                bringBack()
+            }
+            handler.postDelayed(this, WATCHDOG_MS)
+        }
+    }
+
+    private fun bringBack() {
+        val open = Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { startActivity(open) } catch (_: Exception) {} // Android 14+ may block this; the alert below still works
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.cancel(COME_BACK_ID) // re-post so it alerts again
+        nm.notify(
+            COME_BACK_ID,
+            NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_alarm)
+                .setContentTitle("Mission's not done")
+                .setContentText("Sunrex is still yelling. Tap to finish.")
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setFullScreenIntent(PendingIntent.getActivity(this, 5, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true)
+                .setContentIntent(PendingIntent.getActivity(this, 5, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                .build(),
+        )
+    }
+
     private val ramp = object : Runnable {
         override fun run() {
             rampStep++
@@ -176,6 +218,7 @@ class RingService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        getSystemService(NotificationManager::class.java).cancel(COME_BACK_ID)
         player?.run { try { stop() } catch (_: Exception) {}; release() }
         tone?.release()
         vibrator?.cancel()
@@ -219,6 +262,8 @@ class RingService : Service() {
         const val ACTION_STOP = "com.runes.sunrex.STOP"
         private const val CHANNEL_ID = "ringing"
         private const val NOTIFICATION_ID = 1
+        private const val COME_BACK_ID = 5
+        private const val WATCHDOG_MS = 10_000L
         private const val RAMP_START = 0.5f
         private const val RAMP_STEPS = 10
         private const val RAMP_INTERVAL_MS = 1000L // half volume at once, full after ~10 s

@@ -7,4 +7,8 @@ object RingState {
     val ringing = MutableStateFlow(false)
     val label = MutableStateFlow("")
     var alarmId = 0L
+    /** True while the ring/mission screen is on screen. */
+    @Volatile var screenVisible = false
+    /** Set just before the mission stops the alarm, so the watchdog doesn't pull the screen back. */
+    @Volatile var dismissing = false
 }

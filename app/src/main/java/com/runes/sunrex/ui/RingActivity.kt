@@ -53,6 +53,19 @@ class RingActivity : ComponentActivity() {
         check = intent.getBooleanExtra(EXTRA_CHECK, false)
     }
 
+    override fun onStart() {
+        super.onStart()
+        RingState.screenVisible = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        RingState.screenVisible = false
+        if (RingState.ringing.value && !RingState.dismissing && !isChangingConfigurations) {
+            EventLog.add(this, "ring screen left while ringing")
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         // Opened by the alarm or the fallback notification: start the sound once per alarm.
@@ -99,6 +112,7 @@ class RingActivity : ComponentActivity() {
                 // Ringing always means the mission, even if this screen opened as a wake check.
                 if (check && !ringing) WakeCheck() else Mission(label) {
                     EventLog.add(this, "mission solved")
+                    RingState.dismissing = true
                     getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
                     if (RingState.ringing.value) RingService.stop(this)
                     AlarmScheduler(this).scheduleWakeCheck()
