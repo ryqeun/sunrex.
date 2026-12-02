@@ -7,11 +7,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Alarm::class], version = 3, exportSchema = false)
+@Database(entities = [Alarm::class], version = AppDatabase.VERSION, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun alarmDao(): AlarmDao
 
     companion object {
+        const val VERSION = 3
+        private const val NAME = "sunrex.db"
         @Volatile private var instance: AppDatabase? = null
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -34,11 +36,17 @@ abstract class AppDatabase : RoomDatabase() {
             instance = null
         }
 
+        // No destructive fallback, ever: a failed migration restores the pre-migration copy and throws.
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext, AppDatabase::class.java, "sunrex.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                instance ?: run {
+                    val db = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                        .setJournalMode(JournalMode.TRUNCATE) // one self-contained file: safe to copy and back up
+                        .build()
+                    DbSafety.openSafely(context.getDatabasePath(NAME), VERSION, open = { db.openHelper.writableDatabase }, onFail = { db.close() })
+                    db.also { instance = it }
+                }
             }
     }
 }
