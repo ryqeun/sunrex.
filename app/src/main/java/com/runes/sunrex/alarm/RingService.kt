@@ -113,11 +113,18 @@ class RingService : Service() {
             .apply { acquire(30 * 60 * 1000L) }
 
         val audio = getSystemService(AudioManager::class.java)
+        // Below half volume an alarm can sleep through you: raise it while ringing, restore it after.
+        savedVolume = -1
         try {
-            savedVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-            audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
-        } catch (_: Exception) {
-            savedVolume = -1
+            val cur = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            if (cur * 2 < max) {
+                audio.setStreamVolume(AudioManager.STREAM_ALARM, max, 0)
+                savedVolume = cur
+                EventLog.add(this, "alarm volume was $cur/$max, raised to $max while ringing")
+            }
+        } catch (e: Exception) {
+            EventLog.add(this, "could not raise alarm volume: $e")
         }
 
         val attrs = AudioAttributes.Builder()
@@ -175,6 +182,7 @@ class RingService : Service() {
         if (savedVolume >= 0) {
             try {
                 getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, savedVolume, 0)
+                EventLog.add(this, "alarm volume restored to $savedVolume")
             } catch (_: Exception) {}
         }
         wakeLock?.let { if (it.isHeld) it.release() }
