@@ -12,20 +12,21 @@ import java.util.Locale
 
 /** Small on-device log so the owner can copy what happened from Settings (no PC, no adb). */
 object EventLog {
-    private const val MAX_LINES = 150
-    private fun file(c: Context) = File(DeviceStorage.context(c).filesDir, "events.log") // writable before first unlock
+    private const val SHOWN_LINES = 300
+    @Volatile private var log: RotatingLog? = null
+    // Device-protected storage: writable before the first unlock. Rotates at 64 KB (two files max).
+    private fun log(c: Context) = log ?: synchronized(this) {
+        log ?: RotatingLog(File(DeviceStorage.context(c).filesDir, "events.log")).also { log = it }
+    }
 
-    @Synchronized
     fun add(c: Context, msg: String) {
         val stamp = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date())
-        val f = file(c)
-        val lines = (if (f.exists()) f.readLines() else emptyList()) + "$stamp $msg"
-        f.writeText(lines.takeLast(MAX_LINES).joinToString("\n"))
+        log(c).append("$stamp $msg")
     }
 
     fun read(c: Context): String =
         "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n${status(c)}\n" +
-            file(c).let { if (it.exists()) it.readText() else "(empty)" }
+            log(c).tail(SHOWN_LINES).ifEmpty { listOf("(empty)") }.joinToString("\n")
 
     /** What the phone currently does to Sunrex in the background (what adb would tell us). */
     private fun status(c: Context): String {
