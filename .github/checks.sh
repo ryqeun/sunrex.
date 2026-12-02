@@ -5,4 +5,21 @@ fail=0
 if grep -rn "fallbackToDestructiveMigration" app/src; then
   echo "::error::Destructive Room migration fallback found. Alarms must never be wiped by a migration."; fail=1
 fi
+# Every PendingIntent must be immutable (none of ours need to be mutable).
+python3 - <<'PY' || fail=1
+import re, pathlib, sys
+bad = []
+for f in pathlib.Path("app/src").rglob("*.kt"):
+    lines = f.read_text().splitlines()
+    for i, l in enumerate(lines):
+        if re.search(r"PendingIntent\.get(Activity|Broadcast|Service|ForegroundService)\(", l):
+            window = " ".join(lines[i:i + 5])
+            if "FLAG_IMMUTABLE" not in window:
+                bad.append(f"{f}:{i + 1}")
+for b in bad: print(f"::error::PendingIntent without FLAG_IMMUTABLE at {b}")
+sys.exit(1 if bad else 0)
+PY
+# Only the launcher activity and the system-broadcast receiver may be exported in the shipped app.
+n=$(grep -c 'android:exported="true"' app/src/main/AndroidManifest.xml)
+if [ "$n" -ne 2 ]; then echo "::error::Expected 2 exported components in the main manifest, found $n"; fail=1; fi
 exit $fail

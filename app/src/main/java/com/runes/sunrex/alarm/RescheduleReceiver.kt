@@ -12,8 +12,17 @@ import kotlinx.coroutines.launch
  * LOCKED_BOOT_COMPLETED arrives before the first unlock; then alarms are re-armed from the snapshot.
  */
 class RescheduleReceiver : BroadcastReceiver() {
+    private companion object {
+        val SYSTEM_ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED,
+        )
+    }
+
 
     override fun onReceive(context: Context, intent: Intent) {
+        // Exported only so the system can deliver these; anything else (e.g. another app poking us) is ignored.
+        if (intent.action !in SYSTEM_ACTIONS) return EventLog.add(context, "ignored unexpected broadcast: ${intent.action}")
         EventLog.add(context, "reschedule after ${intent.action?.substringAfterLast('.')}")
         val result = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
