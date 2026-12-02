@@ -28,7 +28,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import android.content.Context
+import android.content.Intent
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.runes.sunrex.alarm.Sounds
 import com.runes.sunrex.data.Alarm
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,12 +57,28 @@ fun AlarmEditor(
     val time = rememberTimePickerState(initial.hour, initial.minute, is24Hour = true)
     var days by remember { mutableIntStateOf(initial.days) }
     var label by remember { mutableStateOf(initial.label) }
+    var sound by remember { mutableStateOf(initial.sound) }
+    val context = LocalContext.current
+    val preview = remember { mutableStateOf<MediaPlayer?>(null) }
+    val scope = rememberCoroutineScope()
+    DisposableEffect(Unit) { onDispose { preview.value?.release() } }
+    fun playPreview(res: Int) {
+        preview.value?.release()
+        preview.value = MediaPlayer.create(context, res)?.apply { start() }
+        val p = preview.value
+        scope.launch { delay(3000); if (preview.value === p) { p?.release(); preview.value = null } }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        @Suppress("DEPRECATION")
+        val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        if (uri != null) sound = uri.toString()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = {
-                onSave(initial.copy(hour = time.hour, minute = time.minute, days = days, label = label.trim(), enabled = true))
+                onSave(initial.copy(hour = time.hour, minute = time.minute, days = days, label = label.trim(), sound = sound, enabled = true))
             }) { Text("Save") }
         },
         dismissButton = {
@@ -75,6 +107,32 @@ fun AlarmEditor(
                     }
                 }
                 Text(daysText(days))
+                Text("Sound", style = MaterialTheme.typography.titleSmall)
+                Sounds.BUILT_IN.forEach { s ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { sound = s.id; playPreview(s.res) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = sound == s.id, onClick = { sound = s.id; playPreview(s.res) })
+                        Text(s.name)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = Sounds.builtIn(sound) == null, onClick = null)
+                    TextButton(onClick = {
+                        picker.launch(
+                            Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                                .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false) // "default" can be silent on some phones
+                                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false),
+                        )
+                    }) {
+                        Text(
+                            if (Sounds.builtIn(sound) == null) "Phone sound: " + phoneSoundName(context, sound)
+                            else "Phone sound…",
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it.take(40) },
@@ -85,4 +143,10 @@ fun AlarmEditor(
             }
         },
     )
+}
+
+private fun phoneSoundName(context: Context, uri: String): String = try {
+    RingtoneManager.getRingtone(context, Uri.parse(uri))?.getTitle(context) ?: "chosen"
+} catch (_: Exception) {
+    "chosen"
 }
