@@ -18,6 +18,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -106,6 +107,7 @@ class RingService : Service() {
         RingState.snooze = Snooze.from(intent)
         RingState.dismissing = false
         AlarmScheduler(this).cancelWakeCheck() // a real ring supersedes any pending "Still up?"
+        logPhoneMode()
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(label))
         if (!RingState.ringing.value) {
             RingState.ringing.value = true
@@ -158,6 +160,21 @@ class RingService : Service() {
     }
 
     private var playing = ""
+
+    /** Silent/vibrate don't mute alarm-usage sound; DND "total silence" does, and no app can override it. */
+    private fun logPhoneMode() {
+        val ringer = when (getSystemService(AudioManager::class.java).ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> "silent"; AudioManager.RINGER_MODE_VIBRATE -> "vibrate"; else -> "normal"
+        }
+        val dnd = when (getSystemService(NotificationManager::class.java).currentInterruptionFilter) {
+            NotificationManager.INTERRUPTION_FILTER_ALL -> "off"
+            NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "priority (alarms allowed)"
+            NotificationManager.INTERRUPTION_FILTER_ALARMS -> "alarms only"
+            NotificationManager.INTERRUPTION_FILTER_NONE -> "TOTAL SILENCE (phone mutes alarms; vibration and screen still on)"
+            else -> "unknown"
+        }
+        EventLog.add(this, "phone mode: ringer $ringer, Do Not Disturb $dnd")
+    }
 
     private var focus: AudioFocusRequest? = null
 
@@ -241,8 +258,14 @@ class RingService : Service() {
         } else {
             @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
-        @Suppress("DEPRECATION")
-        vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 600), 0), attrs)
+        val pattern = VibrationEffect.createWaveform(longArrayOf(0, 800, 600), 0)
+        if (Build.VERSION.SDK_INT >= 33) {
+            // Alarm-usage vibration keeps going when the phone is on silent.
+            vibrator?.vibrate(pattern, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator?.vibrate(pattern, attrs)
+        }
     }
 
     private var absentSince = 0L

@@ -43,6 +43,8 @@ scenario_doze() {
   home; screen_off
   adb shell dumpsys battery unplug; adb shell dumpsys battery set level 5
   adb shell settings put global low_power 1; adb shell cmd power set-mode 1 >/dev/null 2>&1
+  # Also silent + Do Not Disturb (priority): alarms must still ring.
+  adb shell cmd notification set_dnd priority >/dev/null 2>&1; adb shell cmd audio set-ringer-mode SILENT >/dev/null 2>&1
   adb shell dumpsys deviceidle enable >/dev/null
   log "  force-idle: $( (adb shell dumpsys deviceidle force-idle deep 2>/dev/null || adb shell dumpsys deviceidle force-idle) | tr -d '\r' | head -2 | tr '\n' ' ')"
   log "  deep state: $(adb shell dumpsys deviceidle get deep | tr -d '\r')"
@@ -56,6 +58,8 @@ scenario_doze() {
   check "quiet after mission (Doze)" wait_for 10 quiet
   adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset
   adb shell settings put global low_power 0; adb shell cmd power set-mode 0 >/dev/null 2>&1
+  adb shell cmd notification set_dnd off >/dev/null 2>&1; adb shell cmd audio set-ringer-mode NORMAL >/dev/null 2>&1
+  check "log: phone mode recorded" evlog_has "phone mode: ringer"
   hook CLEAR
 }
 
