@@ -70,6 +70,8 @@ object Permissions {
         if (!opened) open(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg(c)))
     }
 
+    fun openAppInfo(c: Context) = open(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg(c)))
+
     fun openBatteryList(c: Context) = open(c, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
 
     private fun open(c: Context, intent: Intent): Boolean = try {

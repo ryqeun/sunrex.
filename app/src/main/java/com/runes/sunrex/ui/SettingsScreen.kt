@@ -61,6 +61,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            SetupGuide(onDone = { markSetupDone(context); tick++ })
             val optimized = Permissions.batteryOptimized(context)
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -75,18 +76,6 @@ fun SettingsScreen(onBack: () -> Unit) {
                         OutlinedButton(onClick = { Permissions.openBatteryList(context) }) { Text("Full list") }
                     }
                     if (optimized) Text("In the full list, pick \"All apps\", find Sunrex and choose \"Don't optimize\".")
-                }
-            }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Autostart", fontWeight = FontWeight.Bold)
-                    Text(
-                        "Xiaomi, Oppo, Vivo, Realme, Tecno and friends freeze closed apps and hold their alarms. " +
-                            "Vivo: set Sunrex to Allow in Background power consumption, then lock Sunrex in recent apps " +
-                            "(press and hold it there, or pull it down). " +
-                            "Others: allow Autostart, or set Battery to Unrestricted.",
-                    )
-                    Button(onClick = { Permissions.openAutostartSetting(context) }) { Text("Open Autostart") }
                 }
             }
             CheckRow("Notifications", "Needed to ring and show the Stop screen.", Permissions.notificationsAllowed(context)) {
