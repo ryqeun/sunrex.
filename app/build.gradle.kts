@@ -13,8 +13,10 @@ android {
         applicationId = "com.runes.sunrex"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // Each Actions build gets a higher versionCode, so new APKs always install over old ones.
+        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = run
+        versionName = "0.3.$run"
     }
 
     signingConfigs {
