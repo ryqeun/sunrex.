@@ -42,11 +42,15 @@ fi
 manifest=$("$BT"aapt2 dump xmltree "$APK" --file AndroidManifest.xml)
 types=$(echo "$manifest" | grep -oE 'foregroundServiceType\(0x[0-9a-f]+\)=[0-9a-zx]+' | sed 's/.*=//' | sort -u)
 echo "foreground service type values: $(echo $types)"
-for t in $types; do
-  case $((t)) in
-    2) name=mediaPlayback ;; 1024) name=systemExempted ;; *) name="unknown($t)" ;;
-  esac
-  grep -q "\`$name\`" docs/PLAY_POLICY.md || err "foreground service type $name has no declaration text in docs/PLAY_POLICY.md"
+for t in $types; do # a service may combine types (bit flags): check each bit
+  rest=$((t))
+  for bit in 2 1024; do
+    [ $((rest & bit)) -ne 0 ] || continue
+    rest=$((rest & ~bit))
+    case $bit in 2) name=mediaPlayback ;; 1024) name=systemExempted ;; esac
+    grep -q "\`$name\`" docs/PLAY_POLICY.md || err "foreground service type $name has no declaration text in docs/PLAY_POLICY.md"
+  done
+  [ $rest -eq 0 ] || err "foreground service type unknown($rest) in $t has no declaration text in docs/PLAY_POLICY.md"
 done
 for p in USE_EXACT_ALARM USE_FULL_SCREEN_INTENT SYSTEM_ALERT_WINDOW REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; do
   if "$BT"aapt2 dump permissions "$APK" | grep -q "android.permission.$p'"; then
