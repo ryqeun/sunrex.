@@ -30,7 +30,9 @@ jobs:
       - id: m # matrix: nightly = release APK on the newest API; weekly = release on all three + debug (leaks) on 34
         # + a low-end phone (Android 9, 1 GB RAM)
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%Y%m)" = 202612 ]; then
+            runs='[]' # E2 trim: December 2026 already used ~1,800 of the 2,000 free minutes; scheduled runs resume in January
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             runs=$(python3 -c 'import json,sys; a=json.loads(sys.argv[1]); v=sys.argv[2]; vs=["release","debug"] if v=="both" else [v]; print(json.dumps([{"api":x,"variant":y} for y in vs for x in a]))' '${{ inputs.apis }}' '${{ inputs.variant }}')
           elif [ "${{ github.event.schedule }}" = "23 21 * * 0" ]; then
             runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug","scenarios":"flow extras"},{"api":28,"variant":"release","ram":"1024M","scenarios":"flow two monkey"}]'
