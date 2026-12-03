@@ -272,6 +272,7 @@ class RingService : Service() {
 
     private fun stopSound() {
         handler.removeCallbacks(ramp)
+        handler.removeCallbacks(callWatch)
         handler.removeCallbacks(beep)
         player?.run {
             try {
@@ -324,9 +325,14 @@ class RingService : Service() {
             }
             handler.post(beep)
         } else {
+            quietForCall = false
             rampStep = 0
+            setVolume(RAMP_START)
             handler.postDelayed(ramp, RAMP_INTERVAL_MS)
         }
+        logOutputs(audio)
+        handler.removeCallbacks(callWatch)
+        callWatch.run() // a call already going on makes it quiet at once
 
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSystemService(VibratorManager::class.java).defaultVibrator
@@ -450,11 +456,57 @@ class RingService : Service() {
 
     private val ramp = object : Runnable {
         override fun run() {
+            if (quietForCall) return // the call watch restarts the ramp when the call ends
             rampStep++
-            val v = (RAMP_START + (1f - RAMP_START) * rampStep / RAMP_STEPS).coerceAtMost(1f)
-            player?.setVolume(v, v)
+            setVolume((RAMP_START + (1f - RAMP_START) * rampStep / RAMP_STEPS).coerceAtMost(1f))
             if (rampStep < RAMP_STEPS) handler.postDelayed(this, RAMP_INTERVAL_MS)
         }
+    }
+
+    /** Last player volume set (0..1), for tests. */
+    internal var volume = RAMP_START
+        private set
+    private var quietForCall = false
+
+    private fun setVolume(v: Float) {
+        volume = v
+        player?.setVolume(v, v)
+    }
+
+    /** Phone or VoIP call (or an incoming call ringing). Needs no permission: the audio mode says it. */
+    private fun inCall() = when (getSystemService(AudioManager::class.java).mode) {
+        AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION, AudioManager.MODE_RINGTONE -> true
+        else -> false
+    }
+
+    /** Like the Clock app: during a call, a quiet alarm plus vibration; the full alarm comes back after the call. */
+    private val callWatch = object : Runnable {
+        override fun run() {
+            val call = inCall()
+            if (call && !quietForCall) {
+                quietForCall = true
+                handler.removeCallbacks(ramp)
+                setVolume(CALL_VOLUME)
+                EventLog.add(this@RingService, "in a call: alarm plays quietly with vibration until the call ends")
+            } else if (!call && quietForCall) {
+                quietForCall = false
+                rampStep = 0
+                setVolume(RAMP_START)
+                handler.postDelayed(ramp, RAMP_INTERVAL_MS)
+                EventLog.add(this@RingService, "call ended: full alarm")
+            }
+            handler.postDelayed(this, CALL_CHECK_MS)
+        }
+    }
+
+    /** Android plays alarm sound on the speaker AND any headphones; logged so a silent morning can be explained. */
+    private fun logOutputs(audio: AudioManager) {
+        val names = try {
+            audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).mapNotNull { OUTPUT_NAMES[it.type] }.distinct()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        EventLog.add(this, "audio outputs: ${names.ifEmpty { listOf("unknown") }.joinToString()}")
     }
 
     private val beep = object : Runnable {
@@ -518,6 +570,18 @@ class RingService : Service() {
         private const val COME_BACK_ID = 5
         private const val COME_BACK_ID_2 = 6
         private const val SCREEN_WAKE_MS = 5_000L
+        private const val CALL_VOLUME = 0.1f
+        private const val CALL_CHECK_MS = 2_000L
+        private val OUTPUT_NAMES = mapOf(
+            android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER to "speaker",
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET to "wired headphones",
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES to "wired headphones",
+            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP to "Bluetooth",
+            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO to "Bluetooth (call)",
+            android.media.AudioDeviceInfo.TYPE_USB_HEADSET to "USB headset",
+            BLE_HEADSET to "Bluetooth LE"
+        )
+        private const val BLE_HEADSET = 26 // AudioDeviceInfo.TYPE_BLE_HEADSET (API 31)
         private const val RING_WAKE_LOCK_MS = 30 * 60 * 1000L // safety cap; the media player keeps its own lock past this
 
         /** Off, buzz, pause (ms), repeated while ringing. */

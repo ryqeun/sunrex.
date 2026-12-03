@@ -3,9 +3,11 @@ package com.runes.sunrex.alarm
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.os.Looper
 import android.os.PowerManager
 import androidx.test.core.app.ApplicationProvider
 import com.runes.sunrex.data.AppDatabase
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,6 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.util.DataSource
@@ -72,5 +75,29 @@ class RingServiceTest {
 
         c.withIntent(stop()).startCommand(0, 5).destroy()
         assertFalse(RingState.ringing.value)
+    }
+
+    /** B5: during a call the alarm is quiet (vibration stays on); the full ramp comes back after the call. */
+    @Test
+    fun quietDuringACallFullAfterIt() {
+        audio.mode = AudioManager.MODE_IN_CALL
+        val c = Robolectric.buildService(RingService::class.java, ring(1, 60_000, "call")).create().startCommand(0, 1)
+        val service = c.get()
+        assertTrue(RingState.ringing.value)
+        assertTrue("quiet in a call: ${service.volume}", service.volume < 0.2f)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+        assertTrue("stays quiet while the call lasts: ${service.volume}", service.volume < 0.2f)
+
+        audio.mode = AudioManager.MODE_NORMAL
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(15))
+        assertEquals("full volume after the call", 1f, service.volume, 0.001f)
+        assertTrue(EventLog.read(context).contains("call ended: full alarm"))
+        c.withIntent(stop()).startCommand(0, 2).destroy()
+    }
+
+    @Test
+    fun outputsAreLogged() {
+        Robolectric.buildService(RingService::class.java, ring(2, 120_000, "out")).create().startCommand(0, 1).destroy()
+        assertTrue(EventLog.read(context).contains("audio outputs:"))
     }
 }
