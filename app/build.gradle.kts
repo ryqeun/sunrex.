@@ -68,9 +68,13 @@ android {
         }
     }
 
+    // CORE-8: AGP 9's built-in Kotlin compiles .kt only from the kotlin source dirs; an extra java.srcDir no longer
+    // reaches the Kotlin compiler (E2eHooks went missing from both e2e APKs, run 47190465626). Declare both.
     sourceSets {
         getByName("e2e").java.srcDir("src/e2eShared/java")
+        getByName("e2e").kotlin.srcDir("src/e2eShared/java")
         getByName("e2eRelease").java.srcDir("src/e2eShared/java")
+        getByName("e2eRelease").kotlin.srcDir("src/e2eShared/java")
     }
 
     buildFeatures { compose = true }
