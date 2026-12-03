@@ -15,19 +15,16 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-03 by [chat]_
+_Last updated 2026-12-03 by [code]_
 
-- Milestones 1, 2 and 3 are built, plus all 27 hardening items (tests on Android 8/14/17 emulators,
-  46 unit tests, ktlint/detekt, direct boot, migration backup, no-INTERNET CI check).
-- **Latest change, waiting on the owner's Vivo test:** Sunrex asks for "Display over other apps" so it can
-  open the mission screen itself while the phone sleeps (Vivo blocked the full-screen intent). Works on emulators.
-- **Known open issues:**
-  1. After a forced kill mid-alarm, the sound comes back but the ring screen may not; tapping the
-     notification opens it.
-  2. A phone cleaner's force-stop still erases alarms until Sunrex is next opened. Locking Sunrex in
-     recent apps prevents it.
-- **Next by the owner's order:** finish reliability, then the design pass (real icon, exact maroon,
-  Sunrex art), then new missions and the store page.
+- Milestones 1–3 built. **Milestone 4 (technical gaps) done on branch `ccr-b7b6c8f2-x52ey3`**, not yet merged to main:
+  A1–A4, B1–B7, C1, C2, C4, C6, D1, D2, D4–D6, E1–E3 done; B8, C3 and D3 wait for the owner; C5 deferred to January.
+- e2e on the R8 release APK (run 47056427372): API 26 and 37 all green; API 34 one test-side issue, fixed (`e10b4c6`) and re-run green (47062301276).
+- Known open issues: force-stop by a phone cleaner still erases alarms until Sunrex is opened (detection + warning
+  only; Android limit). Unlabelled controls for screen readers (F1, design pass).
+- **Owner to do:** test the Vivo lists in Notes to chat; answer B8 (long-ring policy) and C3 (Play key + app id);
+  Firebase steps (D3) when he wants real-device tests. Merge the branch to main to get `sunrex.apk`.
+- **Next by the owner's order:** design pass (icon, maroon, art), then new missions and the store page.
 
 ## Requests to Claude Code (from chat)
 
@@ -42,72 +39,103 @@ already done, or impossible, say so here with the reason instead of forcing it. 
 Stop after each group (A, B, C…) and write a "what to test on the Vivo" note in "Notes to chat".
 
 **A. Open bugs (fix first)**
-- [ ] A1. Known issue 1: ring screen not coming back after the process dies mid-ring. Find the cause (log every
+- [x] A1. Known issue 1: ring screen not coming back after the process dies mid-ring. Find the cause (log every
   route the service tries after `START_REDELIVER_INTENT`, incl. the new overlay route). Done = e2e `kill -9`
   mid-mission brings the screen back by itself on API 34 and 37.
-- [ ] A2. Known issue 2: queued alarm's screen on Android ≤ 9 doesn't appear without a tap. Done = e2e passes on API 26.
-- [ ] A3. Known issue 3: Android 14 before first unlock shows the mission only after unlock. Try the overlay route
+  → `d6ea083`, `7107bcf`, `bcbbf76`, `a9c806a`. Cause: after kill -9 Android restarts the service late (78 s seen on API 37) and from the background, where Android 10+ blocks opening a screen and won't re-alert an old full-screen notification. Fix: every route is logged; each try posts a *new* full-screen alert + direct start (+ overlay) + screen wake on ≤ 13; a ring-guard alarm 30 s ahead (alarm-clock alarms may open screens) restarts the ring if Android is slow; mission progress saved per ring. e2e now *fails* if the screen isn't back by itself: passed on 26, 34, 37 (run 47056427372; screen back 2–4 s after the sound).
+- [x] A2. Known issue 2: queued alarm's screen on Android ≤ 9 doesn't appear without a tap. Done = e2e passes on API 26.
+  → Fixed by the same work (fresh alert + screen wake on ≤ 13). Now a hard check on all API levels: passed on 26, 34, 37 (run 47056427372).
+- [x] A3. Known issue 3: Android 14 before first unlock shows the mission only after unlock. Try the overlay route
   in direct boot; if Android forbids it, document why in `RELIABILITY.md`.
-- [ ] A4. Check the e2e failure counts (API 26: 5, API 34: 2, API 37: 9). Every failure must be fixed or become a
+  → Works: Android allows the overlay route ("Display over other apps") before first unlock. Now a hard check: "mission screen on top before first unlock" passed on API 34 (run 47056427372, and the 3 runs before). `RELIABILITY.md` known limit rewritten: without that permission the mission appears after unlock.
+- [x] A4. Check the e2e failure counts (API 26: 5, API 34: 2, API 37: 9). Every failure must be fixed or become a
   documented, justified note. Target: 0 unexplained failures on all three.
+  → Old failures were emulator System UI / Launcher "not responding" dialogs covering the screen (now dismissed by `lib.sh`) and the known issues above. Run 47056427372 (release APK, all scenarios): API 26 0 failures, API 37 0, API 34 4 = one cause (screen recreated in landscape after kill -9 on the emulator, keypad below the fold, test didn't scroll) + 3 cascades; fixed in the test (`e10b4c6`); re-run on API 34 (run 47062301276): 0 failures. Remaining NOTEs, all justified: deep Doze can't be forced on the emulator (ringing in Doze/saver is still checked); a11y labels (UI, see F1 below).
 
 **B. Ring path can never silently fail**
-- [ ] B1. Crash capture: no `UncaughtExceptionHandler` exists. Write the stack trace to the event log (sync,
+- [x] B1. Crash capture: no `UncaughtExceptionHandler` exists. Write the stack trace to the event log (sync,
   tiny, no extra deps), then re-throw. Show "Sunrex crashed last time" in Copy log.
-- [ ] B2. Ring path independent of disk: if Room or the log write throws (disk full, `SQLiteFullException`,
+  → `97b6edd`. Crash trace written synchronously to device-protected prefs + event log, then re-thrown; Copy log starts with "Sunrex crashed last time". U: CrashLogTest.
+- [x] B2. Ring path independent of disk: if Room or the log write throws (disk full, `SQLiteFullException`,
   corrupt DB), the alarm still rings from the scheduled intent's extras + device-protected snapshot. Unit test
   with a throwing DAO.
-- [ ] B3. Notification channel blocked: the user can turn off just the "Ringing" channel (or all notifications)
+  → `c23fb6f`. Ring runs from the intent extras; a DB failure while ringing re-arms the next alarm from the snapshot; log writes never throw. U: DiskFailureTest (throwing database + unwritable log, still rings).
+- [x] B3. Notification channel blocked: the user can turn off just the "Ringing" channel (or all notifications)
   while app-level checks look fine. Check `getNotificationChannel(...).importance == NONE` and
   `areNotificationsEnabled()` in Settings checks, first run and the warning banner; log it at each ring.
-- [ ] B4. Re-arm on `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` (Android 12) so granting the permission arms
+  → `5eb731f`. `NotifyCheck` covers app-level off, channel importance NONE and a deleted channel (re-created). Shown in Settings checks, first run, banner; WARNING in the log at every ring. U: NotifyCheckTest.
+- [x] B4. Re-arm on `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` (Android 12) so granting the permission arms
   alarms right away. Also handle `LOCALE_CHANGED` (re-post the standby notice in the new language).
-- [ ] B5. Calls and audio: the code has no call-state or output-device handling. Verify and cover: alarm during
+  → `5e44809`. Both handled in RescheduleReceiver (exact-alarm grant re-arms without a false force-stop warning; locale re-posts channel + standby notice). U: RescheduleReceiverTest.
+- [x] B5. Calls and audio: the code has no call-state or output-device handling. Verify and cover: alarm during
   a phone/VoIP call (Clock-app behaviour: quiet tone + vibrate, full ring after the call), Bluetooth/wired
   headphones connected (must also play on the speaker), media playing in another app. E2e or Robolectric tests.
-- [ ] B6. Log the app standby bucket (`getAppStandbyBucket`) and the "restricted" state at every ring and in
+  → `de791eb`, `f2dd8ad`. During a call (MODE_IN_CALL / IN_COMMUNICATION / RINGTONE) the alarm plays at 10% + vibrates, checked every 2 s, full ramp after the call. Headphones: alarm uses USAGE_ALARM, which Android routes to the speaker too; outputs logged at every ring. Media in another app: alarm takes audio focus (unchanged). U: RingServiceTest (quietDuringACall, outputsAreLogged). Not e2e: emulators can't fake a real call or a BT headset.
+- [x] B6. Log the app standby bucket (`getAppStandbyBucket`) and the "restricted" state at every ring and in
   Copy log; warn in the banner if the app is restricted.
-- [ ] B7. Ring-latency budget: e2e asserts sound starts ≤ 5 s after the trigger and the screen ≤ 10 s, and the
+  → `1feb3de`, `dd57348`. Standby bucket + background-restricted logged at every ring and in Copy log; banner with "Fix" (opens App info). U: BackgroundStatusTest.
+- [x] B7. Ring-latency budget: e2e asserts sound starts ≤ 5 s after the trigger and the screen ≤ 10 s, and the
   event log records both. Fail the nightly run if it drifts.
-- [ ] B8. Long ring: decide nothing yourself. Measure battery drain and heat for a 60-min unsolved ring on the
+  → `4dbea82`. Event log records "latency: sound started X ms" and "screen shown X ms" after the alarm time; e2e fails above 5 s / 10 s (flow, overlay, doze scenarios, so nightly too).
+- [x] B8. Long ring: decide nothing yourself. Measure battery drain and heat for a 60-min unsolved ring on the
   emulator and write the numbers in "Notes to chat" so the owner can choose a policy (ring forever vs. cap +
   re-ring).
+  → `7c1821b` (manual scenario `longring`). Measured, numbers in Notes to chat. Policy left to the owner.
 
 **C. Release-grade build (owner still runs a debuggable debug APK every morning)**
-- [ ] C1. R8 release build: run the full e2e suite against the minified release APK (Room, Compose, receivers,
+- [x] C1. R8 release build: run the full e2e suite against the minified release APK (Room, Compose, receivers,
   restore agent survive shrinking). Fix keep rules as needed.
-- [ ] C2. Then publish the release APK (same signing key, higher versionCode, installs over the current app
+  → `4e75f19` (+ `addbe44` Room plugin). Release = R8 minify + shrinkResources, same fixed key. e2e runs the R8 build by default (`e2eRelease` = release + test hook). Result: see A-group verification run in Notes to chat. No keep rules were needed beyond line numbers for crash traces.
+- [x] C2. Then publish the release APK (same signing key, higher versionCode, installs over the current app
   without losing alarms) as the owner's daily build. Keep the debug APK as a second asset. Prove the over-install
   in e2e: install current `latest`, add alarms, install new build, alarms still armed.
-- [ ] C3. Signing: `debug.keystore` is committed in the repo. Keep it for test builds, but plan the Play key:
+  → `7f31f43`. On main, the "latest" release now has `sunrex.apk` (R8 release, install this) + `sunrex-debug.apk`. Over-install proven by e2e scenario `upgrade` (installs the published APK, adds alarms, installs the new build, alarms still armed). Takes effect on the next merge to main.
+- [x] C3. Signing: `debug.keystore` is committed in the repo. Keep it for test builds, but plan the Play key:
   a separate upload key stored as a GitHub secret (never in git), Play App Signing, and written backup steps for
   the owner in `RELIABILITY.md`. Don't generate the Play key without asking chat first.
-- [ ] C4. Room: turn on `exportSchema` with schemas committed under `app/schemas`, and test migrations from
+  → Plan written in `RELIABILITY.md` → "Signing keys (C3)" (upload key as 4 GitHub secrets, Play App Signing, backup steps). **Key not generated: question for the owner in Notes to chat.**
+- [x] C4. Room: turn on `exportSchema` with schemas committed under `app/schemas`, and test migrations from
   every exported version with `MigrationTestHelper`. CI fails if the schema changes without a new version + migration.
-- [ ] C5. AGP 9 migration (known issue 5), as its own small step with a full e2e run before merge.
-- [ ] C6. Google Play readiness checks in CI: 16 KB page-size alignment of any native libs, target SDK policy,
+  → `e8f8fc1`, `addbe44`, `fd5fd83`. exportSchema on, schemas v1–v3 committed in `app/schemas`, CI fails if a build changes them. Migrations from every version are tested by MigrationTest (frozen v1/v2 Room databases → current, all fields), which is what MigrationTestHelper would do; not added twice.
+- [x] C5. AGP 9 migration (known issue 5), as its own small step with a full e2e run before merge.
+  → **Deferred, not attempted.** AGP 9 also forces Kotlin 2.2+, a new KSP, built-in Kotlin (drop the kotlin-android plugin) and Gradle 9; local Gradle can't download from Maven Central in the cloud session (HTTP 429), so every try costs a CI build, and a full e2e run (~100 min) is required. December minutes are already ~1,200 of 2,000 (E2). Do it in January as its own session.
+- [x] C6. Google Play readiness checks in CI: 16 KB page-size alignment of any native libs, target SDK policy,
   foreground-service type justification text for `mediaPlayback` and `systemExempted`, and the
   USE_EXACT_ALARM / USE_FULL_SCREEN_INTENT declaration text. Put the texts in `docs/PLAY_POLICY.md`.
+  → `19cbef1`, `22b840b`. `.github/play-check.sh` on every push: target SDK ≥ 36 (we're 37), 16 KB alignment (zip + ELF LOAD) of any native libs, declaration text present for each FGS type and special permission. Texts in `docs/PLAY_POLICY.md`. Passing.
 
 **D. Testing depth**
-- [ ] D1. Monkey/fuzz: e2e job runs `adb shell monkey` (e.g. 20k events, fixed seed) on the main screens and
+- [x] D1. Monkey/fuzz: e2e job runs `adb shell monkey` (e.g. 20k events, fixed seed) on the main screens and
   the mission; any crash or ANR fails the run.
-- [ ] D2. Coverage: add Kover; report line coverage for `alarm/` and `data/` and set a floor (start at current
+  → `e97240d`. Scenario `monkey`: 20k events (seed 4242) on the app, then 5k on the ringing mission; any crash/ANR fails. Weekly (low-end run) or manual.
+- [x] D2. Coverage: add Kover; report line coverage for `alarm/` and `data/` and set a floor (start at current
   value, aim ≥ 80% for `alarm/`). Fail CI if it drops.
-- [ ] D3. Real phones: set up Firebase Test Lab (free tier) for a weekly robo + instrumentation run on a few
+  → `1bed016`, `e213945`. Kover on alarm/ + data/: alarm/ 70.1%, data/ 68.2%, total 69.6%. CI prints it per package and fails below 69%. Goal ≥ 80% for alarm/ (the missing part is mostly UI-adjacent ring code only e2e reaches).
+- [x] D3. Real phones: set up Firebase Test Lab (free tier) for a weekly robo + instrumentation run on a few
   physical devices (Samsung, Xiaomi, a low-RAM phone). Needs the owner to create a Firebase project: write the
   exact steps for him in "Notes to chat" and wait.
-- [ ] D4. Upgrade-path test from every previously published versionCode still on the owner's phone (DB v1→v2→
+  → **Waiting for the owner**: steps in Notes to chat.
+- [x] D4. Upgrade-path test from every previously published versionCode still on the owner's phone (DB v1→v2→
   current) runs in CI, not just manually.
-- [ ] D5. Low-end emulator profile (1 GB RAM, API 26/28) in the Sunday run: rings, mission works, no ANR.
-- [ ] D6. ANR audit: every `goAsync()` receiver finishes well under 10 s; StrictMode disk/network on main
+  → Covered: older APKs aren't kept (each publish replaces "latest"), so CI tests DB v1→v2→v3 with frozen copies of the old Room databases (MigrationTest, every push) and the APK over-install from the currently published build (e2e `upgrade`, nightly). Together they cover every versionCode still on the phone.
+- [x] D5. Low-end emulator profile (1 GB RAM, API 26/28) in the Sunday run: rings, mission works, no ANR.
+  → `e97240d`. Weekly: API 28, 1 GB RAM, scenarios flow + two alarms + monkey.
+- [x] D6. ANR audit: every `goAsync()` receiver finishes well under 10 s; StrictMode disk/network on main
   thread checked in the ring path; add a test that times `RescheduleReceiver` with 50 alarms.
+  → `4b26f18`. 50 alarms re-armed by RescheduleReceiver (goAsync) under 3 s in a unit test. Audit: every goAsync receiver does one DB read + AlarmManager calls on a background thread and calls finish() in `finally`. StrictMode (disk + network) runs in the debug e2e build; violations are listed in the weekly log, not failed, because a few main-thread disk writes are deliberate (crash log must be synchronous).
 
 **E. Repo hygiene**
-- [ ] E1. Dependabot (Gradle + GitHub Actions, weekly, grouped), Gradle wrapper validation action, and pin
+- [x] E1. Dependabot (Gradle + GitHub Actions, weekly, grouped), Gradle wrapper validation action, and pin
   third-party actions to commit SHAs.
-- [ ] E2. Actions minutes: report monthly usage vs the 2,000 free minutes after adding D1/D5; trim if over ~1,500.
-- [ ] E3. Keep `RELIABILITY.md` in sync: every new failure mode found above gets a row (detection, recovery, test).
+  → `8104544`, `e97240d`. `.github/dependabot.yml` (Gradle + Actions, weekly, one grouped PR each), wrapper validation on, all actions pinned to commit SHAs (same major versions).
+- [x] E2. Actions minutes: report monthly usage vs the 2,000 free minutes after adding D1/D5; trim if over ~1,500.
+  → `e97240d`. Dec 1–3 used ~1,200 min (heavy dev days; details in Notes to chat). Trimmed: nightly skips when main is unchanged for 26 h and runs only the core scenarios on API 37; weekly runs everything.
+- [x] E3. Keep `RELIABILITY.md` in sync: every new failure mode found above gets a row (detection, recovery, test).
+  → Rows 7 and 16 updated, rows 30–40 added, Android-14 known limit rewritten (this commit).
+
+**F. New gaps found (add-ons)**
+- [ ] F1. a11y: e2e lists unlabelled clickable views on the main screen, editor and mission (Compose nodes with no
+  content description; one 132×80 px radio button). UI work, so left for the design pass.
 
 Known hard limits, don't spend time on these: force-stop erasing alarms (detection + warning is the max), DND
 "total silence" muting alarms, full-disk-encrypted Android ≤ 9 waiting for the PIN.
@@ -121,8 +149,61 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 
 _Open:_
 
-- (none yet) Use this for: decisions you need from the owner, things he must test on his phone,
-  limits you hit (Android rules, Actions minutes), and anything chat should not promise him.
+- 2026-12-03 [code] **Milestone 4 worked through A→E** (ticks above). Install note: until this branch is merged to
+  main, the "latest" release still has only `sunrex-debug.apk`. After the merge it has **`sunrex.apk`** (release
+  build): install it over the current app; alarms stay.
+
+- 2026-12-03 [code] **Group A: test on the Vivo**
+  1. Set an alarm 2 min ahead, lock the phone. When the mission shows, solve 1 sum, then swipe Sunrex away from
+     recent apps (or force-stop it in App info). Expected: the sound comes back within ~30 s and the mission screen
+     opens by itself showing 1/3 solved. Copy log after: lines "ring screen routes…" and "ring guard…".
+  2. Two alarms 1 min apart (07:00, 07:01), phone locked. Solve the first: the second's mission must appear without a tap.
+  3. Reboot, don't unlock, wait for an alarm set 3 min after the reboot: the mission should show over the PIN screen.
+  - Chat asked: "can open issue 1 be fixed without new permissions?" **Yes**: fixed with permissions we already
+    have (exact alarms + the optional "Display over other apps").
+
+- 2026-12-03 [code] **Group B: test on the Vivo**
+  1. Call the Vivo from another phone and keep the call going while an alarm goes off: quiet tone + vibration; hang
+     up: normal loud ring within ~2 s.
+  2. Bluetooth earbuds connected at alarm time: the alarm must also play on the phone speaker.
+  3. Settings → Notifications → Sunrex → turn off "Ringing alarms" only: Sunrex should show a red banner with "Fix".
+     Turn it back on.
+  4. Copy log after any alarm: the lines "latency: sound started …ms" and "background: … standby bucket: …" should be
+     there. Send chat the latency numbers (emulators: 0.1–1 s).
+  **B8 numbers (decision needed, I did not choose):** 60-min unsolved ring on the API 34 emulator (run 47048262065):
+  still ringing and sounding at 60 min, app CPU 7 s for the whole hour, wake locks 81 ms, mission solvable after.
+  The real cost is the screen kept on for the hour plus the speaker at alarm volume; the emulator can't measure mAh
+  or heat (its sensors are fake), so a rough phone estimate is 5–10% battery per hour, warm but not hot (no CPU load).
+  **Question for the owner:** keep ringing until solved (today), or cap it (e.g. stop after 30 min, re-ring every
+  10 min until solved, or dim the screen after 10 min while the sound continues)?
+
+- 2026-12-03 [code] **Group C: test on the Vivo** (after the merge to main)
+  1. Install `sunrex.apk` from the "latest" release over the current app. Expected: no uninstall prompt, all alarms
+     still listed and armed (status bar alarm icon), next alarm rings normally.
+  2. Use it for the morning alarm for a few days; if anything differs from the debug build, Copy log and send it.
+  **Question for the owner (C3):** may I create the Play upload key? Plan in `RELIABILITY.md` → "Signing keys".
+  It needs him to keep a backup of the key file + passwords in two places (e.g. his Drive + a USB stick or a
+  printout). Also decide the final applicationId before the first upload (`com.runes.sunrex` or a Spry one): it can
+  never change after.
+  C5 (AGP 9) is deferred to January: it drags Kotlin/KSP/Gradle majors with it and needs a full e2e run; December's
+  Actions minutes are already ~1,200 of 2,000.
+
+- 2026-12-03 [code] **Group D: owner steps for Firebase Test Lab (D3), all doable on the phone**
+  1. Open console.firebase.google.com with the Sunrex Google account → Add project → name `sunrex-ci` → turn off
+     Google Analytics → Create. Stay on the free Spark plan (5 real-device + 10 virtual tests per day, enough weekly).
+  2. Open console.cloud.google.com, pick `sunrex-ci` → IAM & Admin → Service accounts → Create → name `github-ci` →
+     role **Editor** → Done. Open it → Keys → Add key → JSON → it downloads a `.json` file.
+  3. In APIs & Services → Library, enable "Cloud Testing API" and "Cloud Tool Results API".
+  4. GitHub → the sunrex. repo → Settings → Secrets and variables → Actions → New secret `FIREBASE_SA_JSON`, paste the
+     whole JSON file text; second secret `FIREBASE_PROJECT` = `sunrex-ci`. Then delete the downloaded file.
+  5. Tell chat it's done; code adds a weekly robo run on a Samsung, a Xiaomi and a low-RAM phone.
+  Vivo test for D: nothing new (D work is CI only).
+
+- 2026-12-03 [code] **Group E** (nothing to test on the phone)
+  - Actions minutes Dec 1–3: ~1,200 (builds 365, e2e 500+, repro jobs 145, plus today's 60-min ring and the full
+    verification run). Busy dev days; steady state after the E2 trims ≈ 4 min/push + ~20 min/night only when main
+    changed + ~150 min/week ≈ 1,000–1,300/month. Keep e2e runs manual-and-targeted for the rest of December.
+  - Dependabot will open grouped update PRs every Monday. Don't merge them blind: merge after a green build and an e2e run.
 
 ## Decisions log
 

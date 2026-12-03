@@ -13,7 +13,7 @@ Vivo V2453A (Android 16) via the event log.
 | 4 | Main ring never started | Backup alarm 60 s later checks `RingLog` | Backup rings | U (merge/queue), E |
 | 5 | Force-stop by the phone (Vivo "single-cleaner", swipe away) erases all alarms | On next start/boot: alarms missing from AlarmManager with no reboot (boot counter) | Re-arm everything, warning banner, "missed" notice for alarms that came due | U (missed alarm), E (force-stop), D |
 | 6 | Reboot | `BOOT_COMPLETED` | Re-arm from Room | E (reboot run, all API levels) |
-| 7 | Reboot, phone not unlocked yet (direct boot) | `LOCKED_BOOT_COMPLETED`, user locked | Re-arm from device-protected snapshot; ring path is direct-boot aware; built-in sound (media storage locked); one-time alarms switched off after unlock | E (API 34+, PIN set, rings before unlock) |
+| 7 | Reboot, phone not unlocked yet (direct boot) | `LOCKED_BOOT_COMPLETED`, user locked | Re-arm from device-protected snapshot; ring path is direct-boot aware; built-in sound (media storage locked); one-time alarms switched off after unlock; mission screen opened directly ("Display over other apps") since Android 14 holds full-screen alerts until unlock | E (API 34+, PIN set, rings and shows the mission before unlock) |
 | 8 | Full-disk-encrypted phone with secure startup (Android ≤ 9) | — | None possible: Android itself waits for the PIN before starting. Alarms ring after the PIN | E (API 26 tests plain reboot) |
 | 9 | Clock moved / time zone changed | `TIME_SET`, `TIMEZONE_CHANGED` | Re-arm for the new wall clock; alarms jumped over → "missed" notice ("the clock or time zone changed") | U (edge cases, missed alarm) |
 | 10 | App update | `MY_PACKAGE_REPLACED` | Re-arm; force-stop check skipped (updates may drop alarms legitimately) | E (upgrade over the previous release in M2) |
@@ -22,7 +22,7 @@ Vivo V2453A (Android 16) via the event log.
 | 13 | Two alarms in the same minute | Same trigger minute while ringing | One ring, one mission; both marked started | U (RingService), E |
 | 14 | Alarm due while another rings | Different minute while ringing | Queued; rings right after the mission, same screen with a fresh mission | U, E |
 | 15 | Mission screen closed / lost focus | `onStop` while ringing; watchdog every 10 s | Sound keeps going; screen relaunched or full-screen alert re-posted | E |
-| 16 | App crash / process death mid-ring | — | `START_REDELIVER_INTENT` restarts the service and the ring; mission progress kept if the screen was in the background | E (kill -9 mid-mission) |
+| 16 | App crash / process death mid-ring | Restart seen via redelivery flag or `RingLog` (ring started, not finished); every screen route logged | `START_REDELIVER_INTENT` restarts the service; a ring-guard alarm 30 s ahead (re-armed by the watchdog) restarts it if Android delays the restart (seen: 78 s on API 37); fresh full-screen alert + direct start + screen wake (≤ 13); mission progress kept on disk per ring | U (guard armed/cancelled), E (kill -9 mid-mission: sound, screen and progress back by themselves) |
 | 17 | Rotation / dark mode mid-mission | — | Mission progress in saved state | E |
 | 18 | Alarm volume too low | Volume < 50% at ring time | Raised to max while ringing, restored after; logged | U, E |
 | 19 | Phone on silent / vibrate / DND | Mode logged at every ring | Alarm-usage sound and vibration ignore silent/vibrate; DND priority/alarms-only allow alarms. DND "total silence" mutes even alarms and no app can override it: logged as a warning | E (silent + DND priority) |
@@ -36,14 +36,45 @@ Vivo V2453A (Android 16) via the event log.
 | 27 | Event log grows forever | — | Rotates at 64 KB, two files max | U |
 | 28 | Another app pokes the exported receiver | Action not in the system set | Ignored and logged | Code + CI (2 exported components) |
 | 29 | Network permission sneaks in via a library | APK permission dump | Build fails | CI (`check-apk.sh`) |
+| 30 | Uncaught crash anywhere | `UncaughtExceptionHandler` | Stack trace written synchronously to the event log, then the normal crash; Copy log says "Sunrex crashed last time" | U |
+| 31 | Disk full / database broken while ringing | Exception from Room or the log write | Ring runs from the alarm's intent extras; next alarm re-armed from the device-protected snapshot; log writes never throw | U (throwing database, unwritable log) |
+| 32 | Notifications or the "Ringing alarms" channel switched off | `areNotificationsEnabled`, channel importance `NONE` | Warning at every ring; banner, Settings check and first run lead to the system screen; a deleted channel is re-created | U |
+| 33 | Exact-alarm permission granted later (Android 12) | `SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` | Re-arm at once (no false force-stop warning) | U |
+| 34 | Language changed | `LOCALE_CHANGED` | Channel and standby notice re-posted in the new language | U |
+| 35 | Alarm during a phone or VoIP call | Audio mode checked every 2 s | Quiet tone (10%) + vibration during the call, full ramp after it; audio outputs (speaker, Bluetooth, wired) logged at every ring | U |
+| 36 | App put in the "restricted" bucket or background-restricted | `appStandbyBucket`, `isBackgroundRestricted` | Logged at every ring and in Copy log; banner with a Fix button | U |
+| 37 | Ring starts late | Event log records sound and screen delay after the alarm time | e2e fails above 5 s (sound) / 10 s (screen) | E |
+| 38 | Crash or ANR under random input | — | — | E (monkey: 20k events + 5k on the ringing mission, weekly) |
+| 39 | Room schema changed without a migration | Exported schema differs from the committed one | Build fails | CI |
+| 40 | Release build (R8) strips something the ring path needs | Full e2e suite runs on the release APK | Keep rules | E |
 
 ## Known limits (no code can fix these)
 
 - **Force-stop** erases every alarm of any non-system app until it is opened again. Sunrex detects it and tells
   the user how to prevent it (lock in recents, allow background activity). The brand guide covers Vivo, Xiaomi,
   Samsung, Oppo/Realme/OnePlus, Tecno/Infinix/itel and Huawei/Honor.
-- **Android 14 before the first unlock** plays the alarm but does not show full-screen alerts until unlock
-  (Android 16 does). The test notes this instead of failing.
+- **Android 14 before the first unlock** does not show full-screen alerts until unlock (Android 16 does). Sunrex
+  opens the mission itself when "Display over other apps" is allowed; without it, the alarm rings and the mission
+  appears after unlock.
 - **DND "total silence"** mutes alarms by design.
 - **Background activity starts** are blocked on Android 14+, so the watchdog relies on full-screen alerts, which
   show over the lock screen but only as a heads-up while the phone is unlocked and in use.
+
+## Signing keys (C3)
+
+Losing or changing a signing key means updates no longer install over the app, and uninstalling wipes alarms.
+
+- **Test builds (debug, release from Actions):** signed with `app/debug.keystore`, committed on purpose (public key,
+  password `android`). Every Actions APK installs over the previous one. Never use this key for Google Play.
+- **Google Play (planned, not created yet: waiting for the owner's OK in `docs/HANDOFF.md`):**
+  1. Enrol in **Play App Signing**: Google holds the real app-signing key; we only hold an **upload key**. A lost upload
+     key can be reset by Google support; a lost app-signing key could not.
+  2. Generate the upload key once (`keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 4096
+     -validity 10000`), never commit it. Store it as GitHub secrets: `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASSWORD`,
+     `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD`. A separate `bundleRelease` CI job (main only) decodes it and signs the AAB.
+  3. **Backup for the owner** (no PC needed): keep `upload.jks` plus its passwords in two places he controls, for example
+     the private Gmail's Google Drive (sunrexhq) and an offline copy (USB stick or printed base64 + passwords in a safe
+     place). Write down: keystore password, key alias, key password, and the SHA-256 fingerprint Play Console shows.
+  4. The first Play upload fixes the applicationId forever: decide `com.runes.sunrex` vs a Spry id before it.
+  5. A phone with an Actions build (debug key) can't update to the Play build in place: it must be uninstalled first,
+     which wipes alarms, so the owner re-creates them once after switching.
