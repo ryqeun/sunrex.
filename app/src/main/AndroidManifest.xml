@@ -60,7 +60,7 @@
             android:launchMode="singleInstance"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
-            android:taskAffinity="com.runes.sunrex.ring" />
+            android:taskAffinity="spry.sunrex.ring" />
 
         <service
             android:name=".alarm.RingService"

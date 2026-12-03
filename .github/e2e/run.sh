@@ -10,7 +10,10 @@ adb root >/dev/null; sleep 3
 adb shell settings put global hide_error_dialogs 1
 
 # C2: the published APK (what the owner has) -> alarm set in the UI -> this build installed over it -> still armed.
-if [ -f "${OLD_APK:-}" ] && { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" upgrade "* ]]; }; then
+# Skipped while the published APK still has the old applicationId (O2: the first spry.sunrex build installs as a new app).
+OLD_PKG=$([ -f "${OLD_APK:-}" ] && "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"aapt2 dump packagename "$OLD_APK" 2>/dev/null)
+[ -f "${OLD_APK:-}" ] && [ "$OLD_PKG" != "$P" ] && log "  upgrade test skipped: published APK is $OLD_PKG, this build is $P"
+if [ -f "${OLD_APK:-}" ] && [ "$OLD_PKG" = "$P" ] && { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" upgrade "* ]]; }; then
   log "== C2: upgrade from the published APK keeps alarms armed =="
   check "published APK installs" adb install "$OLD_APK"
   [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
@@ -307,7 +310,7 @@ adb shell settings put system font_scale 1.0; hook CLEAR
 
 # H24: right-to-left layout renders and works.
 adb shell settings put global debug.force_rtl 1; adb shell am force-stop $P 2>/dev/null; sleep 1
-adb shell am start -W -n $P/.MainActivity >/dev/null; wait_for 20 app_ready
+adb shell am start -W -n $P/$C.MainActivity >/dev/null; wait_for 20 app_ready
 check "RTL: main screen renders" has_text "Test alarm in 1 minute"
 shot "rtl-main"
 check "RTL: editor opens" tap_desc "Add alarm"; sleep 2; shot "rtl-editor"
@@ -318,12 +321,12 @@ adb shell settings put global debug.force_rtl 0; hook CLEAR
 hook CLEAR; starts=""
 for _ in 1 2 3; do
   home; adb shell am kill $P; sleep 2
-  starts="$starts $(adb shell am start -W -n $P/.MainActivity | grep -oE 'TotalTime: [0-9]+' | grep -oE '[0-9]+')"
+  starts="$starts $(adb shell am start -W -n $P/$C.MainActivity | grep -oE 'TotalTime: [0-9]+' | grep -oE '[0-9]+')"
 done
 log "cold start ms:$starts (median $(echo $starts | tr ' ' '\n' | sort -n | sed -n 2p))"
 home; adb shell am kill $P; sleep 2
 t0=$(adb shell date +%s%3N | tr -d '\r')
-adb shell am start -n $P/.MainActivity >/dev/null; wait_for 20 app_ready; tap_desc "Add alarm"; wait_for 10 has_text "Save"; tap_text "Save"
+adb shell am start -n $P/$C.MainActivity >/dev/null; wait_for 20 app_ready; tap_desc "Add alarm"; wait_for 10 has_text "Save"; tap_text "Save"
 wait_for 10 has_text "Rings in"; t1=$(adb shell date +%s%3N | tr -d '\r')
 log "open app -> alarm saved: $((t1 - t0)) ms (includes uiautomator overhead of ~1-2 s per step)"
 hook CLEAR

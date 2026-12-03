@@ -1,5 +1,6 @@
 # Helpers for the emulator end-to-end tests. Sourced by run.sh.
-P=com.runes.sunrex
+P=spry.sunrex # applicationId; classes stay in com.runes.sunrex
+C=com.runes.sunrex
 FAILS=0
 mkdir -p shots
 log() { echo "[$(adb shell date +%H:%M:%S 2>/dev/null | tr -d '\r')] $*"; }
@@ -34,7 +35,7 @@ ring_diag() { # why the ring screen isn't on top: activity, power, notification 
   adb logcat -d | grep -iE 'Background activity (launch|start)|BAL_|FullScreenIntent|full.screen|turnScreenOn|handleTurnScreenOn|Abort background' | grep -iE 'sunrex|ring|BAL|screen' | tail -25
 }
 ring_screen_top() { adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1 | grep -q 'RingActivity'; }
-hook() { local a=$1; shift; adb shell am broadcast -n $P/.E2eHooks -a com.runes.sunrex.e2e.$a "$@" >/dev/null; sleep 2; }
+hook() { local a=$1; shift; adb shell am broadcast -n $P/$C.E2eHooks -a com.runes.sunrex.e2e.$a "$@" >/dev/null; sleep 2; }
 armed() { adb shell dumpsys alarm | grep -q 'com.runes.sunrex.RING'; }
 # run-as needs a debuggable APK; the release APK is read as root (emulators allow adb root).
 evlog() { adb shell "run-as $P cat /data/user_de/0/$P/files/events.log 2>/dev/null || cat /data/user_de/0/$P/files/events.log 2>/dev/null"; }
@@ -51,7 +52,7 @@ sys_dialog() {
 }
 app_ready() { sys_dialog; ui | grep -qE 'Skip setup|Test alarm in 1 minute'; }
 open_app() {
-  adb shell am start -W -n $P/.MainActivity >/dev/null
+  adb shell am start -W -n $P/$C.MainActivity >/dev/null
   wait_for 20 app_ready
   has_text "Skip setup" && { tap_text "Skip setup"; sleep 2; }
   return 0

@@ -14,7 +14,8 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.runes.sunrex"
+        // O2: final Play id (owner, 2026-12-03); code stays in package com.runes.sunrex (namespace).
+        applicationId = "spry.sunrex"
         minSdk = 26
         targetSdk = 37
         // Each Actions build gets a higher versionCode, so new APKs always install over old ones.

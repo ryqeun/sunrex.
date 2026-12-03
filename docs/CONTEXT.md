@@ -18,7 +18,7 @@ For the latest status and open requests between chat Claude and Claude Code, see
 - Android mission alarm clock. Studio: **Spry** (renamed from Runes on Dec 2, 2026: "Runes" was crowded and every Gmail with it was taken;
   spry = lively, full of energy). Store title "Sunrex: Mission Alarm Clock". The developer name on Google Play should be Spry.
   Tagline "The Alarm That Fights Back."
-- Kotlin, Jetpack Compose, Material 3, package `com.runes.sunrex`, minSdk 26.
+- Kotlin, Jetpack Compose, Material 3, applicationId `spry.sunrex` (final, 2026-12-03), code package `com.runes.sunrex`, minSdk 26.
 - Why it exists: Alarmy's 1-star reviews complain most about alarms not ringing, subscription and billing problems,
   intrusive ads, lag, and paywalled features. Sunrex wins on reliability, no ads, and a one-time unlock.
 - Name history: Riser and RiseRunes were dropped (crowded names). "Sunrex" was chosen Nov 29, 2026.
@@ -28,9 +28,8 @@ For the latest status and open requests between chat Claude and Claude Code, see
 
 - Private login Gmail: sunrexhq@gmail.com (owns the Play Console and logins; never shown publicly).
 - Public studio Gmail: a Spry-based address, being created Dec 2, 2026.
-- Package name is still `com.runes.sunrex`. An applicationId can never change after the first Play Store upload,
-  so decide before that upload whether to switch it to a Spry one. Changing it means a fresh install on test
-  phones, which wipes test alarms. Do it in the design milestone, not before.
+- applicationId switched to `spry.sunrex` on 2026-12-03 (owner's choice; final once on Play). The first build with
+  it installs as a new app next to the old `com.runes.sunrex` one: alarms are re-entered, then the old app removed.
 
 ## Milestones
 
