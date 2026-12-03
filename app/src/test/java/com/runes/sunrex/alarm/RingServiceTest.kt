@@ -130,4 +130,17 @@ class RingServiceTest {
         c.withIntent(stop()).startCommand(0, 2).destroy()
         assertEquals(0, watches().size)
     }
+
+    /** G1: a real alarm solved within the 15 s screen check is still judged and counted when the ring ends. */
+    @Test
+    fun quickSolveStillCountsTheScreen() {
+        DeviceStorage.prefs(context, "ring_stats").edit().clear().commit()
+        val at = System.currentTimeMillis() - 1_000
+        val c = Robolectric.buildService(RingService::class.java, ring(6, at, "quick")).create().startCommand(0, 1)
+        shadowOf(context.getSystemService(PowerManager::class.java)).setIsInteractive(true)
+        ScreenCheck.seen(context, RingState.serial.value, RingState.ringStartedAt)
+        c.withIntent(stop()).startCommand(0, 2).destroy()
+        assertEquals("30 days: 1/1 on time, screen 1/1", RingStats.summary(context))
+        assertFalse(ScreenCheck.blocked(context))
+    }
 }

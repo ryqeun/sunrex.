@@ -157,9 +157,14 @@ class RingService : Service() {
         val serial = RingState.serial.value
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(label))
         showScreen()
-        handler.postDelayed({
-            if (RingState.serial.value == serial) ScreenCheck.judge(this, serial, before, id, if (restarted) 0 else at)
-        }, ScreenCheck.TIMEOUT_MS)
+        pendingJudge?.let {
+            handler.removeCallbacks(it)
+            it.run()
+        } // the previous ring ended or moved on within 15 s
+        pendingJudge = Runnable {
+            pendingJudge = null
+            ScreenCheck.judge(this, serial, before, id, if (restarted) 0 else at)
+        }.also { handler.postDelayed(it, ScreenCheck.TIMEOUT_MS) }
         if (!RingState.ringing.value) {
             RingState.ringing.value = true
             acquire()
@@ -377,6 +382,9 @@ class RingService : Service() {
     /** O1 long-ring cycle: where its 30 min count from, and whether the sound is in a pause. */
     private var cycleStart = 0L
     private var paused = false
+
+    /** S1/G1: this ring's screen check, run at 15 s, or earlier if the ring ends or the next one starts first. */
+    private var pendingJudge: Runnable? = null
 
     /** While ringing, keep bringing the mission screen back if it was closed or lost focus. */
     private val watchdog = object : Runnable {
@@ -614,6 +622,7 @@ class RingService : Service() {
     }
 
     override fun onDestroy() {
+        pendingJudge?.run() // solved within 15 s: still judged (and counted) now
         handler.removeCallbacksAndMessages(null)
         screenOnWatch?.let { runCatching { unregisterReceiver(it) } }
         screenOnWatch = null
