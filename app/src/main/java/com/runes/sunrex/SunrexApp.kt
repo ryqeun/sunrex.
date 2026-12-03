@@ -3,11 +3,13 @@ package com.runes.sunrex
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.os.StrictMode
+import com.runes.sunrex.alarm.CrashLog
 import com.runes.sunrex.alarm.DeviceStorage
 
 class SunrexApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this) // first, so even a crash in the lines below is recorded
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) strictMode()
         // Synchronous on purpose: receivers in this process must never see half-moved alarm data.
         // After the one-time move this is a single tiny prefs read.

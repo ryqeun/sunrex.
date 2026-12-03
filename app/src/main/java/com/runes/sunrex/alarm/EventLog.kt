@@ -27,10 +27,23 @@ object EventLog {
         val line = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date()) + " " + msg
         val log = log(c)
         // Main thread: append in the background (in order). Elsewhere: write now, so nothing is lost on a crash.
-        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) writer.execute { log.append(line) } else log.append(line)
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) writer.execute { safeAppend(log, line) } else safeAppend(log, line)
     }
 
+    /** A full or broken disk must never stop an alarm: logging failures are swallowed (logcat keeps a copy). */
+    private fun safeAppend(log: RotatingLog, line: String) {
+        try {
+            log.append(line)
+        } catch (e: Exception) {
+            android.util.Log.w("Sunrex", "event log write failed ($e): $line")
+        }
+    }
+
+    /** Writes on the calling thread, whatever it is: for a crash, where the process dies right after. */
+    fun addNow(c: Context, msg: String) = safeAppend(log(c), SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date()) + " " + msg)
+
     fun read(c: Context): String = "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n${status(c)}\n" +
+        (CrashLog.last(c)?.let { "Sunrex crashed last time: $it\n" } ?: "") +
         log(c).tail(SHOWN_LINES).ifEmpty { listOf("(empty)") }.joinToString("\n")
 
     /** What the phone currently does to Sunrex in the background (what adb would tell us). */
