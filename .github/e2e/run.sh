@@ -295,6 +295,70 @@ scenario_longring() { # manual only (B8): one unsolved 60-min ring; CPU, wake lo
 }
 
 # SCENARIOS (space-separated) runs a subset for quick checks; default "all".
+set_tz() { # G2: change the time zone like Settings does (alarm service), fall back to prop + broadcast
+  adb shell service call alarm 3 s16 "$1" >/dev/null 2>&1; sleep 2
+  if [ "$(adb shell getprop persist.sys.timezone | tr -d '\r')" != "$1" ]; then
+    adb shell setprop persist.sys.timezone "$1"; adb shell am broadcast -a android.intent.action.TIMEZONE_CHANGED --es time-zone "$1" >/dev/null; sleep 2
+  fi
+  log "  time zone now $(adb shell getprop persist.sys.timezone | tr -d '\r')"
+}
+set_dt() { adb shell "date $1" >/dev/null; sleep 2; } # set_dt MMDDhhmmYYYY.ss (local time)
+stats() { # G2: sums of the G1 counters (DUE ON_TIME LATE MISSED SHOWN BLOCKED) from device-protected prefs
+  adb shell cat /data/user_de/0/$P/shared_prefs/ring_stats.xml 2>/dev/null | grep -o '>[0-9,]*<' | tr -d '<>' |
+    awk -F, '{for (i = 1; i <= 6; i++) s[i] += $i} END {printf "%d %d %d %d %d %d", s[1], s[2], s[3], s[4], s[5], s[6]}'
+}
+soak_ring() { # soak_ring MMDD hhmm name: clock to 20 s before, rings, screen up, solved, "Still up?" answered
+  set_dt "$1$(printf %04d $((10#$2 - 1)))2027.40"
+  check "$3: rings" wait_for 90 ringing || { ring_diag; hook CLEAR; return 1; }
+  check "$3: mission screen on top" wait_for 30 ring_screen_top || ring_diag
+  check "$3: sound within 5 s" latency_ok "sound started" 5000
+  screen_on
+  check "$3: solved" solve 3
+  check "$3: quiet" wait_for 10 quiet
+  clock_plus 200
+  wait_for 40 has_text "Still up?" && tap_text "I'm up"
+  wait_for 10 quiet; screen_off
+}
+scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms a day, 21 rings, ~60 emulator minutes
+  log "== G2: 7-day soak: Doze + saver (day 2), reboot (day 3), DST (day 5, New York), time-zone change (day 5) =="
+  open_app; hook CLEAR
+  adb shell rm -f /data/user_de/0/$P/shared_prefs/ring_stats.xml
+  set_tz America/New_York
+  set_dt 031005002027.00 # Wed 10 Mar 2027; US clocks go forward on Sun 14 Mar (day 5)
+  for t in "6 30" "13 15" "22 45"; do set -- $t; hook ADD --ei hour $1 --ei minute $2 --ei days 127 --es label "soak$1"; done
+  home; screen_off
+  local d day
+  for d in 1 2 3 4 5 6 7; do
+    day=$(printf "03%02d" $((9 + d)))
+    log "-- day $d ($day) --"
+    if [ $d = 2 ]; then
+      adb shell dumpsys battery unplug; adb shell dumpsys battery set level 15
+      adb shell dumpsys deviceidle force-idle >/dev/null; adb shell settings put global low_power 1
+    fi
+    if [ $d = 3 ]; then
+      set_dt "${day}05002027.00"; adb reboot; boot_wait
+      adb shell settings put global auto_time 0; screen_off
+      check "day 3: re-armed after reboot" wait_for 60 armed
+    fi
+    if [ $d = 5 ]; then # live across the DST gap: 01:59 -> 03:00
+      set_dt "${day}01592027.00"; sleep 70
+      log "  after the DST gap: $(adb shell date | tr -d '\r')"
+    fi
+    soak_ring "$day" 0630 "day $d 06:30"
+    soak_ring "$day" 1315 "day $d 13:15"
+    [ $d = 5 ] && set_tz Europe/Berlin
+    soak_ring "$day" 2245 "day $d 22:45"
+    if [ $d = 2 ]; then
+      adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset; adb shell settings put global low_power 0
+    fi
+  done
+  local s; s=$(stats); log "  counters (due on-time late missed shown blocked): $s"
+  check "counters: 21 due, 21 on time, 0 late, 0 missed" sh -c "echo '$s' | grep -q '^21 21 0 0 '"
+  check "counters: 21 screens shown, 0 blocked" sh -c "echo '$s' | grep -q ' 21 0$'"
+  check "no MISSED in the log" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | grep -q MISSED"
+  set_tz UTC; hook CLEAR
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want flow && scenario_flow
 want overlay && scenario_overlay
@@ -305,6 +369,7 @@ want screenoff && scenario_screenoff
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
 [[ " ${SCENARIOS:-} " == *" longring "* ]] && scenario_longring # never part of "all": 60+ minutes
+[[ " ${SCENARIOS:-} " == *" soak "* ]] && scenario_soak         # never part of "all": ~60 minutes (G2)
 if want extras; then
 # H23: accessibility audit (labels + 48dp targets) on the main screen, editor and mission; mission at 200% font.
 log "== H23: accessibility =="
