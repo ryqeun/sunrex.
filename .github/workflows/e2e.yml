@@ -8,7 +8,7 @@ on:
         description: "API levels (JSON list)"
         default: '[26, 34, "37.0"]'
       scenarios:
-        description: "Scenarios: all, or any of flow overlay two doze reboot extras"
+        description: "Scenarios: all, or any of flow overlay two doze reboot extras longring (60 min, manual only)"
         default: all
   schedule:
     - cron: "23 21 * * 1-6" # nightly: newest API only (37.0; Android now names platforms with a minor version)
@@ -36,7 +36,7 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100 # the manual 60-min long-ring scenario needs the headroom
     strategy:
       fail-fast: false
       matrix:

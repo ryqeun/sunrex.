@@ -180,6 +180,27 @@ scenario_overlay() {
   hook CLEAR
 }
 
+scenario_longring() { # manual only (B8): one unsolved 60-min ring; CPU, wake locks, modelled power, still ringing?
+  log "== B8: 60-minute unsolved ring =="
+  open_app; hook CLEAR; hook ADD --ei inMinutes 1 --es label long; home; screen_off
+  adb shell dumpsys battery unplug; adb shell dumpsys batterystats --reset >/dev/null
+  check "long ring starts" wait_for 150 ringing
+  local pid t0 tk; pid=$(adb shell pidof $P | tr -d '\r'); tk=$(adb shell getconf CLK_TCK | tr -d '\r'); tk=${tk:-100}
+  cpu() { adb shell cat /proc/"$pid"/stat | awk '{print $14 + $15}'; }
+  t0=$(cpu)
+  for m in 10 20 30 40 50 60; do
+    sleep 600
+    log "  minute $m: ringing=$(ringing && echo yes || echo NO) sound=$(sound_on && echo yes || echo NO) app CPU $(( ($(cpu) - t0) / tk ))s total, $(adb shell dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+' | tr -d '\r')"
+  done
+  check "still ringing after 60 min" ringing
+  check "sound still playing after 60 min" sound_on
+  log "  app CPU over 60 min: $(( ($(cpu) - t0) / tk )) s"
+  adb shell dumpsys batterystats --charged $P | grep -iE 'Estimated power use|Uid u0a|Computed drain|screen|audio|vibrator|cpu:|Wake lock' | head -40
+  adb shell dumpsys thermalservice | grep -iE 'Temperature\{' | head -5
+  screen_on; check "mission solved after 60 min" solve_rest
+  adb shell dumpsys battery reset; hook CLEAR
+}
+
 # SCENARIOS (space-separated) runs a subset for quick checks; default "all".
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want flow && scenario_flow
@@ -188,6 +209,7 @@ want two && scenario_two_alarms
 want doze && scenario_doze
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+[[ " ${SCENARIOS:-} " == *" longring "* ]] && scenario_longring # never part of "all": 60+ minutes
 if want extras; then
 # H23: accessibility audit (labels + 48dp targets) on the main screen, editor and mission; mission at 200% font.
 log "== H23: accessibility =="
