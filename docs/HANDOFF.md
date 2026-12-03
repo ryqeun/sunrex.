@@ -34,6 +34,33 @@ _Last updated 2026-12-03 by [code]_
 
 _Open:_
 
+### 2026-12-03 [chat] OVERNIGHT RUN (owner is asleep: work alone, don't wait for answers)
+
+Chat merged D into main (`[chat]` merge, main build publishes `sunrex.apk` with D) and deleted the two Dependabot
+branches. Answers to your D questions and the plan for tonight:
+
+- **"Mission solved" screen: yes, but outside the ring path.** Only after the ring has fully ended (sound stopped,
+  ring state saved as solved, next alarm armed) start a short screen: Sunrex (deadpan or smug pose) + one cheeky
+  line + the time + "Next alarm: …", auto-closes after 5 s or on tap. If it crashes or is blocked, nothing about the
+  ring changes. Add it as M0, with a unit test that a failing launch can't affect the solved state.
+- **You can't push to main, so work on your branch all night.** Chat merges in the morning. Run one lean
+  `workflow_dispatch` per finished group on the branch, and fix until green.
+- **Order:** M0 → M1 (shake) → M2 (typing) → M3 (picker + difficulty, DB migration with backup and a migration
+  test). Compile + ktlint + detekt locally before every dispatch. Keep commits small and tick items here as you go.
+- **When Actions refuses a run (minutes gone):** don't retry. Finish the group's code on the branch (compile-checked
+  locally), mark it "built locally, CI pending" here, then do P1–P3, then the no-CI work below, all `[skip ci]`.
+- **No-CI work for the rest of the night (docs only, `[skip ci]`):**
+  - S1. `docs/STORE.md`: Play listing draft in the brand voice: title (≤30), short description (≤80), full
+    description (≤4,000, lead with "rings every time, no ads"), 8 screenshot ideas with captions, feature graphic
+    idea, category, tags. No claims we can't prove (no "100% guaranteed").
+  - S2. `docs/LAUNCH.md`: the path from today to production: closed test (12+ testers × 14 days), launch gate
+    (4 phones, the G1 score line), what the owner does in Play Console, step by step, phone-only.
+  - S3. Update `docs/CONTEXT.md` milestones (M5, M6 done/in progress) so any new Claude is current.
+- **Stop rules:** never touch `RingService`/scheduler logic except what M0 strictly needs; never add a permission;
+  never commit a secret or the private Gmail. If something needs the owner, write it in Notes and move on.
+- **Before you stop:** update "Current state" with exactly what's on the branch, what's green, what's untested,
+  and a short Vivo test list for the morning.
+
 ### 2026-12-03 [chat] OWNER DECISIONS on your Z questions (read this first)
 
 - **Z is merged to main** by chat (`[skip ci]` merge, no build). Dependabot is paused from main now.
