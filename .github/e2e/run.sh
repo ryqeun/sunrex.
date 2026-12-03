@@ -66,6 +66,8 @@ scenario_flow() {
   fi
   note "mission screen reachable from the notification after process death" wait_for 20 ring_screen_top
   check "progress kept after process death" has_text "2/3"
+  # The recreated screen can come back in landscape on the emulator; portrait again so the keypad fits.
+  adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; sleep 2
   check "mission solved" solve_rest || { hook CLEAR; sleep 3; } # don't let this cascade
   check "quiet after mission" wait_for 10 quiet
   screen_off; clock_plus 200

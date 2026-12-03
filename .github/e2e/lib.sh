@@ -70,7 +70,7 @@ solve() { # solve N sums on the mission keypad
     [ -z "$q" ] && { log "  no sum on screen"; return 1; }
     a=$(($(echo "$q" | sed 's/−/-/')))
     for d in $(echo "$a" | grep -o .); do tap_desc "$d" || return 1; done
-    tap_desc "Submit" || return 1
+    tap_desc "Submit" || { adb shell input swipe 500 1500 500 300 300; sleep 1; tap_desc "Submit"; } || return 1 # keypad may be below the fold
     sleep 1
   done
 }
