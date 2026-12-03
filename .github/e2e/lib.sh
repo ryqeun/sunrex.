@@ -6,11 +6,11 @@ log() { echo "[$(adb shell date +%H:%M:%S 2>/dev/null | tr -d '\r')] $*"; }
 shot() { adb exec-out screencap -p > "shots/$1.png" 2>/dev/null || true; }
 note() { # like check, but only logs: for known platform limits that aren't app bugs
   local name="$1"; shift
-  if "$@"; then log "PASS $name"; else log "NOTE $name (known platform limit, not counted)"; shot "note-$(echo "$name" | tr -c 'a-zA-Z0-9' '_')"; fi
+  if "$@"; then log "PASS $name"; else log "NOTE $name (known platform limit, not counted)"; shot "note-$(echo "$name" | tr -c 'a-zA-Z0-9' '_')"; return 1; fi
 }
 check() { # check "name" command args...
   local name="$1"; shift
-  if "$@"; then log "PASS $name"; else log "FAIL $name"; FAILS=$((FAILS + 1)); shot "fail-$(echo "$name" | tr -c 'a-zA-Z0-9' '_')"; fi
+  if "$@"; then log "PASS $name"; else log "FAIL $name"; FAILS=$((FAILS + 1)); shot "fail-$(echo "$name" | tr -c 'a-zA-Z0-9' '_')"; return 1; fi
 }
 ui() { # UI tree with XML apostrophes/ampersands decoded
   for _ in 1 2 3; do adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && break; sleep 1; done
@@ -28,6 +28,11 @@ ringing() { adb shell dumpsys activity services $P | grep -q 'RingService'; }
 quiet() { ! ringing; }
 quiet_for() { local t=$1; while [ "$t" -gt 0 ]; do ringing && return 1; sleep 2; t=$((t - 2)); done; return 0; }
 sound_on() { adb shell dumpsys audio | grep 'state:started' | grep -qE 'USAGE_ALARM|usage=4 '; }
+ring_diag() { # why the ring screen isn't on top: activity, power, notification and launch-block lines
+  log "  diag: $(adb shell dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+' | tr -d '\r'), $(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | tr -d '\r')"
+  adb shell dumpsys activity activities | grep -E 'RingActivity' | head -5
+  adb logcat -d | grep -iE 'Background activity (launch|start)|BAL_|FullScreenIntent|full.screen|turnScreenOn|handleTurnScreenOn|Abort background' | grep -iE 'sunrex|ring|BAL|screen' | tail -25
+}
 ring_screen_top() { adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1 | grep -q 'RingActivity'; }
 hook() { local a=$1; shift; adb shell am broadcast -n $P/.E2eHooks -a com.runes.sunrex.e2e.$a "$@" >/dev/null; sleep 2; }
 armed() { adb shell dumpsys alarm | grep -q 'com.runes.sunrex.RING'; }
@@ -36,7 +41,9 @@ evlog_has() { evlog | grep -q "$1"; }
 screen_off() { adb shell input keyevent KEYCODE_SLEEP; sleep 1; }
 screen_on() { adb shell input keyevent KEYCODE_WAKEUP; sleep 1; }
 home() { adb shell input keyevent KEYCODE_HOME; sleep 1; }
-app_ready() { ui | grep -qE 'Skip setup|Test alarm in 1 minute'; }
+# Slow CI emulators sometimes show "System UI isn't responding" over everything: wait it out, don't fail the app.
+sys_dialog() { local x; x=$(ui); echo "$x" | grep -q "isn't responding" || return 1; log "  system dialog: $(echo "$x" | grep -o "text=\"[^\"]*isn't responding\"" | head -1)"; tap_text "Wait" || adb shell input keyevent KEYCODE_BACK; sleep 2; }
+app_ready() { sys_dialog; ui | grep -qE 'Skip setup|Test alarm in 1 minute'; }
 open_app() {
   adb shell am start -W -n $P/.MainActivity >/dev/null
   wait_for 20 app_ready

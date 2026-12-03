@@ -7,6 +7,9 @@ on:
       apis:
         description: "API levels (JSON list)"
         default: '[26, 34, "37.0"]'
+      scenarios:
+        description: "Scenarios: all, or any of flow overlay two doze reboot extras"
+        default: all
   schedule:
     - cron: "23 21 * * 1-6" # nightly: newest API only (37.0; Android now names platforms with a minor version)
     - cron: "23 21 * * 0"   # weekly: all API levels
@@ -52,7 +55,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_5
-          script: bash .github/e2e/run.sh app-e2e.apk
+          script: SCENARIOS="${{ inputs.scenarios || 'all' }}" bash .github/e2e/run.sh app-e2e.apk
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "e2e-shots-api${{ matrix.api }}", path: shots/ }

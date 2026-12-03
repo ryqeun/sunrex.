@@ -33,11 +33,12 @@ scenario_flow() {
   adb shell cmd uimode night yes >/dev/null 2>&1; sleep 3
   check "progress kept after dark mode" wait_for 10 has_text "2/3"
   adb shell cmd uimode night no >/dev/null 2>&1; adb shell settings put system user_rotation 0; sleep 3
-  home; sleep 2; adb shell "kill -9 \$(pidof $P)"; sleep 2
+  home; sleep 2; adb logcat -c; adb shell "kill -9 \$(pidof $P)"; sleep 2
   check "ringing comes back after process death" wait_for 60 ringing
   screen_off
   # Known issue (REPORT.md): after a forced kill the sound returns but the screen may not; open it from the notification.
   if ! note "mission screen back by itself after process death" wait_for 40 ring_screen_top; then
+    ring_diag
     screen_on; adb shell cmd statusbar expand-notifications; sleep 2; tap_text "Mission's not done" || tap_text "Rise and shine"; sleep 3
   fi
   note "mission screen reachable after process death (known issue, REPORT.md)" wait_for 20 ring_screen_top
@@ -151,8 +152,8 @@ scenario_two_alarms() {
   check "queued alarm rings next" wait_for 20 evlog_has "next alarm in line"
   check "still ringing for the queued alarm" ringing
   screen_off
-  if [ "$API" -lt 29 ]; then note "mission screen back for the queued alarm (known issue on Android 9 and older)" wait_for 40 ring_screen_top
-  else check "mission screen back for the queued alarm" wait_for 40 ring_screen_top; fi
+  if [ "$API" -lt 29 ]; then note "mission screen back for the queued alarm (known issue on Android 9 and older)" wait_for 40 ring_screen_top || ring_diag
+  else check "mission screen back for the queued alarm" wait_for 40 ring_screen_top || ring_diag; fi
   check "label of the queued alarm shown" has_text "second"
   check "second mission solved" solve 3
   check "quiet after both" wait_for 10 quiet
@@ -173,12 +174,15 @@ scenario_overlay() {
   hook CLEAR
 }
 
-scenario_flow
-scenario_overlay
-scenario_two_alarms
-scenario_doze
+# SCENARIOS (space-separated) runs a subset for quick checks; default "all".
+want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
+want flow && scenario_flow
+want overlay && scenario_overlay
+want two && scenario_two_alarms
+want doze && scenario_doze
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
-scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+if want extras; then
 # H23: accessibility audit (labels + 48dp targets) on the main screen, editor and mission; mission at 200% font.
 log "== H23: accessibility =="
 open_app; hook CLEAR; hook ADD --ei hour 9 --ei minute 0 --ei days 31 --es label a11y; sleep 1
@@ -226,7 +230,8 @@ check "no app memory leaks" sh -c "echo '${LEAKS:-0 APPLICATION LEAKS}' | grep -
 adb logcat -d -s LeakCanary | grep -A25 'APPLICATION LEAKS' | head -60
 log "StrictMode violations from Sunrex code: $(adb logcat -d | grep -A12 'StrictMode policy violation' | grep -c 'at com.runes.sunrex')"
 adb logcat -d | grep -A12 'StrictMode policy violation' | grep -B12 'at com.runes.sunrex' | grep -E 'violation|at com.runes' | sort | uniq -c | sort -rn | head -20
+fi # extras
 log "== done: $FAILS failed check(s) =="
 adb logcat -d -b crash | head -40
-evlog | tail -60 > shots/events.log
+evlog | tail -400 > shots/events.log
 [ "$FAILS" -eq 0 ]

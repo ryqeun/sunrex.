@@ -65,7 +65,7 @@ class RingService : Service() {
             EventLog.add(this, "next alarm in line: #${next.getLongExtra(AlarmScheduler.EXTRA_ID, 0)}")
             stopSound()
             beginRing(next)
-            bringBack()
+            bringBack("next alarm in line")
             return START_REDELIVER_INTENT
         }
         val id = intent?.getLongExtra(AlarmScheduler.EXTRA_ID, 0) ?: 0
@@ -81,7 +81,15 @@ class RingService : Service() {
             alarmWhileRinging(intent, id, at)
             return START_REDELIVER_INTENT
         }
-        if (intent != null) beginRing(intent)
+        if (intent != null) {
+            val redelivered = flags and START_FLAG_REDELIVERY != 0
+            if (redelivered) EventLog.add(this, "ring service restarted by Android after the app died: #$id again")
+            beginRing(intent)
+            // A restarted process has no screen and no alarm-start privileges: use every route at once.
+            if (redelivered) bringBack("restarted after the app died")
+        } else {
+            EventLog.add(this, "ring service restarted without its alarm (no intent)")
+        }
         return START_REDELIVER_INTENT
     }
 
@@ -332,14 +340,13 @@ class RingService : Service() {
             if (!RingState.ringing.value || RingState.dismissing) return
             if (RingState.screenVisible) {
                 absentSince = 0
-                getSystemService(NotificationManager::class.java).cancel(COME_BACK_ID)
+                cancelComeBack()
             } else {
                 val now = System.currentTimeMillis()
-                if (absentSince == 0L) {
-                    absentSince = now
-                    EventLog.add(this@RingService, "ring screen gone while ringing: bringing it back")
-                }
-                bringBack()
+                if (absentSince == 0L) absentSince = now
+                // Log the first try and then once a minute, so a screen that never returns is explained.
+                val gone = (now - absentSince) / 1000
+                bringBack(if (gone % 60 < WATCHDOG_MS / 1000) "ring screen gone for ${gone}s" else null)
             }
             handler.postDelayed(this, WATCHDOG_MS)
         }
@@ -366,25 +373,67 @@ class RingService : Service() {
         }
     }
 
-    private fun bringBack() {
+    private var comeBackId = COME_BACK_ID
+
+    /**
+     * Every route back to the ring screen at once: a direct start, a NEW full-screen alert (a re-post under the
+     * same id can count as an update, and updates never launch), and on Android 13 and older a screen wake
+     * (an already-open screen doesn't turn the display on again by itself there). [why] non-null = log it.
+     */
+    private fun bringBack(why: String?) {
         val open = Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
+        val direct = try {
             startActivity(open)
-        } catch (_: Exception) {} // Android 14+ may block this; the alert below still works
+            "tried"
+        } catch (e: Exception) {
+            "failed ($e)"
+        } // Android 10+ may silently block this; the alert below still works
         val nm = getSystemService(NotificationManager::class.java)
-        nm.cancel(COME_BACK_ID) // re-post so it alerts again
+        val old = comeBackId
+        comeBackId = if (old == COME_BACK_ID) COME_BACK_ID_2 else COME_BACK_ID
+        val pi = PendingIntent.getActivity(this, 5, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         nm.notify(
-            COME_BACK_ID,
+            comeBackId,
             NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_alarm)
                 .setContentTitle(getString(R.string.come_back_title))
                 .setContentText(getString(R.string.come_back_text))
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setFullScreenIntent(PendingIntent.getActivity(this, 5, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true)
-                .setContentIntent(PendingIntent.getActivity(this, 5, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                .setFullScreenIntent(pi, true)
+                .setContentIntent(pi)
                 .build()
         )
+        nm.cancel(old)
+        val woke = wakeScreen()
+        if (why != null) {
+            EventLog.add(this, "bringing the ring screen back ($why): ${screenState()}; direct start $direct, full-screen alert posted$woke")
+        }
+    }
+
+    private fun cancelComeBack() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.cancel(COME_BACK_ID)
+        nm.cancel(COME_BACK_ID_2)
+    }
+
+    /** Android 13 and older: turn the display on. Android 14+ ignores this without a permission we don't ask for. */
+    private fun wakeScreen(): String {
+        val pm = getSystemService(PowerManager::class.java)
+        if (pm.isInteractive || Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return ""
+        return try {
+            @Suppress("DEPRECATION")
+            pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "sunrex:screen").acquire(SCREEN_WAKE_MS)
+            ", screen woken"
+        } catch (e: Exception) {
+            ", screen wake failed ($e)"
+        }
+    }
+
+    private fun screenState(): String {
+        val on = getSystemService(PowerManager::class.java).isInteractive
+        val locked = getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+        return "screen ${if (on) "on" else "off"}, ${if (locked) "locked" else "unlocked"}"
     }
 
     private val ramp = object : Runnable {
@@ -405,7 +454,7 @@ class RingService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        getSystemService(NotificationManager::class.java).cancel(COME_BACK_ID)
+        cancelComeBack()
         stopSound()
         focus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
         if (savedVolume >= 0) {
@@ -451,6 +500,8 @@ class RingService : Service() {
         private const val CHANNEL_ID = "ringing"
         private const val NOTIFICATION_ID = 1
         private const val COME_BACK_ID = 5
+        private const val COME_BACK_ID_2 = 6
+        private const val SCREEN_WAKE_MS = 5_000L
         private const val RING_WAKE_LOCK_MS = 30 * 60 * 1000L // safety cap; the media player keeps its own lock past this
 
         /** Off, buzz, pause (ms), repeated while ringing. */

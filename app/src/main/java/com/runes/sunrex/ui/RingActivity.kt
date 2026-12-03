@@ -56,6 +56,7 @@ class RingActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         check = intent.getBooleanExtra(EXTRA_CHECK, false)
+        if (RingState.ringing.value && !RingState.screenVisible) EventLog.add(this, "ring screen asked to come back")
     }
 
     override fun onStart() {
@@ -101,6 +102,9 @@ class RingActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         check = intent.getBooleanExtra(EXTRA_CHECK, false)
+        if (RingState.ringing.value) {
+            EventLog.add(this, "ring screen ${if (savedInstanceState != null) "recreated after the app died" else "opened"} while ringing")
+        }
         setContent { SunrexTheme { RingScreen(fallback = intent.hasExtra(AlarmScheduler.EXTRA_ID)) } }
     }
 
@@ -122,6 +126,7 @@ class RingActivity : ComponentActivity() {
                 seenRinging = true
                 check = false
             } else if (!check && ringIsOver) {
+                if (!RingState.dismissing) EventLog.add(this@RingActivity, "ring screen closed: no alarm is ringing")
                 finish()
             }
         }
