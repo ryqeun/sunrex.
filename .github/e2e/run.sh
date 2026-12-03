@@ -41,6 +41,25 @@ if [ "$API" -ge 34 ]; then
 fi
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow # like a user who granted "Display over other apps" in setup
 log "API $API, $VARIANT APK"
+# CORE-7 / RELIABILITY rows 49-50: Android 17 background-audio hardening test mode (AUDIO_HARDENING=enable|throw).
+# `enable` makes Android enforce it even for exact-alarm apps playing USAGE_ALARM; `throw` turns a silent failure into
+# an exception. Re-applied after every reboot (may not persist; a ring resumed in the first seconds after boot can
+# start before it is back on, so flow's kill -9 restart from the background is the strict case). Scenarios then check real sound (sound_on), not just the service.
+harden() {
+  [ -n "${AUDIO_HARDENING:-}" ] || return 0
+  [ "$API" -ge 37 ] || { log "  audio hardening: needs API 37+, skipped on $API"; return 0; }
+  log "  audio hardening $AUDIO_HARDENING: $(adb shell cmd audio set-enable-hardening "$AUDIO_HARDENING" 2>&1 | tr -d '\r' | head -c 200)"
+}
+hardening_hits() { # lines in dumpsys audio about hardening that name Sunrex (empty = Android didn't block us)
+  adb shell dumpsys audio 2>/dev/null | grep -iE 'harden' | grep -iE "$P" | head -5
+}
+hardening_ok() { # after a ring: no hardening entry for Sunrex, no SecurityException / hardening throw in our log
+  [ -n "${AUDIO_HARDENING:-}" ] && [ "$API" -ge 37 ] || return 0
+  local h; h=$(hardening_hits); [ -n "$h" ] && log "  hardening hits: $h"
+  adb logcat -d | grep -iE 'harden' | grep -iE 'sunrex|spry' | tail -5
+  [ -z "$h" ] && ! adb logcat -d | grep -iE 'AndroidRuntime|FATAL' -A3 | grep -qiE 'spry.sunrex.*harden|harden.*spry.sunrex'
+}
+harden
 
 scenario_flow() {
   log "== A1: create alarm in the UI -> it fires -> sound -> mission -> Still up? =="
@@ -52,6 +71,7 @@ scenario_flow() {
   set_clock 0659 40; screen_off
   check "rings at 07:00" wait_for 60 ringing
   check "alarm sound playing" wait_for 10 sound_on
+  check "audio hardening left the ring alone" hardening_ok
   check "mission screen on top" wait_for 15 ring_screen_top
   shot "ringing"
   check "latency: sound within 5 s of alarm time" latency_ok "sound started" 5000
@@ -139,9 +159,10 @@ unlock_pin() {
 # came back "off" after boot and Android blocked the ring screen (BAL_BLOCK). A phone whose user granted it in
 # Settings long before has it on disk. Save the ops first, like a normal shutdown does.
 reboot_dev() { adb shell appops write-settings >/dev/null 2>&1 || true; adb reboot; }
+# boot_wait below calls harden at the end, so hardening survives every reboot in the test.
 boot_wait() { # wait for the device to actually go down, then for a full boot
   local d=60; while [ $d -gt 0 ] && adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 1; d=$((d - 1)); done
-  adb wait-for-device; local t=480; while [ $t -gt 0 ]; do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; t=$((t - 3)); done; adb root >/dev/null; sleep 4; adb wait-for-device; sleep 6; }
+  adb wait-for-device; local t=480; while [ $t -gt 0 ]; do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; t=$((t - 3)); done; adb root >/dev/null; sleep 4; adb wait-for-device; sleep 6; harden; }
 
 scenario_reboot() {
   log "== A3: alarm set -> reboot -> rings, even before the first unlock =="
@@ -162,6 +183,7 @@ scenario_reboot() {
   fi
   check "rings after reboot" wait_for 600 ringing
   check "sound playing after reboot" wait_for 10 sound_on
+  check "audio hardening left the ring alone (reboot)" hardening_ok
   if [ "$LOCKED_TEST" = 1 ] && [ "$API" -lt 35 ]; then
     check "mission screen on top before first unlock" wait_for 30 ring_screen_top # A3: overlay route, not the full-screen alert
   else
@@ -379,6 +401,8 @@ scenario_resume() { # H2: an unsolved ring cut off by force-stop, then by a rebo
   reboot_dev; boot_wait
   check "rings again after reboot" wait_for 120 ringing
   check "log: resumed after boot" evlog_has "RESUMING unsolved ring .* after [A-Z_]*BOOT"
+  check "sound playing after a resume at boot" wait_for 20 sound_on # rows 46/48/49: the boot-path ring must be audible
+  check "audio hardening left the ring alone (resume)" hardening_ok
   screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
   # Right after boot the screen is on and unlocked, where Android shows a full-screen alert only as a banner and
   # may refuse the direct start; a real phone that rebooted overnight is off and locked. Screen off, then on, is that case.
@@ -394,6 +418,17 @@ scenario_resume() { # H2: an unsolved ring cut off by force-stop, then by a rebo
   fi
   check "log: overlay still allowed after boot" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | sed -n '/RESUMING unsolved ring .* after [A-Z_]*BOOT/,\$p' | grep -q 'display over apps off'"
   check "mission screen on top after resume" wait_for 30 ring_screen_top
+  # CORE-2: run 47162368396 (API 34): the ring screen came back by itself after boot but drew black (no sums in the
+  # UI tree) while the emulator's GPU logged "invalid color buffer". Collect evidence, then do what a user would:
+  # power off and on. NOTE if only that helps (emulator rendering), FAIL below if the mission never draws.
+  if ! wait_for 20 has_sum; then
+    note "mission drawn right after a resume at boot" false || true
+    log "  ui: $(ui | head -c 600)"
+    adb shell dumpsys window windows | grep -E 'Window #|mHasSurface|isOnScreen|mDrawState' | grep -A3 RingActivity | head -12
+    adb logcat -d | grep -iE 'RingActivity|OpenGLRenderer|HWUI|EGL|SurfaceFlinger.*sunrex' | tail -20
+    screen_off; sleep 3; screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+    wait_for 10 ring_screen_top || open_app
+  fi
   check "mission solved after resume" solve_rest
   check "quiet after mission (resume)" wait_for 10 quiet
   open_app
