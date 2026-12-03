@@ -84,7 +84,8 @@ android {
 kover {
     reports {
         filters { includes { packages("com.runes.sunrex.alarm", "com.runes.sunrex.data") } }
-        variant("debug") { // floor = the first measured value (alarm/ 70.1%, data/ 68.2%, 2026-12-03); goal: alarm/ >= 80%
+        // Floor = the first measured value (alarm/ 70.1%, data/ 68.2%, 2026-12-03). Goal: alarm/ >= 80%.
+        variant("debug") {
             verify { rule("alarm/ + data/ line coverage") { minBound(69) } }
         }
     }
