@@ -350,9 +350,14 @@ soak_ring() { # soak_ring MMDD hhmm name: clock to 20 s before, rings, screen up
   screen_on
   check "$3: solved" solve 3
   check "$3: quiet" wait_for 10 quiet
-  clock_plus 200
-  wait_for 40 has_text "Still up?" && tap_text "I'm up"
-  wait_for 10 quiet; screen_off
+  # CORE-7: like flow. Run 47190441776 left "Still up?" unanswered (screen on: no full-screen page), so its re-ring
+  # fired at the next clock jump and every later ring overlapped the one before (cascade of FAILs, counters off).
+  screen_off; clock_plus 200
+  check "$3: Still up? shown" wait_for 40 has_text "Still up?"
+  check "$3: confirmed awake" tap_text "I'm up"
+  clock_plus 75
+  check "$3: no re-ring after confirming" quiet_for 10
+  screen_off
 }
 scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms a day, 21 rings, ~60 emulator minutes
   log "== G2: 7-day soak: Doze + saver (day 2), reboot (day 3), DST (day 5, New York), time-zone change (day 5) =="
@@ -391,6 +396,7 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
   check "counters: 21 due, 21 on time, 0 late, 0 missed" sh -c "echo '$s' | grep -q '^21 21 0 0 '"
   check "counters: 21 screens shown, 0 blocked" sh -c "echo '$s' | grep -q ' 21 0$'"
   check "no MISSED in the log" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | grep -q MISSED"
+  [ "$FAILS" -gt 0 ] && { log "  event log tail:"; adb shell cat /data/user_de/0/$P/files/events.log | tail -80 | sed 's/^/    /'; }
   set_tz UTC; hook CLEAR
 }
 
