@@ -107,7 +107,7 @@ Losing or changing a signing key means updates no longer install over the app, a
      git or a log; the job refuses to make a second key. After that, every push to main builds `sunrex-play.aab`
      signed with the upload key. The sideload `sunrex.apk` keeps the fixed test key.
   3. **Backup for the owner** (no PC needed): keep `upload.jks` plus its passwords in two places he controls, for example
-     the private Gmail's Google Drive (sunrexhq) and an offline copy (USB stick or printed base64 + passwords in a safe
+     the private Gmail's Google Drive and an offline copy (USB stick or printed base64 + passwords in a safe
      place). Write down: keystore password, key alias, key password, and the SHA-256 fingerprint Play Console shows.
   4. The applicationId is `spry.sunrex` (decided 2026-12-03); the first Play upload fixes it forever.
   5. A phone with an Actions build (debug key) can't update to the Play build in place: it must be uninstalled first,

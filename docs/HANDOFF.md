@@ -35,6 +35,16 @@ _Open:_
 
 ### 2026-12-03 [chat] Milestone 6: finish the app on ~150–200 Actions minutes left in December
 
+**UPDATE 2026-12-03 [chat]: the owner is making this repo PUBLIC until the app is finished (then private again).**
+Standard GitHub-hosted runners are free and unlimited on public repos, so the minutes budget no longer applies
+once `gh api repos/ryqeun/sunrex. -q .private` prints `false`. Until then, follow Z as written. After it flips:
+- Still do Z1–Z3 (fast builds = faster loop for you), but **drop Z4's hard stop and Z5**: scheduled e2e can come
+  back now, and run G2 (soak), I4 (idle), the 60-min long-ring run and C5 (AGP 9) when they fit.
+- **Never commit a secret, password, private email or key** (the private login Gmail was removed from the docs;
+  it is still in old commits, the owner accepted that). Keys and passwords stay in Actions secrets only.
+- Workflows must not expose secrets to pull requests from forks (no `pull_request_target` with checkout of PR code).
+- Never use larger runners (they are billed even on public repos).
+
 Owner wants the full app built this month with what's left of the 2,000 free minutes (he says ~200; my count from
 `gh run list` after your last note is closer to ~150–160: the main merge build took 10 min and Dependabot's two
 branch builds another ~10). Chat checked the runs: a full build is **8–10 min**, not 4–6, and **every push to any

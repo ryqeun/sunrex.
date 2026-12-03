@@ -26,7 +26,7 @@ For the latest status and open requests between chat Claude and Claude Code, see
 
 ## Accounts
 
-- Private login Gmail: sunrexhq@gmail.com (owns the Play Console and logins; never shown publicly).
+- Private login Gmail: the owner knows it (owns the Play Console and logins). Never write it in this repo: the repo is public for a while.
 - Public studio Gmail: a Spry-based address, being created Dec 2, 2026.
 - applicationId switched to `spry.sunrex` on 2026-12-03 (owner's choice; final once on Play). The first build with
   it installs as a new app next to the old `com.runes.sunrex` one: alarms are re-entered, then the old app removed.

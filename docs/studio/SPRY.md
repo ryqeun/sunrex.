@@ -4,7 +4,7 @@ Decided Dec 2, 2026. Spry (renamed from Runes) is the studio that publishes all 
 "Sunrex, by Spry". Spry means lively and full of energy.
 
 ## Accounts
-- Private login Gmail: sunrexhq@gmail.com (owns the Play Console and logins, never public).
+- Private login Gmail: the owner knows it (owns the Play Console and logins). Never write it in this repo.
 - Public studio Gmail: hqspry@gmail.com (business email for every Spry project).
 - Later: a real domain, then hello@ that domain through Zoho Mail's free plan.
 
