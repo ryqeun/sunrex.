@@ -58,13 +58,14 @@ scenario_flow() {
   # Sound, not just a service record: Android lists a killed service long before it really restarts it.
   check "ringing comes back after process death" wait_for 60 sound_on
   screen_off
-  # Known issue (REPORT.md): after a forced kill the sound returns but the screen may not; open it from the notification.
-  if ! note "mission screen back by itself after process death" wait_for 40 ring_screen_top; then
+  # A1: the restarted service (or the 30 s ring guard) brings the screen back by itself. On failure, open it from the
+  # notification so the rest of the run still tests something.
+  if ! check "mission screen back by itself after process death" wait_for 90 ring_screen_top; then
     ring_diag
     screen_on; adb shell cmd statusbar expand-notifications; sleep 2; tap_text "Mission's not done" || tap_text "Rise and shine"; sleep 3
   fi
-  note "mission screen reachable after process death (known issue, REPORT.md)" wait_for 20 ring_screen_top
-  note "progress kept after process death" has_text "2/3"
+  note "mission screen reachable from the notification after process death" wait_for 20 ring_screen_top
+  check "progress kept after process death" has_text "2/3"
   check "mission solved" solve_rest || { hook CLEAR; sleep 3; } # don't let this cascade
   check "quiet after mission" wait_for 10 quiet
   screen_off; clock_plus 200
@@ -146,7 +147,7 @@ scenario_reboot() {
   check "rings after reboot" wait_for 600 ringing
   check "sound playing after reboot" wait_for 10 sound_on
   if [ "$LOCKED_TEST" = 1 ] && [ "$API" -lt 35 ]; then
-    note "mission screen on top before first unlock" wait_for 30 ring_screen_top # Android 14 holds full-screen alerts until unlock
+    check "mission screen on top before first unlock" wait_for 30 ring_screen_top # A3: overlay route, not the full-screen alert
   else
     check "mission screen on top after reboot" wait_for 30 ring_screen_top
   fi
@@ -176,8 +177,7 @@ scenario_two_alarms() {
   check "queued alarm rings next" wait_for 20 evlog_has "next alarm in line"
   check "still ringing for the queued alarm" ringing
   screen_off
-  if [ "$API" -lt 29 ]; then note "mission screen back for the queued alarm (known issue on Android 9 and older)" wait_for 40 ring_screen_top || ring_diag
-  else check "mission screen back for the queued alarm" wait_for 40 ring_screen_top || ring_diag; fi
+  check "mission screen back for the queued alarm" wait_for 40 ring_screen_top || ring_diag # A2: all API levels
   check "label of the queued alarm shown" has_text "second"
   check "second mission solved" solve 3
   check "quiet after both" wait_for 10 quiet
