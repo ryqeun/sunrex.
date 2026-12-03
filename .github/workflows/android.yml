@@ -27,9 +27,11 @@ jobs:
         run: bash .github/checks.sh
       - name: Build debug APK
         run: |
-          ./gradlew testDebugUnitTest assembleDebug assembleRelease assembleE2e --stacktrace
+          ./gradlew testDebugUnitTest koverXmlReportDebug koverVerifyDebug assembleDebug assembleRelease assembleE2e --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk sunrex-debug.apk
           cp app/build/outputs/apk/release/app-release.apk sunrex-release.apk
+      - name: Coverage per package (alarm/, data/)
+        run: python3 .github/coverage.py app/build/reports/kover/reportDebug.xml
       - name: Room schema unchanged (a schema change needs a new version, a migration and the new JSON committed)
         run: |
           if [ -n "$(git ls-files app/schemas)" ] && [ -n "$(git status --porcelain app/schemas)" ]; then

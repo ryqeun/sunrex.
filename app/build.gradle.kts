@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.kover)
 }
 
 android {
@@ -77,6 +78,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+// D2: line coverage of the alarm and data code from the unit tests. CI fails below the floor; raise it, never lower it.
+kover {
+    reports {
+        filters { includes { packages("com.runes.sunrex.alarm", "com.runes.sunrex.data") } }
+        variant("debug") {
+            verify { rule("alarm/ + data/ line coverage") { minBound(1) } }
+        }
+    }
 }
 
 // Room writes every database version's schema here; committed, and CI fails if a build changes it (C4).
