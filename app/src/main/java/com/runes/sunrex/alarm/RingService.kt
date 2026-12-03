@@ -43,6 +43,8 @@ class RingService : Service() {
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var savedVolume = -1
+    private var ringVolume = -1
+    private var volumeWatch: android.content.BroadcastReceiver? = null
     private var rampStep = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -135,6 +137,7 @@ class RingService : Service() {
         currentAt = at
         val restarted = RingLog.hasStarted(this, id, at)
         cycleStart = LongRing.origin(System.currentTimeMillis(), at, restarted)
+        cycleStartElapsed = android.os.SystemClock.elapsedRealtime() - (System.currentTimeMillis() - cycleStart)
         paused = false
         if (!restarted) RingStats.rang(this, id, at, System.currentTimeMillis() - at)
         RingLog.markStarted(this, id, at)
@@ -295,6 +298,8 @@ class RingService : Service() {
         } catch (e: Exception) {
             EventLog.add(this, "could not raise alarm volume: $e")
         }
+        ringVolume = VolumeGuard.level(this) // H1: the keys can't take it lower while ringing
+        if (volumeWatch == null) volumeWatch = VolumeGuard.watch(this) { ringVolume }
     }
 
     private fun stopSound() {
@@ -381,6 +386,7 @@ class RingService : Service() {
 
     /** O1 long-ring cycle: where its 30 min count from, and whether the sound is in a pause. */
     private var cycleStart = 0L
+    private var cycleStartElapsed = 0L
     private var paused = false
 
     /** S1/G1: this ring's screen check, run at 15 s, or earlier if the ring ends or the next one starts first. */
@@ -391,6 +397,7 @@ class RingService : Service() {
         override fun run() {
             if (!RingState.ringing.value) return
             ringIntent?.let { RingGuard.arm(this@RingService, it) } // still alive: push the guard back
+            VolumeGuard.hold(this@RingService, ringVolume) // H1: backup to the volume broadcast
             if (!cycle()) return
             if (RingState.dismissing) {
                 // Mission just solved: nothing to bring back, but keep watching (a queued alarm rings next).
@@ -411,11 +418,12 @@ class RingService : Service() {
         private fun cycle(): Boolean {
             if (RingState.dismissing) return true
             val c = this@RingService
-            val now = System.currentTimeMillis()
             val bm = getSystemService(android.os.BatteryManager::class.java)
             val low = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) in 0..LongRing.BATTERY_MIN_PERCENT && !bm.isCharging
-            val sinceStart = now - cycleStart
-            when (val p = LongRing.phase(sinceStart, now - (currentAt.takeIf { it > 0 } ?: cycleStart), low)) {
+            // H1: counted on the monotonic clock, so changing the phone's clock can't end (or stretch) the ring.
+            val sinceStart = android.os.SystemClock.elapsedRealtime() - cycleStartElapsed
+            val due = currentAt.takeIf { it > 0 } ?: cycleStart
+            when (val p = LongRing.phase(sinceStart, sinceStart + cycleStart - due, low)) {
                 LongRing.Phase.PAUSE -> if (!paused) {
                     paused = true
                     stopSound()
@@ -431,13 +439,7 @@ class RingService : Service() {
 
                 else -> {
                     val why = getString(if (p == LongRing.Phase.END_TIME) R.string.why_unsolved else R.string.why_battery)
-                    val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(
-                        java.util.Date(
-                            currentAt.takeIf {
-                                it > 0
-                            } ?: cycleStart
-                        )
-                    )
+                    val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(due))
                     EventLog.add(c, "MISSED #$currentId at $time: ring ended unsolved after ${sinceStart / 60_000} min ($why)")
                     MissedNotice.show(c, currentId, time, RingState.label.value, why)
                     RingState.dismissing = true
@@ -626,6 +628,9 @@ class RingService : Service() {
         handler.removeCallbacksAndMessages(null)
         screenOnWatch?.let { runCatching { unregisterReceiver(it) } }
         screenOnWatch = null
+        ringVolume = -1 // before the restore below, which lowers it on purpose
+        volumeWatch?.let { runCatching { unregisterReceiver(it) } }
+        volumeWatch = null
         RingGuard.cancel(this)
         cancelComeBack()
         stopSound()

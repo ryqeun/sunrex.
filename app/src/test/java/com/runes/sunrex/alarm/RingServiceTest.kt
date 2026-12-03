@@ -168,7 +168,7 @@ class RingServiceTest {
         tick()
         assertTrue(logged("sound paused for 5 min"))
         assertTrue(RingState.ringing.value)
-        RingService::class.java.getDeclaredField("cycleStart").apply { isAccessible = true }
+        RingService::class.java.getDeclaredField("cycleStartElapsed").apply { isAccessible = true }
             .let { f -> f.setLong(c.get(), f.getLong(c.get()) - 5 * 60_000) }
         tick()
         assertTrue(logged("long ring: ringing again"))
@@ -190,6 +190,20 @@ class RingServiceTest {
         ringSince(13, 31)
         tick()
         assertTrue(logged("ring ended unsolved after 31 min"))
+    }
+
+    @Test
+    fun clockChangeCannotEndTheRing() {
+        battery(80)
+        val c = ringSince(15, 1)
+        RingService::class.java.getDeclaredField("cycleStart").apply { isAccessible = true }
+            .let { f -> f.setLong(c.get(), f.getLong(c.get()) - 4 * 60 * 60_000) } // as if the wall clock jumped 4 h
+        RingService::class.java.getDeclaredField("currentAt").apply { isAccessible = true }
+            .let { f -> f.setLong(c.get(), f.getLong(c.get()) - 4 * 60 * 60_000) }
+        tick()
+        assertTrue(RingState.ringing.value)
+        assertFalse(EventLog.read(context).contains("ring ended unsolved after"))
+        c.withIntent(stop()).startCommand(0, 2).destroy()
     }
 
     @Test

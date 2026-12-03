@@ -104,6 +104,14 @@ class RingActivity : ComponentActivity() {
         dimHandler.removeCallbacks(dimmer)
     }
 
+    /** H1: volume keys do nothing on the ring screen (they would lower the alarm). Any key still wakes the dim screen. */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean = when (keyCode) {
+        android.view.KeyEvent.KEYCODE_VOLUME_UP, android.view.KeyEvent.KEYCODE_VOLUME_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_MUTE ->
+            RingState.ringing.value || super.onKeyDown(keyCode, event)
+
+        else -> super.onKeyDown(keyCode, event)
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) markSeen()
