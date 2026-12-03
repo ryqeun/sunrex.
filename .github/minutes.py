@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Z4: Actions minutes used this month (sum of every job rounded up to the minute, as GitHub bills Linux runners).
+Not needed while the repo is public (standard runners are free since 2026-12-04, CORE-6); kept for when it goes private again.
 Usage: python3 .github/minutes.py [YYYY-MM]   (needs gh; counts this repo only)."""
 import datetime, json, math, subprocess, sys
 

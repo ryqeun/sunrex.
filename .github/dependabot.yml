@@ -1,18 +1,14 @@
 # E1: weekly update PRs, one grouped PR per ecosystem. Review each one: a library update can break the ring path,
 # so merge only after the build and an e2e run are green.
-# Z3: open-pull-requests-limit 0 = no update PRs (and no builds) until 1 January 2027 (December minutes).
-# On 1 January delete both limit lines.
 version: 2
 updates:
   - package-ecosystem: gradle
     directory: /
     schedule: { interval: weekly, day: monday }
-    open-pull-requests-limit: 0 # until 1 January 2027
     groups:
       gradle-deps: { patterns: ["*"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
-    open-pull-requests-limit: 0 # until 1 January 2027
     groups:
       actions: { patterns: ["*"] }

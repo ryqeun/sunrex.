@@ -6,9 +6,9 @@ name: Firebase Test Lab (real phones)
 # Without them every step after the first is skipped and the run is green.
 on:
   workflow_dispatch:
-  # Z5: schedule OFF until 1 January 2027 (December minutes). Restore on 1 January:
-  # schedule:
-  #   - cron: "41 3 * * 3" # Wednesdays, away from the Sunday emulator run
+  # CORE-6: schedule back on (repo public, minutes free).
+  schedule:
+    - cron: "41 3 * * 3" # Wednesdays, away from the Sunday emulator run
 
 permissions:
   contents: read
