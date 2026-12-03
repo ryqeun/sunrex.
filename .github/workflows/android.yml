@@ -1,8 +1,22 @@
-name: Android debug build
+name: Android build
 
+# Z1: builds on push to main only (docs skipped), and by hand on any branch:
+#   gh workflow run android.yml --ref BRANCH            (lean, ~5 min)
+#   gh workflow run android.yml --ref BRANCH -f full=true   (+ debug, androidTest, e2e APKs and the coverage floor)
 on:
   push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Also build debug / androidTest / e2e APKs and enforce the coverage floor"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write # to publish the APK as a release on main
@@ -26,12 +40,19 @@ jobs:
         run: bash .github/lint.sh
       - name: Safety checks
         run: bash .github/checks.sh
-      - name: Build debug APK
+      - name: Unit tests + release APK
         run: |
-          ./gradlew testDebugUnitTest koverXmlReportDebug koverVerifyDebug assembleDebug assembleDebugAndroidTest assembleRelease assembleE2e --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk sunrex-debug.apk
+          ./gradlew testDebugUnitTest assembleRelease --stacktrace
           cp app/build/outputs/apk/release/app-release.apk sunrex-release.apk
-      - name: Coverage per package (alarm/, data/)
+      # Z2: the rest only with full=true (e2e.yml and testlab.yml build their own APKs).
+      - name: Full only - debug, androidTest and e2e APKs, coverage floor
+        if: inputs.full
+        run: |
+          ./gradlew koverXmlReportDebug koverVerifyDebug assembleDebug assembleDebugAndroidTest assembleE2e --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk sunrex-debug.apk
+          bash .github/check-apk.sh sunrex-debug.apk
+      - name: Full only - coverage per package (alarm/, data/)
+        if: inputs.full
         run: python3 .github/coverage.py app/build/reports/kover/reportDebug.xml
       - name: Google Play readiness (target SDK, 16 KB pages, declarations)
         run: bash .github/play-check.sh sunrex-release.apk
@@ -41,27 +62,25 @@ jobs:
             git status --porcelain app/schemas; git diff --stat app/schemas
             echo "::error::Room schema changed. Bump AppDatabase.VERSION, add a migration, commit app/schemas."; exit 1
           fi
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with: { name: room-schemas, path: app/schemas/ }
       - name: No internet, only approved permissions
-        run: bash .github/check-apk.sh sunrex-debug.apk && bash .github/check-apk.sh sunrex-release.apk
+        run: bash .github/check-apk.sh sunrex-release.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: sunrex-debug-apk
+          name: sunrex-apk
           path: |
-            sunrex-debug.apk
             sunrex-release.apk
-          if-no-files-found: error
+            sunrex-debug.apk
+          if-no-files-found: warn
       # Artifacts always download as a .zip; a release gives a plain .apk you can tap to install.
       - name: Publish APKs to the "latest" release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         # C2: sunrex.apk is the R8 release build (same key, higher versionCode: installs over either APK, alarms kept).
-        # sunrex-debug.apk stays as a second asset for debugging.
+        # Z2: the lean build makes no debug APK, so sunrex-debug.apk is attached only by a full run.
         run: |
           cp sunrex-release.apk sunrex.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest sunrex.apk sunrex-debug.apk --target "$GITHUB_SHA" --prerelease \
+          gh release create latest sunrex.apk $(ls sunrex-debug.apk 2>/dev/null) --target "$GITHUB_SHA" --prerelease \
             --title "Sunrex (latest main)" \
-            --notes "Built from $GITHUB_SHA. Tap sunrex.apk to install (installs over the old debug APK, alarms kept). sunrex-debug.apk is for debugging only."
+            --notes "Built from $GITHUB_SHA. Tap sunrex.apk to install (alarms kept)."

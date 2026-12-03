@@ -18,6 +18,7 @@ on:
         default: bundle
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "**.md"] # Z1
 
 permissions:
   contents: read
