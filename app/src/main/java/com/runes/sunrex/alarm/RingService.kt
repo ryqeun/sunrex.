@@ -82,8 +82,10 @@ class RingService : Service() {
             return START_REDELIVER_INTENT
         }
         if (intent != null) {
-            val redelivered = flags and START_FLAG_REDELIVERY != 0
-            if (redelivered) EventLog.add(this, "ring service restarted by Android after the app died: #$id again")
+            // This ring already started in an earlier process: Android restarted the service after the app died.
+            // (Checked from the ring log: the redelivery flag isn't set on every Android version.)
+            val redelivered = flags and START_FLAG_REDELIVERY != 0 || RingLog.hasStarted(this, id, at)
+            if (redelivered) EventLog.add(this, "ring service restarted by Android after the app died: #$id again (flags $flags)")
             beginRing(intent)
             // A restarted process has no screen and no alarm-start privileges: use every route at once.
             if (redelivered) bringBack("restarted after the app died")

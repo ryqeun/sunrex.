@@ -16,7 +16,7 @@ class SunrexApp : Application() {
         DeviceStorage.migrate(this)
         // Warm up the prefs the UI and ring path read, off the main thread.
         Thread {
-            listOf("scheduler", "ring_log", "exit_log").forEach { DeviceStorage.prefs(this, it).all }
+            listOf("scheduler", "ring_log", "exit_log", "mission").forEach { DeviceStorage.prefs(this, it).all }
             if (DeviceStorage.isUnlocked(this)) listOf("setup", "first_run").forEach { getSharedPreferences(it, MODE_PRIVATE).all }
         }.start()
     }

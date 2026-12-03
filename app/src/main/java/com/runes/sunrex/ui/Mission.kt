@@ -21,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,18 +42,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.MathMission
+import com.runes.sunrex.alarm.MissionProgress
 import com.runes.sunrex.alarm.Snooze
 import com.runes.sunrex.alarm.clockText
 import java.time.LocalTime
 
 /** Math mission: solve [MathMission.PROBLEMS] sums to stop the alarm. */
 @Composable
-fun Mission(label: String, snooze: Snooze, onSnooze: () -> Unit, onSolved: () -> Unit) {
+fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit, onSolved: () -> Unit) {
+    val context = LocalContext.current
     // rememberSaveable: progress survives rotation, theme changes and the process being killed in the background.
     var snoozing by rememberSaveable { mutableStateOf(false) } // snoozing needs 1 sum, stopping needs all of them
     val needed = if (snoozing) 1 else MathMission.PROBLEMS
     var problem by rememberSaveable(stateSaver = ProblemSaver) { mutableStateOf(MathMission.next()) }
-    var solved by rememberSaveable { mutableIntStateOf(0) }
+    // Also on disk per ring: after the app is killed the screen may come back without its saved state.
+    var solved by rememberSaveable { mutableIntStateOf(MissionProgress.load(context, ringKey)) }
+    LaunchedEffect(solved, snoozing) { if (!snoozing) MissionProgress.save(context, ringKey, solved) }
     var typed by rememberSaveable { mutableStateOf("") }
     var wrong by rememberSaveable { mutableStateOf(false) }
 

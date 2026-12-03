@@ -40,6 +40,7 @@ import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmReceiver
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.EventLog
+import com.runes.sunrex.alarm.MissionProgress
 import com.runes.sunrex.alarm.RingLog
 import com.runes.sunrex.alarm.RingService
 import com.runes.sunrex.alarm.RingState
@@ -108,7 +109,7 @@ class RingActivity : ComponentActivity() {
 
         check = intent.getBooleanExtra(EXTRA_CHECK, false)
         if (RingState.ringing.value) {
-            EventLog.add(this, "ring screen ${if (savedInstanceState != null) "recreated after the app died" else "opened"} while ringing")
+            EventLog.add(this, "ring screen ${if (savedInstanceState != null) "restored from saved state" else "opened"} while ringing")
         }
         setContent { SunrexTheme { RingScreen(fallback = intent.hasExtra(AlarmScheduler.EXTRA_ID)) } }
     }
@@ -140,8 +141,10 @@ class RingActivity : ComponentActivity() {
         if (check && !ringing) {
             WakeCheck()
         } else {
-            androidx.compose.runtime.key(serial) {
-                Mission(label, RingState.snooze, onSnooze = { onSnoozed(label) }) { onSolved() }
+            // Keyed by the ring itself (not a per-process counter), so progress matches after the app is killed.
+            val ringKey = serial.let { MissionProgress.key(RingState.alarmId, RingState.dueAt) }
+            androidx.compose.runtime.key(ringKey) {
+                Mission(label, RingState.snooze, ringKey, onSnooze = { onSnoozed(label) }) { onSolved() }
             }
         }
     }
