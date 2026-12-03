@@ -57,4 +57,17 @@ class RescheduleReceiverTest {
         send(Intent.ACTION_LOCALE_CHANGED)
         waitFor("logged") { EventLog.read(context).contains("language changed: refreshing notifications") }
     }
+
+    /** D6: a goAsync receiver must finish well inside Android's 10 s broadcast limit, even with 50 alarms. */
+    @Test
+    fun rearmingFiftyAlarmsIsFast() = runBlocking {
+        val dao = AppDatabase.get(context).alarmDao()
+        repeat(50) { dao.upsert(Alarm(hour = it % 24, minute = it, days = if (it % 2 == 0) 127 else 0, label = "a$it")) }
+        val t0 = System.nanoTime()
+        send(Intent.ACTION_TIME_CHANGED)
+        waitFor("100 alarms armed (ring + backup each)") { am.scheduledAlarms.size >= 100 }
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        println("RescheduleReceiver re-armed 50 alarms in $ms ms")
+        assertTrue("took $ms ms", ms < 3_000)
+    }
 }
