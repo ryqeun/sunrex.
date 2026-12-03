@@ -42,8 +42,13 @@ evlog_has() { evlog | grep -q "$1"; }
 screen_off() { adb shell input keyevent KEYCODE_SLEEP; sleep 1; }
 screen_on() { adb shell input keyevent KEYCODE_WAKEUP; sleep 1; }
 home() { adb shell input keyevent KEYCODE_HOME; sleep 1; }
-# Slow CI emulators sometimes show "System UI isn't responding" over everything: wait it out, don't fail the app.
-sys_dialog() { local x; x=$(ui); echo "$x" | grep -q "isn't responding" || return 1; log "  system dialog: $(echo "$x" | grep -o "text=\"[^\"]*isn't responding\"" | head -1)"; tap_text "Wait" || adb shell input keyevent KEYCODE_BACK; sleep 2; }
+# Slow CI emulators sometimes show "System UI / Pixel Launcher isn't responding" over everything (not our app):
+# the UI dump can't see that window, so look at window focus and dismiss it (Back = "Wait").
+sys_dialog() {
+  local f; f=$(adb shell dumpsys window | grep -m1 -E 'mCurrentFocus' | tr -d '\r')
+  echo "$f" | grep -qiE 'Not Responding|Application Error' || return 1
+  log "  system dialog dismissed: $f"; adb shell input keyevent KEYCODE_BACK; sleep 2
+}
 app_ready() { sys_dialog; ui | grep -qE 'Skip setup|Test alarm in 1 minute'; }
 open_app() {
   adb shell am start -W -n $P/.MainActivity >/dev/null

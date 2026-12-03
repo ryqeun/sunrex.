@@ -75,6 +75,9 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
+// Room writes every database version's schema here; committed, and CI fails if a build changes it (C4).
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)

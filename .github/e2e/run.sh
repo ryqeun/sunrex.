@@ -6,6 +6,8 @@ APK=$1
 VARIANT=${VARIANT:-debug}
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 adb root >/dev/null; sleep 3
+# No crash/ANR dialogs from slow emulator system apps covering the screen (our own ANRs are still caught in logcat).
+adb shell settings put global hide_error_dialogs 1
 
 # C2: the published APK (what the owner has) -> alarm set in the UI -> this build installed over it -> still armed.
 if [ -f "${OLD_APK:-}" ] && { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" upgrade "* ]]; }; then

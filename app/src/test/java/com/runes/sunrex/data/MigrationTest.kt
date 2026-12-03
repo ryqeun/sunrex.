@@ -26,7 +26,7 @@ data class AlarmV1(@PrimaryKey(autoGenerate = true) val id: Long = 0, val hour: 
     @Insert fun insert(a: AlarmV1)
 }
 
-@Database(entities = [AlarmV1::class], version = 1, exportSchema = false)
+@Database(entities = [AlarmV1::class], version = 1, exportSchema = true) // exported: schema of v1 for MigrationTestHelper
 abstract class DbV1 : RoomDatabase() {
     abstract fun dao(): AlarmV1Dao
 }
@@ -47,7 +47,7 @@ data class AlarmV2(
     @Insert fun insert(a: AlarmV2)
 }
 
-@Database(entities = [AlarmV2::class], version = 2, exportSchema = false)
+@Database(entities = [AlarmV2::class], version = 2, exportSchema = true)
 abstract class DbV2 : RoomDatabase() {
     abstract fun dao(): AlarmV2Dao
 }
