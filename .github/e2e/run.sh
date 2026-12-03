@@ -220,6 +220,41 @@ scenario_monkey() { # D1: 20k random events (fixed seed) on the app, then 5k on 
   hook CLEAR; sleep 3
 }
 
+locked_ring_top() { ring_screen_top && adb shell dumpsys activity activities | grep -qiE 'mKeyguardShowing=true|keyguardShowing=true'; }
+scenario_screenoff() { # S6: screen off + PIN: the ring screen is up over the lock screen; S4: measure "turn screen on"
+  [ "$API" -lt 34 ] && { log "  screen-off + PIN scenario runs on API 34+ only"; return 0; }
+  log "== S6: screen off + PIN set: ring screen resumed while locked =="
+  open_app; hook CLEAR
+  adb shell locksettings set-pin 1234 >/dev/null 2>&1 || adb shell cmd lock_settings set-pin 1234 >/dev/null 2>&1
+  hook ADD --ei hour 5 --ei minute 10 --es label screenoff
+  home; screen_off; set_clock 0509 50
+  check "rings (screen off, PIN)" wait_for 60 ringing
+  check "ring screen resumed while locked within 10 s" wait_for 10 locked_ring_top || ring_diag
+  check "screen check OK while locked" wait_for 20 evlog_has "screen check: OK: ring screen shown .*(screen off, locked)"
+  check "mission solved over the lock screen" solve 3 || { hook CLEAR; sleep 3; }
+  check "quiet (screen off)" wait_for 10 quiet
+  # S4: a phone that drops full-screen alerts and direct starts (like the Vivo). Does "turn screen on" change anything?
+  adb shell appops set $P USE_FULL_SCREEN_INTENT deny; adb shell appops set $P SYSTEM_ALERT_WINDOW deny
+  log "  TURN_SCREEN_ON app op by default: $(adb shell appops get $P TURN_SCREEN_ON 2>&1 | tr -d '\r')"
+  local m=20 mode awake top
+  for mode in deny allow; do
+    adb shell appops set $P TURN_SCREEN_ON $mode >/dev/null 2>&1
+    hook CLEAR; hook ADD --ei hour 5 --ei minute $m --es label "s4-$mode"
+    screen_off; set_clock 05$((m - 1)) 50
+    wait_for 60 ringing; sleep 8
+    awake=$(adb shell dumpsys power | grep -q 'mWakefulness=Awake' && echo yes || echo no)
+    top=$(ring_screen_top && echo yes || echo no)
+    log "  S4 measure, routes blocked, TURN_SCREEN_ON $mode: display on: $awake, ring screen on top: $top"
+    note "S4: screen-off ring with routes blocked, turn-screen-on $mode: display woke" [ "$awake" = yes ]
+    hook CLEAR; sleep 3; m=$((m + 10))
+  done
+  evlog | grep -E "screen wake|screen check|screen routes|display turned on" | tail -12
+  adb shell appops set $P USE_FULL_SCREEN_INTENT allow; adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+  adb shell appops reset $P TURN_SCREEN_ON >/dev/null 2>&1 || true
+  screen_on; unlock_pin
+  adb shell locksettings clear --old 1234 >/dev/null 2>&1 || adb shell cmd lock_settings clear --old 1234 >/dev/null 2>&1
+}
+
 scenario_longring() { # manual only (B8): one unsolved 60-min ring; CPU, wake locks, modelled power, still ringing?
   log "== B8: 60-minute unsolved ring =="
   open_app; hook CLEAR; hook ADD --ei inMinutes 1 --es label long; home; screen_off
@@ -248,6 +283,7 @@ want overlay && scenario_overlay
 want two && scenario_two_alarms
 want doze && scenario_doze
 want monkey && scenario_monkey
+want screenoff && scenario_screenoff
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
 [[ " ${SCENARIOS:-} " == *" longring "* ]] && scenario_longring # never part of "all": 60+ minutes

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- CI-only (e2e build type): lets the emulator tests create alarms at exact real times over adb. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- S4 measurement only: does "turn screen on" (Android 14+) help when the phone drops the ring screen? -->
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
     <application>
         <provider
             android:name=".E2eSetup"

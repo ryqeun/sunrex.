@@ -22,6 +22,14 @@ object ScreenCheck {
     /** "+1234ms": time since the current ring started, for the route log lines. */
     fun sinceRing() = "+${System.currentTimeMillis() - RingState.ringStartedAt}ms"
 
+    /** Android 14+ "turn screen on" app op (only possible with TURN_SCREEN_ON in the manifest). */
+    fun turnScreenOnAllowed(c: Context) = try {
+        c.getSystemService(android.app.AppOpsManager::class.java)
+            .unsafeCheckOpNoThrow("android:turn_screen_on", android.os.Process.myUid(), c.packageName) == android.app.AppOpsManager.MODE_ALLOWED
+    } catch (_: Exception) {
+        false
+    }
+
     /** "screen off, locked" right now. */
     fun state(c: Context): String {
         val on = c.getSystemService(PowerManager::class.java).isInteractive

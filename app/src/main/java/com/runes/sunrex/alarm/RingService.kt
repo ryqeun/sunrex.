@@ -479,14 +479,19 @@ class RingService : Service() {
         nm.cancel(COME_BACK_ID_2)
     }
 
-    /** Android 13 and older: turn the display on. Android 14+ ignores this without a permission we don't ask for. */
+    /**
+     * Turn the display on. Android 14+ honours this only with the "turn screen on" app op (TURN_SCREEN_ON), which a
+     * build has only if it declares the permission (S4: measured in e2e first). Logs whether the display came on.
+     */
     private fun wakeScreen(): String {
         val pm = getSystemService(PowerManager::class.java)
-        if (pm.isInteractive || Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return ""
+        if (pm.isInteractive) return ""
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !ScreenCheck.turnScreenOnAllowed(this)) return ", no screen wake (not allowed)"
         return try {
             @Suppress("DEPRECATION")
             pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "sunrex:screen").acquire(SCREEN_WAKE_MS)
-            ", screen woken"
+            handler.postDelayed({ EventLog.add(this, "screen wake: display ${if (pm.isInteractive) "on" else "still off"}") }, SCREEN_WAKE_CHECK_MS)
+            ", screen wake tried"
         } catch (e: Exception) {
             ", screen wake failed ($e)"
         }
@@ -615,6 +620,7 @@ class RingService : Service() {
         private const val COME_BACK_ID = 5
         private const val COME_BACK_ID_2 = 6
         private const val SCREEN_WAKE_MS = 5_000L
+        private const val SCREEN_WAKE_CHECK_MS = 700L
         private const val CALL_VOLUME = 0.1f
         private const val CALL_CHECK_MS = 2_000L
         private val OUTPUT_NAMES = mapOf(
