@@ -15,20 +15,27 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-03 by [code]_
+_Last updated 2026-12-03 (overnight CORE run) by [code]_
 
-- Main = Milestones 1–5 + Z. **Group D (design pass) done on the branch** (`b8f8a87`…`8722f05`), each build green
-  (2.5–3.2 min); **not merged to main yet**: this session may not push to main. Merge it to get `sunrex.apk` with D.
-- **Actions ledger, December 2026: 1,957 min** (`python3 .github/minutes.py`). ~43 min left to the 2,000 limit:
-  about 12 lean branch builds (~3 min) or 10 main builds (~3.5 min + 1 min Play skip).
-- Next: M1–M3 (missions), then P (public-repo prep) when the minutes run out.
-- **On 1 January 2027:** uncomment the schedules in `e2e.yml` and `testlab.yml`; delete the two
-  `open-pull-requests-limit` lines in `dependabot.yml`; run G2 (`soak`), I4 (`idle`), C5, the 60-min long ring and a
-  full e2e (incl. `extras`: a11y audit at 200% font) on everything built in December; one `full=true` build.
-- Open: on the API 34 emulator a ring resumed right after boot sounds but its screen waits for a tap on the
-  notification (Vivo check, list step 6).
-- **Owner to do:** merge the branch (D); Vivo D test below; Vivo test list; O3 key; I2 Play service account;
-  Firebase secrets; public support email; delete the two `dependabot/...` branches.
+- **Main** = Milestones 1–5 + Z + D (chat merged D). Nothing new on main from this session (it may not push to main).
+- **Branch `claude/overnight-run-core-sgb91k`** = main + CORE-1, CORE-2, CORE-4, CORE-5 docs. Green: local CI (lint,
+  checks, 97 unit tests, R8 release APK, check-apk, play-check) and e2e `resume` on API 34 (run 47165512374, 12/12).
+  **Not built by `android.yml`** (minutes): its app change is one log line (CORE-2), covered by local CI + that e2e.
+  Merge it to main when convenient; the main build then publishes a new `sunrex.apk`.
+- **Branch `core-agp9`** = CORE-3 (AGP 9.5.3 / Gradle 9.6.0 / Kotlin 2.4.21 / KSP2 / Room 2.8.5). Green **locally
+  only** (all lean + `full` targets). **CI pending; never merge without a full e2e** (all scenarios, API 26/34/37).
+- **Actions ledger, December 2026: 1,994 min** (`python3 .github/minutes.py`). ~6 left: **no more runs in December**
+  until the repo is public (then free). Use the local loop: `bash .github/local-ci.sh setup` once, then
+  `bash .github/local-ci.sh` (~1.5 min).
+- **Untested:** Android 17 background-audio hardening on the ring after boot (RELIABILITY rows 49–51: e2e with
+  `cmd audio set-enable-hardening enable` on API 37); AGP 9 in CI and e2e.
+- **Ready to go public** (P1–P3 below). Before flipping: run Play `create-key` while still private (P2 note).
+- **On 1 January 2027 / once public:** uncomment the schedules in `e2e.yml` and `testlab.yml`; delete the two
+  `open-pull-requests-limit` lines in `dependabot.yml`; run G2 (`soak`), I4 (`idle`), the 60-min long ring, a full
+  e2e (incl. `extras`) on main, a full e2e on `core-agp9`, and rows 49–51; one `full=true` build.
+- **Owner to do:** merge `claude/overnight-run-core-sgb91k`; Vivo test below; O3 key (while private); I2 Play service
+  account; Firebase secrets; delete the two `dependabot/...` branches; optional: add `bash .github/local-ci.sh setup`
+  to the cloud environment's setup script so each session starts with the SDK ready.
 
 ## Requests to Claude Code (from chat)
 
@@ -52,21 +59,26 @@ Chat merged D into main (main build publishes `sunrex.apk` with D). Branch rules
 your branch; merge `origin/main` into it first. One lean `workflow_dispatch` per finished item that changes code;
 compile + ktlint + detekt locally before every dispatch. Docs-only commits `[skip ci]`.
 
-- [ ] CORE-1. **Local test loop.** Get `testDebugUnitTest` running in your session (the Robolectric android-all jar
+- [x] CORE-1. **Local test loop.** Get `testDebugUnitTest` running in your session (the Robolectric android-all jar
   429'd on Maven Central): retry with backoff, try Google's Maven mirror, or pin the Robolectric SDK jar via
   `robolectric.offline` + a cached download. Goal: unit tests and lint locally, so CI is only the final check. Report
   how long a local run takes.
-- [ ] CORE-2. **Open issue from H2:** on API 34 a ring resumed right after boot sounds, but its screen waits for a
+  → `105f662`. **Works.** `bash .github/local-ci.sh setup` (once per container, ~2 min: Android SDK + platform 37 under the name AGP wants), then `bash .github/local-ci.sh` = ktlint + detekt + safety checks + `testDebugUnitTest` + `assembleRelease` (R8, lint-vital) + check-apk + play-check. Maven Central 429s here, so `gradle/local-mirror.gradle` (opt-in `--init-script`) routes Gradle and Robolectric's android-all through Google's official Maven Central mirror; lint jars stay SHA-256 pinned. CI unchanged. **Times:** cold unit tests 1 min 55 s (incl. downloads), warm 37 s; whole lean pipeline 1 min 22 s warm. All 97 unit tests green. The old lint-vital false positive is gone (it came from the partial classpath).
+- [x] CORE-2. **Open issue from H2:** on API 34 a ring resumed right after boot sounds, but its screen waits for a
   tap on the notification. Find the cause, fix it without new permissions if Android allows, add a unit test; if
   it's an Android limit, write it in RELIABILITY known limits with the evidence.
-- [ ] CORE-3. **AGP 9 upgrade (C5) on a separate branch** `core-agp9` (never merged without an e2e run): AGP 9,
+  → `0384976`, `475453c` (e2e evidence). **Cause: the e2e, not the app or Android.** The ring log showed "display over apps **off**" only after the reboot and logcat showed `BAL_BLOCK` on every start: the test grants the overlay with `appops set` seconds before `adb reboot`; AppOpsService writes app ops to disk lazily (up to 30 min) and `adb reboot` skips the framework shutdown that would save them, so the grant was lost. A phone whose user allowed it in Settings has it saved. Fix: e2e saves app ops before every reboot (`reboot_dev`), the NOTE is now a hard check, plus a check that the overlay is still allowed after boot. App: every "bringing the ring screen back" log line now names both switches (U: RingServiceTest.displayTurningOnBringsTheScreenBack). **E:** run 47165512374 (API 34, `resume`): 12/12 green, mission back **by itself** after the reboot, solved, no NOTE. Run 47162368396 before it had the screen back by itself too, but drawn black once (emulator GPU "invalid color buffer" at that second; not seen again): an e2e step now records UI tree + window + renderer log if it ever repeats. No new permissions.
+- [x] CORE-3. **AGP 9 upgrade (C5) on a separate branch** `core-agp9` (never merged without an e2e run): AGP 9,
   Kotlin 2.2+, new KSP, built-in Kotlin, Gradle 9. Get it compiling and unit tests green locally; one CI build if
   minutes allow. List every behaviour change that could touch the ring path.
-- [ ] CORE-4. **Android 17 readiness audit** (docs only, `[skip ci]`): what changes in the next Android release for
+  → `422fbb2` on branch **`core-agp9`** (not merged). AGP 9.5.3, Gradle 9.6.0 (AGP 9.5 minimum), Kotlin 2.4.21 with built-in Kotlin (kotlin-android plugin gone, `kotlinOptions` → `kotlin { compilerOptions }`), KSP 2.3.15 (KSP2), Room 2.8.5. One test fix (Kotlin 2.4 makes intersection-type reification an error). **Locally green:** 97/97 unit tests, release APK (R8), lint-vital, ktlint, detekt, check-apk, play-check, and the `full` targets (debug, androidTest, e2e, e2eRelease APKs, Kover floor). No CI build (minutes, see Current state). **Behaviour changes that could touch the ring path:** (1) R8 is newer: kept class set differs (obfuscated names; the 10 manifest components are kept under the same names) → the full e2e on the R8 build is the real test; (2) merged manifest of the release APK is **identical** (same permissions, FGS types, receivers, directBootAware flags) and target/min SDK unchanged; (3) Room 2.8 generated code (migrations unchanged, MigrationTest green); (4) Kotlin 2.4 codegen (coroutines in receivers/goAsync unchanged in source); (5) AGP 9 defaults (resValues off, R8 strict keep rules) built without changes. Merge only after full e2e (all scenarios, API 26/34/37) in January or once the repo is public.
+- [x] CORE-4. **Android 17 readiness audit** (docs only, `[skip ci]`): what changes in the next Android release for
   alarms, foreground services, full-screen intents, exact alarms, background starts, 16 KB pages; what Sunrex must
   change; add rows to RELIABILITY.md as "to verify".
-- [ ] CORE-5. **Public-repo prep P1–P3** (below under OWNER DECISIONS) whenever the minutes run out, or at the end
+  → `056a1fb`, RELIABILITY rows 49–53. Sunrex already targets 37 (Android 17), so this is "Android 17 as target + next release". **Main risk:** Android 17 background-audio hardening: sound, audio focus and volume calls from a background service without "while-in-use" rights **fail silently**; the docs waive it for exact-alarm apps using `USAGE_ALARM` (Sunrex), but the same page says the `enable` test mode enforces it even then, and it names a foreground service started from `BOOT_COMPLETED` as suppressed (our resume after reboot, rows 46/48). Rows 49/50 say how to verify (`adb shell cmd audio set-enable-hardening enable|throw`, then `resume`, `reboot`, `flow` on API 37). Also: memory limiter (row 51), IntentSender background-start mode (not used, row 52), large-screen orientation (not used, row 53). No Android 17 changes to exact alarms, full-screen intents, keyguard flags or 16 KB pages (already checked in CI). Android 18: only change found so far is implicit URI grants (Sunrex shares plain text: not affected).
+- [x] CORE-5. **Public-repo prep P1–P3** (below under OWNER DECISIONS) whenever the minutes run out, or at the end
   of the night if they don't.
+  → P1–P3 done, see below and Notes to chat.
 
 **When Actions refuses a run (minutes gone):** don't retry; finish locally (compile + local tests if CORE-1 worked),
 mark "CI pending", move on. **Stop rules:** no new permissions, no UI or feature work, no secrets or private emails
@@ -83,13 +95,16 @@ a short Vivo test list if anything ring-related changed.
 - **Order:** D1–D5 (design), then M1–M3 (missions). Compile + ktlint + detekt locally before every dispatch.
 - **When the minutes run out** (a run fails or is refused for billing): stop starting runs, finish the code that's
   in progress, commit it to the branch, then do **P. Public-repo prep**:
-  - [ ] P1. Audit every tracked file for sensitive info: private emails, phone numbers, passwords, keystores other
+  - [x] P1. Audit every tracked file for sensitive info: private emails, phone numbers, passwords, keystores other
     than the public `app/debug.keystore`, service-account JSON, tokens, real names/addresses. List findings in Notes;
     remove from the current files (no history rewrite; the owner accepted old commits as they are).
-  - [ ] P2. Check workflows are safe for a public repo: no `pull_request_target` with PR code, no secret echoed to
+  - [x] P2. Check workflows are safe for a public repo: no `pull_request_target` with PR code, no secret echoed to
     logs, secrets never passed to fork PRs, no larger runners.
-  - [ ] P3. Write in Notes: "ready to go public" + anything the owner must do himself. The owner then flips the repo
+  - [x] P3. Write in Notes: "ready to go public" + anything the owner must do himself. The owner then flips the repo
     to public, and you continue on free unlimited minutes (rules in the UPDATE note under Milestone 6).
+  → Clean. Only key: the public `app/debug.keystore` (password "android", on purpose). No tokens, passwords, service-account JSON or phone numbers. The private login Gmail is not in any tracked file. One email: `hqspry@gmail.com` in `docs/studio/SPRY.md`, the **public** studio address (meant to be public). `claude.md` links a claude.ai artifact (plan): fine if it stays private there. Old commits not rewritten (owner's choice).
+  → Safe. No `pull_request` / `pull_request_target` triggers at all (forks can't start anything); only `push` to main and `workflow_dispatch` (only people with write access). Only `ubuntu-latest` (no larger runners). Secrets only via `env:`, never echoed (GitHub masks them too). **One thing to do:** `play.yml` `create-key` uploads the AES-encrypted upload key as a 1-day artifact; on a public repo any GitHub user can download artifacts. Run `create-key` **while the repo is still private** (or accept that the zip's safety = the password's strength).
+  → **Ready to go public**, see Notes to chat (2026-12-03 overnight).
 - **One-time unlock / Play Billing: not now.** Good finding on INTERNET. Chat and the owner decide later; build nothing.
 
 ### 2026-12-03 [chat] Milestone 6: finish the app on ~150–200 Actions minutes left in December
@@ -415,6 +430,28 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-03 [code] **OVERNIGHT RUN: CORE done (CORE-1…5)**, ticks above. Highlights:
+  - **CORE-1:** full lean CI now runs locally in a cloud session in ~1.5 min (unit tests included). CI is only the
+    final check from now on.
+  - **CORE-2 (H2 open issue) closed:** not an Android limit and not an app bug; the e2e lost its own "Display over
+    other apps" grant on reboot. With that fixed, the API 34 emulator shows the mission by itself after a reboot
+    mid-ring. Real phones keep the grant, so step 6 of the Vivo list should already work.
+  - **CORE-3:** AGP 9 compiles and passes everything locally on `core-agp9`; waits for CI + full e2e.
+  - **CORE-4:** the one real Android 17 risk is background-audio hardening (rows 49–50); docs say alarm apps are
+    exempt but contradict themselves. Verify on API 37 when minutes are free.
+  - **CORE-5 / P3: ready to go public.** Owner: (1) run Play `create-key` first, while private (its encrypted zip
+    would otherwise be downloadable by anyone for a day); (2) flip to public; (3) tell chat, then CI minutes are
+    free and the January list can run at once. Old commits stay as they are (accepted).
+  - Found for SHELF (not done, paused chunk): the public support address is already in `docs/studio/SPRY.md`;
+    I1/I3 can use it (`ReportProblem.SUPPORT_EMAIL`, PRIVACY.md) when SHELF opens.
+  **Vivo test (ring-related change is only a log line; this re-checks the open H2 step):**
+  1. After merging, install `sunrex.apk`. Make sure "Display over other apps" is allowed for Sunrex.
+  2. "Test alarm in 1 minute", lock the phone. When it rings, don't solve: hold power → Restart.
+  3. After the restart (don't unlock yet, then unlock): the alarm rings again within ~1 min and the **mission shows by
+     itself** (no tap on the notification). Solve it.
+  4. Settings → "Report a problem": the lines "bringing the ring screen back …" now say "display over apps
+     allowed/off, full-screen alert allowed/BLOCKED". Send the log to chat if the mission needed a tap.
 
 - 2026-12-03 [code] **Group D (design pass) done** (ticks above). Branch builds now take **2.5–3.2 min** (were 8–10).
   **Merge needed:** this session is not allowed to push to main, so `sunrex.apk` on "latest" is still without D.
