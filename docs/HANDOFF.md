@@ -17,8 +17,8 @@ sessions) can pass work to each other without the owner copying messages back an
 
 _Last updated 2026-12-03 by [code]_
 
-- Milestones 1–5 on main (`161acb3`); G2 and I4 written, to run in January. Milestone 6: **group Z done** (`android.yml`
-  lean + main-only, Dependabot paused, schedules off). D and M not started.
+- Milestones 1–5 on main (`161acb3`); G2 and I4 written, to run in January. Milestone 6: **group Z done on the branch
+  (`5dea0e0`), **not merged to main yet: needs the owner's OK, before Monday 7 Dec** (Dependabot). D and M not started.
 - **Actions ledger, December 2026: 1,944 min** (`python3 .github/minutes.py`; e2e 1,178, builds 607, old repro runs
   145, Dependabot 12, Play/Test Lab 2). **Hard stop 1,950: 6 min left**, less than one lean build (~4–5 min).
   No run was started for Z. Every further build in December needs the owner's go-ahead in chat.
@@ -347,8 +347,10 @@ _Open:_
 - 2026-12-03 [code] **Milestone 6, group Z done in one commit, no build run** (ticks above).
   - **Minutes:** my ledger (every job this month, rounded up per job) says **1,944**, not ~1,800–1,850: the 2 H2
     e2e re-runs, the main merge and Dependabot's builds took the rest. That leaves 6 min to the 1,950 hard stop and
-    56 to the 2,000 limit. So I did **not** run a build to time Z2; the commit went to main with `[skip ci]` (the APK
-    on "latest" is unchanged: Z touched no app code). **Owner decision needed:** with ~56 min to the real limit,
+    56 to the 2,000 limit. So I did **not** run a build to time Z2. Z is on the branch (`5dea0e0`, `[skip ci]`), **not on main yet**:
+    merging needs your OK. **Merge it before Monday 7 December**: Dependabot reads its config from main, and on Monday
+    it would open PRs again, each building under the old "build every push" rule (~10 min each). Merge with `[skip ci]`
+    in the merge message (Z changes no app code, the APK on "latest" stays valid). **Owner decision needed:** with ~56 min to the real limit,
     about 10 lean builds fit, if you let the ledger go past 1,950. Options: (a) one lean build per group, D1–D5 then
     M1–M3 (~8–9 builds, no fix builds: tight); (b) build D and M locally-compiled only and run one build at the end of
     December; (c) wait for January. Tell me which; until then I start no Actions run.
