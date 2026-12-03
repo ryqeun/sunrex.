@@ -104,6 +104,22 @@ class RingActivity : ComponentActivity() {
         dimHandler.removeCallbacks(dimmer)
     }
 
+    /**
+     * H3: a touch that went through another app's window (tapjacking, but also screen filters and floating bubbles)
+     * never reaches the mission. The user is told why once per ring, so a screen filter can be switched off.
+     */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.flags and android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED == 0) return super.dispatchTouchEvent(ev)
+        if (obscuredToldFor != RingState.serial.value) {
+            obscuredToldFor = RingState.serial.value
+            EventLog.add(this, "touch blocked: another app is drawing over the ring screen")
+            android.widget.Toast.makeText(this, R.string.touch_obscured, android.widget.Toast.LENGTH_LONG).show()
+        }
+        return true
+    }
+
+    private var obscuredToldFor = -1
+
     /** H1: volume keys do nothing on the ring screen (they would lower the alarm). Any key still wakes the dim screen. */
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean = when (keyCode) {
         android.view.KeyEvent.KEYCODE_VOLUME_UP, android.view.KeyEvent.KEYCODE_VOLUME_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_MUTE ->
