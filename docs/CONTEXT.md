@@ -7,7 +7,7 @@ For the latest status and open requests between chat Claude and Claude Code, see
 
 - Builds from an Android phone only: no PC, no Android Studio.
 - Code is written by Claude Code in cloud sessions in this repo. GitHub Actions builds the APK;
-  every push to `main` publishes `sunrex-debug.apk` to the GitHub Release called "latest".
+  every push to `main` publishes `sunrex.apk` (R8 release build, the one to install) and `sunrex-debug.apk` to the GitHub Release called "latest".
 - Tests on a Vivo V2453A running Android 16.
 - Images (mascot, banner, memes) are made in ChatGPT from the prompts in `docs/BRAND.md`.
 - Wants decisions and notes kept in Graphify too (workspace "coin animation.", repo ryqeun/shorts-render).

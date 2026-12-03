@@ -51,7 +51,7 @@ jobs:
         run: |
           mkdir apks && cp app/build/outputs/apk/e2e/app-e2e.apk apks/debug.apk
           cp app/build/outputs/apk/e2eRelease/app-e2eRelease.apk apks/release.apk
-          gh release download latest -p sunrex-debug.apk -O apks/published.apk || echo "no published APK yet"
+          gh release download latest -p sunrex.apk -O apks/published.apk || gh release download latest -p sunrex-debug.apk -O apks/published.apk || echo "no published APK yet"
         env: { GH_TOKEN: "${{ github.token }}" }
       - if: steps.m.outputs.runs != '[]'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
