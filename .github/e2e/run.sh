@@ -134,6 +134,11 @@ unlock_pin() {
   done
   return 1
 }
+# CORE-2: AppOpsService saves app-op changes to disk lazily (up to 30 min later) and `adb reboot` skips the
+# framework shutdown that would save them, so an op set by `appops set` just before (overlay, full-screen alert)
+# came back "off" after boot and Android blocked the ring screen (BAL_BLOCK). A phone whose user granted it in
+# Settings long before has it on disk. Save the ops first, like a normal shutdown does.
+reboot_dev() { adb shell appops write-settings >/dev/null 2>&1 || true; adb reboot; }
 boot_wait() { # wait for the device to actually go down, then for a full boot
   local d=60; while [ $d -gt 0 ] && adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 1; d=$((d - 1)); done
   adb wait-for-device; local t=480; while [ $t -gt 0 ]; do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; t=$((t - 3)); done; adb root >/dev/null; sleep 4; adb wait-for-device; sleep 6; }
@@ -146,7 +151,7 @@ scenario_reboot() {
   FBE=0; [ "$(adb shell getprop ro.crypto.type | tr -d '\r')" = file ] && FBE=1
   [ "$FBE" = 1 ] && { adb shell locksettings set-pin 1234 >/dev/null 2>&1 || adb shell cmd lock_settings set-pin 1234 >/dev/null 2>&1; }
   hook ADD --ei inMinutes $([ "$API" -lt 30 ] && echo 9 || echo 4) --es label reboot
-  adb reboot; boot_wait
+  reboot_dev; boot_wait
   if [ "$FBE" = 1 ] && locked; then
     log "  user is locked (file-based encryption): testing before-first-unlock"
     check "alarm re-armed while still locked" wait_for 30 armed
@@ -337,7 +342,7 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
       adb shell dumpsys deviceidle force-idle >/dev/null; adb shell settings put global low_power 1
     fi
     if [ $d = 3 ]; then
-      set_dt "${day}05002027.00"; adb reboot; boot_wait
+      set_dt "${day}05002027.00"; reboot_dev; boot_wait
       adb shell settings put global auto_time 0; screen_off
       check "day 3: re-armed after reboot" wait_for 60 armed
     fi
@@ -371,7 +376,7 @@ scenario_resume() { # H2: an unsolved ring cut off by force-stop, then by a rebo
   open_app
   check "rings again on app start" wait_for 30 ringing
   check "log: resumed after app start" evlog_has "RESUMING unsolved ring .* after app start"
-  adb reboot; boot_wait
+  reboot_dev; boot_wait
   check "rings again after reboot" wait_for 120 ringing
   check "log: resumed after boot" evlog_has "RESUMING unsolved ring .* after [A-Z_]*BOOT"
   screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
@@ -381,13 +386,25 @@ scenario_resume() { # H2: an unsolved ring cut off by force-stop, then by a rebo
     note "ring screen on top right after boot (banner only)" false || true
     screen_off; sleep 3; screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
   fi
-  # API 34 emulator: in the first seconds after boot Android blocks the ring screen (overlay and full-screen alert both
-  # read as off) while the sound rings; the user opens it from the notification. Open finding in HANDOFF (H2).
+  # CORE-2: was a NOTE (API 34: overlay read as off after boot = the e2e's own app op lost by `adb reboot`, see
+  # reboot_dev). With the op saved, the ring screen must come back by itself.
   if ! wait_for 30 ring_screen_top; then
-    note "ring screen by itself after a resume at boot" false || true
+    check "ring screen by itself after a resume at boot" false || true
     ring_diag; open_app
   fi
+  check "log: overlay still allowed after boot" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | sed -n '/RESUMING unsolved ring .* after [A-Z_]*BOOT/,\$p' | grep -q 'display over apps off'"
   check "mission screen on top after resume" wait_for 30 ring_screen_top
+  # CORE-2: run 47162368396 (API 34): the ring screen came back by itself after boot but drew black (no sums in the
+  # UI tree) while the emulator's GPU logged "invalid color buffer". Collect evidence, then do what a user would:
+  # power off and on. NOTE if only that helps (emulator rendering), FAIL below if the mission never draws.
+  if ! wait_for 20 has_sum; then
+    note "mission drawn right after a resume at boot" false || true
+    log "  ui: $(ui | head -c 600)"
+    adb shell dumpsys window windows | grep -E 'Window #|mHasSurface|isOnScreen|mDrawState' | grep -A3 RingActivity | head -12
+    adb logcat -d | grep -iE 'RingActivity|OpenGLRenderer|HWUI|EGL|SurfaceFlinger.*sunrex' | tail -20
+    screen_off; sleep 3; screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+    wait_for 10 ring_screen_top || open_app
+  fi
   check "mission solved after resume" solve_rest
   check "quiet after mission (resume)" wait_for 10 quiet
   open_app

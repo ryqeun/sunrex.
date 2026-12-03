@@ -127,6 +127,12 @@ class RingServiceTest {
         RingState.screenVisible = false
         watches().first().broadcastReceiver.onReceive(context, Intent(Intent.ACTION_SCREEN_ON))
         assertTrue(logged("bringing the ring screen back (display turned on +"))
+        // CORE-2: each try names the switches Android checks, so a blocked screen can be explained from the log.
+        val line = Regex("bringing the ring screen back \\(display turned on .*")
+        assertTrue(
+            Regex("display over apps (allowed|off), full-screen alert (allowed|BLOCKED); direct start tried")
+                .containsMatchIn(line.find(EventLog.read(context))?.value.orEmpty())
+        )
         c.withIntent(stop()).startCommand(0, 2).destroy()
         assertEquals(0, watches().size)
     }

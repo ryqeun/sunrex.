@@ -1,10 +1,12 @@
 #!/bin/bash
 # ktlint + detekt on every push. Tool JARs are pinned by version and SHA-256.
 set -euo pipefail
+# MAVEN_MIRROR: local cloud sessions get 429 from repo1; the SHA-256 check keeps any mirror honest.
+M="${MAVEN_MIRROR:-https://repo1.maven.org/maven2}"
 mkdir -p .lint-tools && cd .lint-tools
 get() { [ -f "$1" ] || curl -sSfL -o "$1" "$2"; echo "$3  $1" | sha256sum -c --quiet; }
-get ktlint.jar https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/1.8.0/ktlint-cli-1.8.0-all.jar 369ad2b789f95a011f807e1fcb690ccef80bd7cd014fd139e73ae82dcc0baeab
-get detekt.jar https://repo1.maven.org/maven2/io/gitlab/arturbosch/detekt/detekt-cli/1.23.8/detekt-cli-1.23.8-all.jar 3afe89a11120303c73c9bdda3d8fe558dd9070a6937d27819ddc04b275381245
+get ktlint.jar $M/com/pinterest/ktlint/ktlint-cli/1.8.0/ktlint-cli-1.8.0-all.jar 369ad2b789f95a011f807e1fcb690ccef80bd7cd014fd139e73ae82dcc0baeab
+get detekt.jar $M/io/gitlab/arturbosch/detekt/detekt-cli/1.23.8/detekt-cli-1.23.8-all.jar 3afe89a11120303c73c9bdda3d8fe558dd9070a6937d27819ddc04b275381245
 cd ..
 java -jar .lint-tools/ktlint.jar "app/src/**/*.kt" "*.kts" "app/*.kts"
 java -jar .lint-tools/detekt.jar --input app/src/main/java,app/src/e2e/java,app/src/e2eShared/java,app/src/e2eRelease/java --config config/detekt.yml --build-upon-default-config
