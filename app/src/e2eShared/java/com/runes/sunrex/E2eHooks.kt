@@ -4,8 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.runes.sunrex.alarm.AlarmScheduler
+import com.runes.sunrex.alarm.DeviceStorage
 import com.runes.sunrex.alarm.EventLog
 import com.runes.sunrex.alarm.RingService
+import com.runes.sunrex.alarm.RingState
 import com.runes.sunrex.alarm.StandbyService
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
@@ -61,11 +63,19 @@ class E2eHooks : BroadcastReceiver() {
                             dao.delete(it)
                         }
                         scheduler.cancel(AlarmScheduler.TEST_ID)
+                        DeviceStorage.prefs(c, "scheduler").edit().remove("test_at").commit() // or a clock change re-arms it
                         scheduler.cancelWakeCheck()
-                        // Clean slate for the next scenario: stop anything still ringing.
-                        try {
-                            RingService.stop(c)
-                        } catch (_: Exception) {}
+                        // Clean slate for the next scenario: stop anything still ringing, queued alarms included
+                        // (one stop rings the next alarm in line).
+                        val stopWaitMs = 1_500L
+                        repeat(5) {
+                            if (!RingState.ringing.value) return@repeat
+                            RingState.dismissing = true
+                            try {
+                                RingService.stop(c)
+                            } catch (_: Exception) {}
+                            Thread.sleep(stopWaitMs)
+                        }
                     }
                 }
                 StandbyService.update(c)

@@ -202,7 +202,7 @@ class RingServiceTest {
             .let { f -> f.setLong(c.get(), f.getLong(c.get()) - 4 * 60 * 60_000) }
         tick()
         assertTrue(RingState.ringing.value)
-        assertFalse(EventLog.read(context).contains("ring ended unsolved after"))
+        assertFalse(EventLog.read(context).contains("MISSED #15"))
         c.withIntent(stop()).startCommand(0, 2).destroy()
     }
 
