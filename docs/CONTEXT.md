@@ -1,6 +1,7 @@
 # Sunrex: project context for any Claude
 
 Read this, `claude.md` and `docs/BRAND.md` before doing anything. Last updated Dec 2, 2026.
+For the latest status and open requests between chat Claude and Claude Code, see `docs/HANDOFF.md`.
 
 ## The owner and how he works
 

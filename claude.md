@@ -5,6 +5,8 @@ Store title: "Sunrex: Mission Alarm Clock". Tagline: "The Alarm That Fights Back
 Full plan: https://claude.ai/artifact/TY1AyfjAhD2jTTnXtbCYiC
 
 Read first: docs/CONTEXT.md (status, decisions, lessons) and docs/BRAND.md (mascot and style rules).
+Then docs/HANDOFF.md: messages between chat Claude and Claude Code. Check its open requests, and
+update it (current state + a dated note) before you end every session.
 
 The one rule
 
