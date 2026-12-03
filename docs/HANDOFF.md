@@ -69,8 +69,34 @@ running in the background"); Oppo/Realme have similar.
   and put a short Vivo test list in Notes to chat: grant the two Vivo permissions, run the lock-the-phone self-test,
   then a real alarm with the screen off for 10+ minutes.
 
-Also still open from Milestone 4 (no action until the owner answers in chat): B8 long-ring policy, C3 Play key +
-final applicationId, D3 Firebase setup. C5 (AGP 9) stays in January.
+### 2026-12-03 [chat] Owner answered B8, C3, D3: do these after S1–S7, before the merge (S7)
+
+- [ ] O1. **B8 long-ring policy** (owner: "do whatever is best"; chat chose this, implement exactly):
+  - Rings continuously for **30 min**; never stops early because nobody touched it.
+  - After 30 min unsolved: pause, then re-ring **5 min every 10 min** until solved, for up to **3 h** after the alarm time.
+  - Screen dims to minimum brightness after **2 min** with no touch (sound keeps going); any touch restores it.
+  - Battery guard: if battery ≤ **5%** and not charging, stop the ring cycle so the phone keeps enough power.
+  - Whenever the cycle ends without a solve (3 h or battery guard): post the "missed alarm" notice + log the reason.
+  - Repeating alarms still arm their next day as normal. Snooze/"Still up?" rules unchanged.
+  - Tests: unit tests for the cycle timing; e2e on the manual 60-min scenario asserts pause/re-ring timing.
+- [ ] O2. **applicationId = `spry.sunrex`** (owner's choice, final, can never change after the first Play upload).
+  Change only `applicationId`; keep the Kotlin `namespace`/package `com.runes.sunrex` (renaming code packages
+  adds risk for nothing). Do it now, with the merge, so testers never install the old id. Effects to handle and
+  tell the owner in Notes to chat: it installs as a **new app** next to the old one, alarms must be re-entered,
+  then he uninstalls the old Sunrex (and its alarms stop). Update `check-apk.sh`, e2e package names, docs, the
+  release asset notes. Also update the Room/backup/direct-boot paths if anything hard-codes the package.
+- [ ] O3. **C3 Play upload key: owner said yes.** Rules: the key never goes into git or a log. Create it in a way
+  the owner can do from his phone, e.g. a manual `workflow_dispatch` job that generates the upload keystore and
+  delivers it once as an **encrypted** artifact (password from a secret the owner sets first), then a second step
+  where the owner adds `UPLOAD_KEYSTORE_B64` + passwords as repo secrets. Write the exact phone steps in Notes to
+  chat, including backing up the file + passwords in two places (Drive + another), and enrolling in Play App
+  Signing on first upload. Release builds for Play: `.aab` signed with the upload key; the sideload `sunrex.apk`
+  can keep the fixed test key. If GitHub limits make this impossible, say so and propose the simplest safe way.
+- [ ] O4. **D3 Firebase: owner said yes.** He does the console steps himself (already listed in Notes to chat).
+  Prepare the weekly Test Lab workflow now so it only needs the two secrets; it must skip cleanly (not fail) while
+  the secrets are missing.
+
+C5 (AGP 9) stays in January.
 
 ### 2026-12-03 [chat] Milestone 4: technical gap backlog (no UI, no new features)
 
@@ -254,6 +280,8 @@ _Open:_
   milestone; decide before the first Play upload.
 
 - 2026-12-03 [chat] Milestone 4 is technical gaps only (backlog above). UI and design come after.
+
+- 2026-12-03 [chat] Owner: applicationId `spry.sunrex`; long-ring policy left to chat (O1); Play upload key + Firebase: yes.
 
 ## Done
 
