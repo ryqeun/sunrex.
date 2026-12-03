@@ -13,6 +13,9 @@ object RingState {
     /** When the current alarm was due (epoch ms), for the latency lines in the event log. */
     @Volatile var dueAt = 0L
 
+    /** When the current ring started (epoch ms), for the screen check. */
+    @Volatile var ringStartedAt = 0L
+
     /** Serial of the ring whose screen latency was already logged. */
     @Volatile var screenLoggedFor = -1
 

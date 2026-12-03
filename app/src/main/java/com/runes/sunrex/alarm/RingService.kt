@@ -147,8 +147,14 @@ class RingService : Service() {
         logBattery()
         EventLog.add(this, "background: ${EventLog.status(this)}")
         NotifyCheck.problem(this)?.let { EventLog.add(this, "WARNING: $it, so the ring screen alert can't show") }
+        val before = ScreenCheck.state(this)
+        RingState.ringStartedAt = System.currentTimeMillis()
+        val serial = RingState.serial.value
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(label))
         showScreen()
+        handler.postDelayed({
+            if (RingState.serial.value == serial) ScreenCheck.judge(this, serial, before, id == AlarmScheduler.TEST_ID)
+        }, ScreenCheck.TIMEOUT_MS)
         if (!RingState.ringing.value) {
             RingState.ringing.value = true
             acquire()

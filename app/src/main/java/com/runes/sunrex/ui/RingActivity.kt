@@ -44,6 +44,7 @@ import com.runes.sunrex.alarm.MissionProgress
 import com.runes.sunrex.alarm.RingLog
 import com.runes.sunrex.alarm.RingService
 import com.runes.sunrex.alarm.RingState
+import com.runes.sunrex.alarm.ScreenCheck
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
@@ -73,8 +74,19 @@ class RingActivity : ComponentActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) markSeen()
+    }
+
+    /** S1: the screen is up with the display on; the ring service judges this 15 s after the ring started. */
+    private fun markSeen() {
+        if (RingState.ringing.value) ScreenCheck.seen(this, RingState.serial.value, RingState.ringStartedAt)
+    }
+
     override fun onResume() {
         super.onResume()
+        markSeen()
         val serial = RingState.serial.value
         if (RingState.ringing.value && RingState.dueAt > 0 && RingState.screenLoggedFor != serial) {
             RingState.screenLoggedFor = serial

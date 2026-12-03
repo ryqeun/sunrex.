@@ -44,6 +44,7 @@ object EventLog {
 
     fun read(c: Context): String = "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n${status(c)}\n" +
         (CrashLog.last(c)?.let { "Sunrex crashed last time: $it\n" } ?: "") +
+        (ScreenCheck.last(c)?.let { "Last screen check: $it\n" } ?: "") +
         log(c).tail(SHOWN_LINES).ifEmpty { listOf("(empty)") }.joinToString("\n")
 
     /** True when Android or the user put Sunrex in the "restricted" battery state: alarms may be held back. */

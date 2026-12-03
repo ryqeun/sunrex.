@@ -19,9 +19,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.runes.sunrex.R
+import com.runes.sunrex.alarm.ScreenCheck
 
 /** One battery-saver step: what to do, and an optional shortcut that opens the right screen. */
-private data class Step(@StringRes val text: Int, @StringRes val action: Int? = null, val open: ((Context) -> Unit)? = null)
+private data class Step(
+    @StringRes val text: Int,
+    @StringRes val action: Int? = null,
+    val open: ((Context) -> Unit)? = null,
+    /** Lets the ring screen show over the lock screen: pointed out after a blocked screen check (S1). */
+    val screen: Boolean = false
+)
 
 private val lockInRecents = Step(R.string.guide_lock_recents)
 private fun appInfo(@StringRes text: Int) = Step(text, R.string.app_info, Permissions::openAppInfo)
@@ -32,15 +39,15 @@ private fun stepsFor(brand: String): Pair<String?, List<Step>> = when (brand) {
     "vivo", "iqoo" -> "Vivo" to listOf(
         opener(R.string.guide_vivo_power),
         appInfo(R.string.guide_vivo_autostart),
-        appInfo(R.string.guide_vivo_lockscreen),
-        Step(R.string.guide_overlay, R.string.open, Permissions::openOverlaySetting),
+        appInfo(R.string.guide_vivo_lockscreen).copy(screen = true),
+        Step(R.string.guide_overlay, R.string.open, Permissions::openOverlaySetting, screen = true),
         lockInRecents
     )
 
     "xiaomi", "redmi", "poco" -> "Xiaomi" to listOf(
         opener(R.string.guide_xiaomi_autostart),
         appInfo(R.string.guide_xiaomi_saver),
-        appInfo(R.string.guide_xiaomi_popups),
+        appInfo(R.string.guide_xiaomi_popups).copy(screen = true),
         lockInRecents
     )
 
@@ -64,12 +71,16 @@ fun brandName(): String = stepsFor(Build.MANUFACTURER.lowercase()).first ?: stri
 fun SetupGuide(doneLabel: String = stringResource(R.string.guide_done_rang), onDone: () -> Unit) {
     val context = LocalContext.current
     val steps = stepsFor(Build.MANUFACTURER.lowercase()).second
+    val blocked = ScreenCheck.blocked(context)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.guide_title, brandName()), fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.guide_body), style = MaterialTheme.typography.bodyMedium)
             steps.forEachIndexed { i, step ->
                 Text(stringResource(R.string.guide_step, i + 1, stringResource(step.text)))
+                if (blocked && step.screen) {
+                    Text(stringResource(R.string.guide_blocked_here), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
                 if (step.open != null) {
                     OutlinedButton(onClick = { step.open.invoke(context) }) { Text(stringResource(step.action ?: R.string.open)) }
                 }
