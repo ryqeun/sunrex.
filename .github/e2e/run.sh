@@ -260,6 +260,10 @@ scenario_monkey() { # D1: 20k random events (fixed seed) on the app, then 5k on 
   adb logcat -d -b crash > monkey-crash.txt; adb logcat -d | grep "ANR in $P" >> monkey-crash.txt
   check "monkey: no Sunrex crash or ANR in logcat" sh -c "! grep -qE 'Process: $P|ANR in $P' monkey-crash.txt"
   head -30 monkey-crash.txt
+  # Keep the raw monkey output: a failed check above can come from another process or an injection error
+  # ("System appears to have crashed" = a RemoteException injecting an event), not only from Sunrex.
+  grep -nE 'CRASH|NOT RESPONDING|Monkey aborted|appears to have crashed' monkey1.txt monkey2.txt | head -20
+  cp monkey1.txt monkey2.txt monkey-crash.txt shots/ 2>/dev/null || true
   hook CLEAR; sleep 3
 }
 
