@@ -13,6 +13,12 @@ on:
       scenarios:
         description: "Scenarios: all, or any of upgrade flow overlay two doze monkey screenoff resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only)"
         default: all
+      idle_min:
+        description: "Minutes for the idle scenario (I4)"
+        default: "30"
+      hardening:
+        description: "Android 17 background-audio hardening test mode on API 37+: empty (off), enable or throw (RELIABILITY 49-50)"
+        default: ""
   # CORE-6: schedules back on (repo public since 2026-12-04, minutes free).
   schedule:
     - cron: "23 21 * * 1-6" # nightly: newest API, core ring scenarios, only if main changed (37.0: Android names platforms with a minor version)
@@ -75,6 +81,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env: { AUDIO_HARDENING: "${{ inputs.hardening }}", IDLE_MIN: "${{ inputs.idle_min }}" }
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
