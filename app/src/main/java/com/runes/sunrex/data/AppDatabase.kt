@@ -17,6 +17,9 @@ abstract class AppDatabase : RoomDatabase() {
 
         @Volatile private var instance: AppDatabase? = null
 
+        /** Tests only: make every [get] throw this, like a full disk or a corrupt file. */
+        @Volatile internal var failForTest: Exception? = null
+
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE alarms ADD COLUMN sound TEXT NOT NULL DEFAULT 'builtin:beeps'")
@@ -38,7 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         // No destructive fallback, ever: a failed migration restores the pre-migration copy and throws.
-        fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
+        fun get(context: Context): AppDatabase = failForTest?.let { throw it } ?: instance ?: synchronized(this) {
             instance ?: run {
                 val db = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3)

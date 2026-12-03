@@ -35,7 +35,12 @@ class AlarmReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0)
         val at = intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0)
         val label = intent.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty()
-        val started = RingLog.hasStarted(context, id, at)
+        // Fail safe: if the ring log can't be read, assume not started (worst case an extra backup ring).
+        val started = try {
+            RingLog.hasStarted(context, id, at)
+        } catch (_: Exception) {
+            false
+        }
         val late = (System.currentTimeMillis() - at) / 1000
         EventLog.add(context, "${intent.action?.substringAfterLast('.')} fired #$id, ${late}s after its time (already ringing: $started)")
         // Backup only rings if the first ring never started.

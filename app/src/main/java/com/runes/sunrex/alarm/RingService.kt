@@ -150,8 +150,19 @@ class RingService : Service() {
     private suspend fun scheduleNext(id: Long) {
         try {
             scheduleNextInner(id)
-        } finally {
+        } catch (e: Exception) {
+            // Disk full, corrupt or locked database: the ring goes on, and the snapshot re-arms the next one.
+            EventLog.add(this, "database failed while ringing ($e): re-arming #$id from the snapshot")
+            try {
+                AlarmScheduler(this).scheduleNextLocked(id)
+            } catch (e2: Exception) {
+                EventLog.add(this, "snapshot re-arm failed too: $e2")
+            }
+        }
+        try {
             StandbyService.update(this)
+        } catch (e: Exception) {
+            EventLog.add(this, "standby notice update failed: $e")
         }
     }
 
