@@ -21,7 +21,7 @@ class BackgroundStatusTest {
     @Test
     fun restrictedBucketIsDetected() {
         assertFalse(EventLog.restricted(context))
-        shadowOf(context.getSystemService(UsageStatsManager::class.java)).setAppStandbyBucket(UsageStatsManager.STANDBY_BUCKET_RESTRICTED)
+        shadowOf(context.getSystemService(UsageStatsManager::class.java)).setAppStandbyBucket(context.packageName, UsageStatsManager.STANDBY_BUCKET_RESTRICTED)
         assertTrue(EventLog.restricted(context))
         assertTrue(EventLog.status(context), EventLog.status(context).contains("standby bucket: RESTRICTED"))
     }
