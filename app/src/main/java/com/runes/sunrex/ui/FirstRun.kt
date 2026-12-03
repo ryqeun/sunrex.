@@ -156,7 +156,7 @@ private fun Row2(step: String, onSkipAll: () -> Unit) {
 
 @Composable
 private fun Ask(title: String, reason: String, action: String, onSkip: () -> Unit, onAction: () -> Unit) {
-    Spacer(Modifier.height(48.dp))
+    SunrexArt(R.drawable.sunrex_phone_sit, 140.dp)
     Text(title, fontSize = 32.sp, fontWeight = FontWeight.Bold)
     Text(reason, style = MaterialTheme.typography.bodyLarge)
     Spacer(Modifier.height(16.dp))

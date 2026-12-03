@@ -187,9 +187,10 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
             }
             if (alarms.isEmpty()) {
                 item {
+                    SunrexArt(R.drawable.sunrex_deadpan, 160.dp, Modifier.padding(top = 32.dp))
                     Text(
                         stringResource(R.string.empty_list),
-                        Modifier.padding(top = 48.dp).fillMaxWidth(),
+                        Modifier.padding(top = 16.dp).fillMaxWidth(),
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }

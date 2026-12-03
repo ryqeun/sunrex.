@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -76,11 +77,16 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         // Centred when it fits; scrolls when big fonts (e.g. 200%) make it taller than the screen.
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val roomForArt = maxHeight > ART_MIN_HEIGHT && LocalDensity.current.fontScale <= ART_MAX_FONT_SCALE
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                // D3: the roar only where it can't push the keypad off a small screen or a 200% font.
+                if (roomForArt) {
+                    SunrexArt(R.drawable.sunrex_roar, 96.dp)
+                }
                 val now = LocalTime.now()
                 Text(
                     clockText(now.hour, now.minute, android.text.format.DateFormat.is24HourFormat(LocalContext.current)),
@@ -179,3 +185,6 @@ private val ProblemSaver = listSaver<MathMission.Problem, Int>(
     save = { listOf(it.a, it.b, if (it.plus) 1 else 0) },
     restore = { MathMission.Problem(it[0], it[1], it[2] == 1) }
 )
+
+private val ART_MIN_HEIGHT = 680.dp
+private const val ART_MAX_FONT_SCALE = 1.3f
