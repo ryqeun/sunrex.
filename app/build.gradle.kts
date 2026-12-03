@@ -35,6 +35,17 @@ android {
         }
     }
 
+    // O3: Play upload key, only in the CI "Play bundle" job (decoded from a secret to a temp file, never in git).
+    val uploadKeystore = System.getenv("UPLOAD_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+    if (uploadKeystore != null) {
+        signingConfigs.create("upload") {
+            storeFile = uploadKeystore
+            storePassword = System.getenv("UPLOAD_KEY_PASSWORD")
+            keyAlias = "upload"
+            keyPassword = System.getenv("UPLOAD_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         // The APK the owner runs every morning: shrunk with R8, not debuggable. Same fixed key as debug, so it
         // installs over the debug APK without losing alarms. Play uses a separate upload key (RELIABILITY.md).
@@ -42,7 +53,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
         // CI-only build for emulator tests: debug + an adb test hook. Never shipped to the phone.
         create("e2e") {

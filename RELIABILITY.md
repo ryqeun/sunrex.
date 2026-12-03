@@ -66,12 +66,13 @@ Losing or changing a signing key means updates no longer install over the app, a
 
 - **Test builds (debug, release from Actions):** signed with `app/debug.keystore`, committed on purpose (public key,
   password `android`). Every Actions APK installs over the previous one. Never use this key for Google Play.
-- **Google Play (planned, not created yet: waiting for the owner's OK in `docs/HANDOFF.md`):**
+- **Google Play (owner said yes, 2026-12-03; workflow `.github/workflows/play.yml`):**
   1. Enrol in **Play App Signing**: Google holds the real app-signing key; we only hold an **upload key**. A lost upload
      key can be reset by Google support; a lost app-signing key could not.
-  2. Generate the upload key once (`keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 4096
-     -validity 10000`), never commit it. Store it as GitHub secrets: `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASSWORD`,
-     `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD`. A separate `bundleRelease` CI job (main only) decodes it and signs the AAB.
+  2. The owner sets secret `UPLOAD_KEY_PASSWORD`, runs the workflow once with `create-key`, downloads the encrypted
+     zip (same password), and pastes `upload.jks.base64.txt` as secret `UPLOAD_KEYSTORE_B64`. The key never touches
+     git or a log; the job refuses to make a second key. After that, every push to main builds `sunrex-play.aab`
+     signed with the upload key. The sideload `sunrex.apk` keeps the fixed test key.
   3. **Backup for the owner** (no PC needed): keep `upload.jks` plus its passwords in two places he controls, for example
      the private Gmail's Google Drive (sunrexhq) and an offline copy (USB stick or printed base64 + passwords in a safe
      place). Write down: keystore password, key alias, key password, and the SHA-256 fingerprint Play Console shows.
