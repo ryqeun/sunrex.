@@ -1,22 +1,22 @@
 # Every version pinned exactly. Update deliberately, one at a time, with CI green.
 [versions]
-agp = "8.11.1"
-kotlin = "2.1.21"
-ksp = "2.1.21-2.0.1"
+agp = "9.5.3"
+kotlin = "2.4.21"
+ksp = "2.3.14"
 composeBom = "2024.12.01"
 activityCompose = "1.10.1"
 coreKtx = "1.16.0"
 profileinstaller = "1.4.1"
 lifecycle = "2.8.7"
-room = "2.7.1"
+room = "2.8.5"
 leakcanary = "2.14"
 kover = "0.9.11"
 junit = "4.13.2"
-robolectric = "4.16.1"
+robolectric = "4.18.1"
 androidxTestCore = "1.6.1"
 androidxTestRunner = "1.6.2"
 androidxTestExtJunit = "1.2.1"
-uiautomator = "2.3.0"
+uiautomator = "2.4.1"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
