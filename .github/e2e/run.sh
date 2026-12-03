@@ -27,6 +27,11 @@ if [ -f "${OLD_APK:-}" ] && [ "$OLD_PKG" = "$P" ] && { [ "${SCENARIOS:-all}" = a
   check "alarm still listed after the upgrade" no_text "Bold of you to trust your body clock"
   hook CLEAR
 fi
+# Let the fresh emulator settle before any scenario (the upgrade test used to give it this time): boot fully done,
+# no network time undoing the tests' clock changes, display awake and unlocked.
+for _ in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
+adb shell settings put global auto_time 0; adb shell settings put global auto_time_zone 0
+adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 20
 adb install -r "$APK" >/dev/null || exit 1
 [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 if [ "$API" -ge 34 ]; then
