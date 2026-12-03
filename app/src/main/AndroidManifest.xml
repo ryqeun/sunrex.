@@ -24,6 +24,11 @@
     <!-- Ask to skip the battery saver so the alarm is not killed. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- S3: read Vivo's own "lock screen" / "background pop-ups" switches (read-only, no permission). -->
+    <queries>
+        <provider android:authorities="com.vivo.permissionmanager.provider.permission" />
+    </queries>
+
     <application
         android:name=".SunrexApp"
         android:allowBackup="true"

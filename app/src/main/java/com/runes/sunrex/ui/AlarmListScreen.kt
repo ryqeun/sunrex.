@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.EventLog
+import com.runes.sunrex.alarm.OemPermissions
 import com.runes.sunrex.alarm.ScreenCheck
 import com.runes.sunrex.alarm.clockText
 import com.runes.sunrex.alarm.durationText
@@ -63,6 +64,9 @@ import com.runes.sunrex.data.Alarm
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
+
+/** The last ring's screen was hidden (S1), or the phone maker's lock-screen / pop-up switch is off (S3). */
+internal fun screenHidden(c: android.content.Context) = ScreenCheck.blocked(c) || OemPermissions.check(c).denied
 
 /** Day names from the phone's own locale (Monday first), so they translate themselves. */
 internal fun dayName(i: Int, style: java.time.format.TextStyle): String = java.time.DayOfWeek.of(i + 1).getDisplayName(style, java.util.Locale.getDefault())
@@ -96,14 +100,14 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
     var notifOk by remember { mutableStateOf(Permissions.notificationsAllowed(context)) }
     var fullScreenOk by remember { mutableStateOf(Permissions.fullScreenAllowed(context)) }
     var restricted by remember { mutableStateOf(EventLog.restricted(context)) }
-    var screenBlocked by remember { mutableStateOf(ScreenCheck.blocked(context)) }
+    var screenBlocked by remember { mutableStateOf(screenHidden(context)) }
     val killed by vm.killed.collectAsState()
     var setupOk by remember { mutableStateOf(setupDone(context)) }
     LifecycleResumeEffect(Unit) {
         notifOk = Permissions.notificationsAllowed(context)
         fullScreenOk = Permissions.fullScreenAllowed(context)
         restricted = EventLog.restricted(context)
-        screenBlocked = ScreenCheck.blocked(context)
+        screenBlocked = screenHidden(context)
         setupOk = setupDone(context)
         onPauseOrDispose {}
     }

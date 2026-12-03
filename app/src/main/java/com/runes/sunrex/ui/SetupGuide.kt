@@ -19,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.runes.sunrex.R
-import com.runes.sunrex.alarm.ScreenCheck
 
 /** One battery-saver step: what to do, and an optional shortcut that opens the right screen. */
 private data class Step(
@@ -74,7 +73,7 @@ fun brandName(): String = stepsFor(Build.MANUFACTURER.lowercase()).first ?: stri
 fun SetupGuide(doneLabel: String = stringResource(R.string.guide_done_rang), onDone: () -> Unit) {
     val context = LocalContext.current
     val steps = stepsFor(Build.MANUFACTURER.lowercase()).second
-    val blocked = ScreenCheck.blocked(context)
+    val blocked = screenHidden(context)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.guide_title, brandName()), fontWeight = FontWeight.Bold)

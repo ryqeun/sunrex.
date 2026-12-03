@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.EventLog
+import com.runes.sunrex.alarm.OemPermissions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -101,6 +102,25 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
                 CheckRow(stringResource(R.string.check_overlay), stringResource(R.string.check_overlay_why), Permissions.overlayAllowed(context)) {
                     Permissions.openOverlaySetting(context)
+                }
+                val maker = OemPermissions.check(context)
+                if (maker.lockScreen != OemPermissions.State.UNKNOWN) {
+                    CheckRow(
+                        stringResource(R.string.check_maker_lock),
+                        stringResource(R.string.check_maker_lock_why),
+                        maker.lockScreen == OemPermissions.State.ALLOWED
+                    ) {
+                        Permissions.openAppPermissions(context)
+                    }
+                }
+                if (maker.backgroundPopups != OemPermissions.State.UNKNOWN) {
+                    CheckRow(
+                        stringResource(R.string.check_maker_popups),
+                        stringResource(R.string.check_maker_lock_why),
+                        maker.backgroundPopups == OemPermissions.State.ALLOWED
+                    ) {
+                        Permissions.openAppPermissions(context)
+                    }
                 }
                 CheckRow(stringResource(R.string.check_exact), stringResource(R.string.check_exact_why), Permissions.exactAlarmsAllowed(context)) {
                     Permissions.openExactAlarmSetting(context)

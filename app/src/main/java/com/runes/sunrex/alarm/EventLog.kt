@@ -74,7 +74,9 @@ object EventLog {
         }
         val restricted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) am.isBackgroundRestricted else false
         return "battery optimized: ${!pm.isIgnoringBatteryOptimizations(c.packageName)}, " +
-            "background restricted: $restricted, standby bucket: $bucket"
+            "background restricted: $restricted, standby bucket: $bucket" +
+            OemPermissions.check(c).takeIf { it.lockScreen != OemPermissions.State.UNKNOWN || it.backgroundPopups != OemPermissions.State.UNKNOWN }
+                ?.let { ", maker switches: $it" }.orEmpty()
     }
 
     private val EXIT_REASONS = mapOf(

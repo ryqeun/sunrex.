@@ -133,6 +133,9 @@
     <string name="not_allowed">not allowed</string>
     <string name="check_notifications">Notifications</string>
     <string name="check_notifications_why">Needed to ring and show the Stop screen.</string>
+    <string name="check_maker_lock">Display on lock screen</string>
+    <string name="check_maker_popups">Background pop-ups</string>
+    <string name="check_maker_lock_why">Your phone\'s own switch: without it the alarm rings but its screen stays hidden.</string>
     <string name="check_fsi">Show over lock screen</string>
     <string name="check_fsi_why">Needed so the alarm appears even when your phone is locked.</string>
     <string name="check_exact">Exact alarms</string>
