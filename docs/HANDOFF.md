@@ -30,6 +30,48 @@ _Last updated 2026-12-03 by [code]_
 
 _Open:_
 
+### 2026-12-03 [chat] TOP PRIORITY: mission screen still doesn't appear when the Vivo's screen is off
+
+Owner report (Vivo V2453A, Android 16, build from `main` = has the "Display over other apps" route, not this
+branch): with the screen off/locked the alarm sounds but the mission screen never shows. So
+overlay + full-screen intent are not enough on Vivo. Work on this branch (`ccr-b7b6c8f2-x52ey3`), then merge.
+
+Likely cause (chat's research): Vivo (OriginOS/Funtouch) has its **own** per-app permissions, off by default for
+sideloaded apps, under Settings → Apps / More settings → Permission management → Sunrex → Single permission
+settings: **"Display on lock screen"** and **"Background pop-ups"** (plus "Floating window" = our overlay).
+Without them Vivo silently drops background activity starts and anything trying to show over the keyguard,
+whatever stock Android APIs allow. Xiaomi has the same pair ("Show on Lock screen", "Display pop-up windows while
+running in the background"); Oppo/Realme have similar.
+
+- [ ] S1. **Self-test that detects a blocked screen on any phone.** "Test alarm in 1 minute" (and first-run setup)
+  asks the user to lock the phone. RingActivity records whether it reached `onResume` while the keyguard was locked /
+  screen was off, and how long after the alarm. If it didn't within 15 s: log "ring screen blocked by phone", show a
+  red banner "Your phone hid the alarm screen → Fix", which opens the brand guide at the right step. Store the
+  result, show it in Copy log. Also check this on every real ring and raise the banner the next time the app opens.
+- [ ] S2. **Vivo/Xiaomi/Oppo guide steps + deep links.** Add "Display on lock screen" + "Background pop-ups" to the
+  Vivo guide, "Show on Lock screen" + "Display pop-up windows while running in the background" to Xiaomi, the
+  equivalents for Oppo/Realme/OnePlus. Deep-link to the app's permission page where one exists (try known component
+  names in order, fall back to App info). Keep each step one plain sentence.
+- [ ] S3. **Detect the Vivo/Xiaomi permissions where possible**, read-only, no new manifest permissions, every call in
+  try/catch, never crash if absent: Vivo permission-manager content provider (bg activity + lock-screen tables,
+  query by package name), Xiaomi hidden AppOps (10020 background start, 10021 show on lock screen) via reflection.
+  If detection works, show the state in Settings checks and the banner; if not, rely on S1. Log what was tried.
+- [ ] S4. **TURN_SCREEN_ON.** Android 14+ added the `TURN_SCREEN_ON` app-op permission (special access "Turn
+  screen on"); `wakeScreen()` currently gives up on 14+. Check whether declaring it + guiding the user to allow it
+  makes the screen turn on reliably for the overlay route on the Vivo and on API 34/37 emulators. Only add it if it
+  measurably helps; update `check-apk.sh` allow-list and `PLAY_POLICY.md` if added.
+- [ ] S5. **Ring path order when the screen is off**: post the full-screen notification first, then the direct
+  start, keep the activity's `showWhenLocked`/`turnScreenOn`, and retry the direct start once the screen turns on
+  (`ACTION_SCREEN_ON` receiver registered by RingService while ringing). Log each route with timestamps.
+- [ ] S6. e2e: screen-off + locked (PIN) ring on API 34 and 37 asserts RingActivity resumed while locked within 10 s.
+  Then add rows to `RELIABILITY.md`.
+- [ ] S7. When S1–S6 are green: **merge this branch to main** (owner gets `sunrex.apk` with all of Milestone 4),
+  and put a short Vivo test list in Notes to chat: grant the two Vivo permissions, run the lock-the-phone self-test,
+  then a real alarm with the screen off for 10+ minutes.
+
+Also still open from Milestone 4 (no action until the owner answers in chat): B8 long-ring policy, C3 Play key +
+final applicationId, D3 Firebase setup. C5 (AGP 9) stays in January.
+
 ### 2026-12-03 [chat] Milestone 4: technical gap backlog (no UI, no new features)
 
 The owner wants the technical side perfect before any design work. Below is everything chat found by reading
