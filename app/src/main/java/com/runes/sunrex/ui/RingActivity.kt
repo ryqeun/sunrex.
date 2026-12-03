@@ -40,6 +40,7 @@ import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmReceiver
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.EventLog
+import com.runes.sunrex.alarm.LongRing
 import com.runes.sunrex.alarm.MissionProgress
 import com.runes.sunrex.alarm.RingLog
 import com.runes.sunrex.alarm.RingService
@@ -74,6 +75,35 @@ class RingActivity : ComponentActivity() {
         }
     }
 
+    // O1: dim to minimum brightness after 2 min without a touch (the sound keeps going); any touch restores it.
+    private var lastTouch = System.currentTimeMillis()
+    private var dimmed = false
+    private val dimHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val dimmer = object : Runnable {
+        override fun run() {
+            if (!dimmed && System.currentTimeMillis() - lastTouch >= LongRing.DIM_AFTER_MS) setDimmed(true)
+            dimHandler.postDelayed(this, DIM_CHECK_MS)
+        }
+    }
+
+    private fun setDimmed(dim: Boolean) {
+        dimmed = dim
+        window.attributes = window.attributes.apply {
+            screenBrightness = if (dim) MIN_BRIGHTNESS else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        lastTouch = System.currentTimeMillis()
+        if (dimmed) setDimmed(false)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        dimHandler.removeCallbacks(dimmer)
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) markSeen()
@@ -87,6 +117,8 @@ class RingActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         markSeen()
+        dimHandler.removeCallbacks(dimmer)
+        dimHandler.postDelayed(dimmer, DIM_CHECK_MS)
         val serial = RingState.serial.value
         if (RingState.ringing.value && RingState.dueAt > 0 && RingState.screenLoggedFor != serial) {
             RingState.screenLoggedFor = serial
@@ -209,5 +241,7 @@ class RingActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_CHECK = "wake_check"
+        private const val DIM_CHECK_MS = 10_000L
+        private const val MIN_BRIGHTNESS = 0.01f
     }
 }

@@ -180,6 +180,8 @@
     <string name="why_rebooted">the phone was off or restarted</string>
     <string name="why_clock">the clock or time zone changed</string>
     <string name="why_killed">the phone force-closed Sunrex</string>
+    <string name="why_unsolved">nobody solved the mission for 3 hours</string>
+    <string name="why_battery">the battery was almost empty, so Sunrex stopped ringing</string>
     <string name="why_unknown">the phone never delivered it</string>
     <string name="label_test">Test alarm</string>
     <string name="label_wake_ring">Back to sleep? Nope.</string>

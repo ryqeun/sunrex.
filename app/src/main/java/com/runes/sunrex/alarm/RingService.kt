@@ -133,6 +133,8 @@ class RingService : Service() {
         sound = intent.getStringExtra(AlarmScheduler.EXTRA_SOUND)
         currentId = id
         currentAt = at
+        cycleStart = LongRing.origin(System.currentTimeMillis(), at, restarted = RingLog.hasStarted(this, id, at))
+        paused = false
         RingLog.markStarted(this, id, at)
         EventLog.add(this, "ringing #$id")
         RingState.label.value = label
@@ -370,11 +372,16 @@ class RingService : Service() {
 
     private var absentSince = 0L
 
+    /** O1 long-ring cycle: where its 30 min count from, and whether the sound is in a pause. */
+    private var cycleStart = 0L
+    private var paused = false
+
     /** While ringing, keep bringing the mission screen back if it was closed or lost focus. */
     private val watchdog = object : Runnable {
         override fun run() {
             if (!RingState.ringing.value) return
             ringIntent?.let { RingGuard.arm(this@RingService, it) } // still alive: push the guard back
+            if (!cycle()) return
             if (RingState.dismissing) {
                 // Mission just solved: nothing to bring back, but keep watching (a queued alarm rings next).
             } else if (RingState.screenVisible) {
@@ -388,6 +395,47 @@ class RingService : Service() {
                 bringBack(if (gone % 60 < WATCHDOG_MS / 1000) "ring screen gone for ${gone}s" else null)
             }
             handler.postDelayed(this, WATCHDOG_MS)
+        }
+
+        /** O1: pause / re-ring / end an unsolved ring. False = the ring was ended. */
+        private fun cycle(): Boolean {
+            if (RingState.dismissing) return true
+            val c = this@RingService
+            val now = System.currentTimeMillis()
+            val bm = getSystemService(android.os.BatteryManager::class.java)
+            val low = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) in 0..LongRing.BATTERY_MIN_PERCENT && !bm.isCharging
+            val sinceStart = now - cycleStart
+            when (val p = LongRing.phase(sinceStart, now - (currentAt.takeIf { it > 0 } ?: cycleStart), low)) {
+                LongRing.Phase.PAUSE -> if (!paused) {
+                    paused = true
+                    stopSound()
+                    EventLog.add(c, "long ring: unsolved for ${sinceStart / 60_000} min, sound paused for 5 min")
+                }
+
+                LongRing.Phase.RING -> if (paused) {
+                    paused = false
+                    EventLog.add(c, "long ring: ringing again (unsolved for ${sinceStart / 60_000} min)")
+                    startSound()
+                    bringBack("long ring: ringing again")
+                }
+
+                else -> {
+                    val why = getString(if (p == LongRing.Phase.END_TIME) R.string.why_unsolved else R.string.why_battery)
+                    val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(
+                        java.util.Date(
+                            currentAt.takeIf {
+                                it > 0
+                            } ?: cycleStart
+                        )
+                    )
+                    EventLog.add(c, "MISSED #$currentId at $time: ring ended unsolved after ${sinceStart / 60_000} min ($why)")
+                    MissedNotice.show(c, currentId, time, RingState.label.value, why)
+                    RingState.dismissing = true
+                    stop(c) // a queued alarm still rings next
+                    return false
+                }
+            }
+            return true
         }
     }
 
@@ -633,7 +681,9 @@ class RingService : Service() {
             BLE_HEADSET to "Bluetooth LE"
         )
         private const val BLE_HEADSET = 26 // AudioDeviceInfo.TYPE_BLE_HEADSET (API 31)
-        private const val RING_WAKE_LOCK_MS = 30 * 60 * 1000L // safety cap; the media player keeps its own lock past this
+
+        // Safety cap: covers the whole O1 cycle (3 h after the alarm), including its silent pauses.
+        private const val RING_WAKE_LOCK_MS = LongRing.MAX_AFTER_ALARM_MS + 15 * 60 * 1000L
 
         /** Off, buzz, pause (ms), repeated while ringing. */
         val VIBRATION_PATTERN = longArrayOf(0, 800, 600)
