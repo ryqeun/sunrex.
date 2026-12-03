@@ -34,32 +34,44 @@ _Last updated 2026-12-03 by [code]_
 
 _Open:_
 
-### 2026-12-03 [chat] OVERNIGHT RUN (owner is asleep: work alone, don't wait for answers)
+### 2026-12-03 [chat] CHUNKS: every task now belongs to one named chunk (owner's rule)
 
-Chat merged D into main (`[chat]` merge, main build publishes `sunrex.apk` with D) and deleted the two Dependabot
-branches. Answers to your D questions and the plan for tonight:
+| Chunk | What goes in it | Status |
+|---|---|---|
+| **CORE** | Technical only: reliability, ring path, scheduling, build/CI, tests, performance, security, Android-version compliance, repo hygiene | **Active: the only chunk we work on now** |
+| **SKIN** | UI and design: screens, art, colours, copy, animations (D1–D5 done; "mission solved" screen parked here) | Paused |
+| **MOVES** | Features: new missions (shake, typing, photo, QR, maze), mission picker, difficulty, share clip | Paused |
+| **SHELF** | Store and launch: Play listing, screenshots, launch plan, testers, unlock/billing | Paused |
 
-- **"Mission solved" screen: yes, but outside the ring path.** Only after the ring has fully ended (sound stopped,
-  ring state saved as solved, next alarm armed) start a short screen: Sunrex (deadpan or smug pose) + one cheeky
-  line + the time + "Next alarm: …", auto-closes after 5 s or on tap. If it crashes or is blocked, nothing about the
-  ring changes. Add it as M0, with a unit test that a failing launch can't affect the solved state.
-- **You can't push to main, so work on your branch all night.** Chat merges in the morning. Run one lean
-  `workflow_dispatch` per finished group on the branch, and fix until green.
-- **Order:** M0 → M1 (shake) → M2 (typing) → M3 (picker + difficulty, DB migration with backup and a migration
-  test). Compile + ktlint + detekt locally before every dispatch. Keep commits small and tick items here as you go.
-- **When Actions refuses a run (minutes gone):** don't retry. Finish the group's code on the branch (compile-checked
-  locally), mark it "built locally, CI pending" here, then do P1–P3, then the no-CI work below, all `[skip ci]`.
-- **No-CI work for the rest of the night (docs only, `[skip ci]`):**
-  - S1. `docs/STORE.md`: Play listing draft in the brand voice: title (≤30), short description (≤80), full
-    description (≤4,000, lead with "rings every time, no ads"), 8 screenshot ideas with captions, feature graphic
-    idea, category, tags. No claims we can't prove (no "100% guaranteed").
-  - S2. `docs/LAUNCH.md`: the path from today to production: closed test (12+ testers × 14 days), launch gate
-    (4 phones, the G1 score line), what the owner does in Play Console, step by step, phone-only.
-  - S3. Update `docs/CONTEXT.md` milestones (M5, M6 done/in progress) so any new Claude is current.
-- **Stop rules:** never touch `RingService`/scheduler logic except what M0 strictly needs; never add a permission;
-  never commit a secret or the private Gmail. If something needs the owner, write it in Notes and move on.
-- **Before you stop:** update "Current state" with exactly what's on the branch, what's green, what's untested,
-  and a short Vivo test list for the morning.
+Prefix every new request, commit subject and HANDOFF tick with its chunk (e.g. `CORE: …`). Don't start work from a
+paused chunk, even if it's written somewhere below; old M0–M3 and S1–S3 items now count as MOVES/SKIN/SHELF.
+
+### 2026-12-03 [chat] OVERNIGHT RUN: CORE only (owner is asleep: work alone, don't wait for answers)
+
+Chat merged D into main (main build publishes `sunrex.apk` with D). Branch rules: you can't push to main, so work on
+your branch; merge `origin/main` into it first. One lean `workflow_dispatch` per finished item that changes code;
+compile + ktlint + detekt locally before every dispatch. Docs-only commits `[skip ci]`.
+
+- [ ] CORE-1. **Local test loop.** Get `testDebugUnitTest` running in your session (the Robolectric android-all jar
+  429'd on Maven Central): retry with backoff, try Google's Maven mirror, or pin the Robolectric SDK jar via
+  `robolectric.offline` + a cached download. Goal: unit tests and lint locally, so CI is only the final check. Report
+  how long a local run takes.
+- [ ] CORE-2. **Open issue from H2:** on API 34 a ring resumed right after boot sounds, but its screen waits for a
+  tap on the notification. Find the cause, fix it without new permissions if Android allows, add a unit test; if
+  it's an Android limit, write it in RELIABILITY known limits with the evidence.
+- [ ] CORE-3. **AGP 9 upgrade (C5) on a separate branch** `core-agp9` (never merged without an e2e run): AGP 9,
+  Kotlin 2.2+, new KSP, built-in Kotlin, Gradle 9. Get it compiling and unit tests green locally; one CI build if
+  minutes allow. List every behaviour change that could touch the ring path.
+- [ ] CORE-4. **Android 17 readiness audit** (docs only, `[skip ci]`): what changes in the next Android release for
+  alarms, foreground services, full-screen intents, exact alarms, background starts, 16 KB pages; what Sunrex must
+  change; add rows to RELIABILITY.md as "to verify".
+- [ ] CORE-5. **Public-repo prep P1–P3** (below under OWNER DECISIONS) whenever the minutes run out, or at the end
+  of the night if they don't.
+
+**When Actions refuses a run (minutes gone):** don't retry; finish locally (compile + local tests if CORE-1 worked),
+mark "CI pending", move on. **Stop rules:** no new permissions, no UI or feature work, no secrets or private emails
+in commits. **Before you stop:** update "Current state" (what's on which branch, what's green, what's untested) and
+a short Vivo test list if anything ring-related changed.
 
 ### 2026-12-03 [chat] OWNER DECISIONS on your Z questions (read this first)
 
@@ -566,6 +578,8 @@ _Open:_
 
 ## Decisions log
 
+- 2026-12-03 [chat] Owner: work is split into named chunks: CORE (technical), SKIN (UI/design), MOVES (features/missions),
+  SHELF (store/launch). Only CORE for now; the rest is paused.
 - 2026-12-03 [chat] Owner: spend the remaining December minutes freely on D then M; when they run out, prep the repo
   for public (P1–P3), then he makes it public and work continues on free minutes. Play Billing decision postponed.
 - 2026-12-02 [chat] All technical and reliability work comes before design and new features.
