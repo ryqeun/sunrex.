@@ -377,8 +377,12 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
     fi
     if [ $d = 3 ]; then
       set_dt "${day}05002027.00"; reboot_dev; boot_wait
-      adb shell settings put global auto_time 0; screen_off
+      # CORE-7: the emulator boots with the host's real clock (December 2026), so put 2027 back at once; else the
+      # alarms re-armed for the real date fire on the next jump and overlap the soak rings (run 47200698617).
+      adb shell settings put global auto_time 0; set_dt "${day}05012027.00"; screen_off
+      log "  clock after reboot: $(adb shell date | tr -d '\r')"
       check "day 3: re-armed after reboot" wait_for 60 armed
+      check "day 3: nothing ringing before the first alarm" quiet_for 20
     fi
     if [ $d = 5 ]; then # live across the DST gap: 01:59 -> 03:00
       set_dt "${day}01592027.00"; sleep 70
