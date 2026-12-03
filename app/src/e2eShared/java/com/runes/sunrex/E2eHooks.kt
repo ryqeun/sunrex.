@@ -68,7 +68,8 @@ class E2eHooks : BroadcastReceiver() {
                         // Clean slate for the next scenario: stop anything still ringing, queued alarms included
                         // (one stop rings the next alarm in line).
                         val stopWaitMs = 1_500L
-                        repeat(5) {
+                        val tries = 5
+                        repeat(tries) {
                             if (!RingState.ringing.value) return@repeat
                             RingState.dismissing = true
                             try {
