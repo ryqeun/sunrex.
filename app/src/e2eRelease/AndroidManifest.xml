@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- CI-only (e2eRelease = minified release + this adb hook): lets the emulator tests drive the shrunk app. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- S4 measurement only: does "turn screen on" (Android 14+) help when the phone drops the ring screen? -->
+    <!-- S4 measurement only (CI builds): with the routes blocked it wakes the display but the ring screen still
+         doesn't show (run 47075709322), so the app the owner installs doesn't declare it. The app op defaults to off. -->
     <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
     <application>
         <receiver

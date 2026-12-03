@@ -47,6 +47,9 @@ Vivo V2453A (Android 16) via the event log.
 | 38 | Crash or ANR under random input | — | — | E (monkey: 20k events + 5k on the ringing mission, weekly) |
 | 39 | Room schema changed without a migration | Exported schema differs from the committed one | Build fails | CI |
 | 40 | Release build (R8) strips something the ring path needs | Full e2e suite runs on the release APK | Keep rules | E |
+| 41 | Phone hides the ring screen (Vivo/Xiaomi/Oppo own "lock screen" / "background pop-up" switches) | Screen check: ring screen not resumed with the display on 15 s after every ring or test ring; Vivo provider / MIUI app ops read where possible | Log "ring screen blocked by phone", banner → guide with the lock-screen steps marked, deep link to the maker's permission page; full-screen alert, direct start, retry when the display turns on | U (screen check, maker switches), E (routes blocked → detected) |
+| 42 | Screen off + PIN at ring time | — | Full-screen alert + direct start; screen shown over the lock screen | E (API 34, 37: ring screen resumed while locked within 10 s) |
+| 43 | Nobody solves the mission | Ring cycle checked every 10 s | 30 min continuous, then 5 min in every 10 min until 3 h after the alarm; stops early on ≤ 5% battery (not charging) after the first 30 min; missed notice + log either way; screen dims after 2 min | U (cycle timing), E (manual 60-min run) |
 
 ## Known limits (no code can fix these)
 
@@ -59,6 +62,10 @@ Vivo V2453A (Android 16) via the event log.
 - **DND "total silence"** mutes alarms by design.
 - **Background activity starts** are blocked on Android 14+, so the watchdog relies on full-screen alerts, which
   show over the lock screen but only as a heads-up while the phone is unlocked and in use.
+- **Phone makers' own pop-up switches** (Vivo, Xiaomi, Oppo) can hide the ring screen whatever Android allows. Only
+  the user can turn them on; Sunrex detects the hidden screen (row 41) and leads them to the switch.
+- **"Turn screen on" (Android 14+)** wakes the display but does not bring the ring screen past a blocked route
+  (measured, e2e run 47075709322), and has no public settings page, so Sunrex doesn't ask for it.
 
 ## Signing keys (C3)
 

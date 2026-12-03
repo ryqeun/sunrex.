@@ -43,35 +43,41 @@ Without them Vivo silently drops background activity starts and anything trying 
 whatever stock Android APIs allow. Xiaomi has the same pair ("Show on Lock screen", "Display pop-up windows while
 running in the background"); Oppo/Realme have similar.
 
-- [ ] S1. **Self-test that detects a blocked screen on any phone.** "Test alarm in 1 minute" (and first-run setup)
+- [x] S1. **Self-test that detects a blocked screen on any phone.** "Test alarm in 1 minute" (and first-run setup)
   asks the user to lock the phone. RingActivity records whether it reached `onResume` while the keyguard was locked /
   screen was off, and how long after the alarm. If it didn't within 15 s: log "ring screen blocked by phone", show a
   red banner "Your phone hid the alarm screen → Fix", which opens the brand guide at the right step. Store the
   result, show it in Copy log. Also check this on every real ring and raise the banner the next time the app opens.
-- [ ] S2. **Vivo/Xiaomi/Oppo guide steps + deep links.** Add "Display on lock screen" + "Background pop-ups" to the
+  → `c43c848`. Every ring (test or real) is judged 15 s after it starts: the ring screen must have resumed or got focus *with the display on*. Miss → log "ring screen blocked by phone", stored (Copy log: "Last screen check: …"), red banner → Settings, where the guide marks the lock-screen/pop-up steps "do this first"; a later shown ring clears it. Test-alarm text says to lock the phone now. U: ScreenCheckTest. E: a blocked ring is detected on API 34/37 (run 47075709322).
+- [x] S2. **Vivo/Xiaomi/Oppo guide steps + deep links.** Add "Display on lock screen" + "Background pop-ups" to the
   Vivo guide, "Show on Lock screen" + "Display pop-up windows while running in the background" to Xiaomi, the
   equivalents for Oppo/Realme/OnePlus. Deep-link to the app's permission page where one exists (try known component
   names in order, fall back to App info). Keep each step one plain sentence.
-- [ ] S3. **Detect the Vivo/Xiaomi permissions where possible**, read-only, no new manifest permissions, every call in
+  → `fed98d1`. Vivo, Xiaomi and Oppo/Realme/OnePlus guides each have the lock-screen + pop-up step and the overlay step, one sentence each. "Open" tries Vivo `SoftPermissionDetailActivity`, iQOO, MIUI `PermissionsEditorActivity`/`AppPermissionsEditorActivity`, ColorOS/OPlus permission screens, then App info; the screen it reached is logged.
+- [x] S3. **Detect the Vivo/Xiaomi permissions where possible**, read-only, no new manifest permissions, every call in
   try/catch, never crash if absent: Vivo permission-manager content provider (bg activity + lock-screen tables,
   query by package name), Xiaomi hidden AppOps (10020 background start, 10021 show on lock screen) via reflection.
   If detection works, show the state in Settings checks and the banner; if not, rely on S1. Log what was tried.
-- [ ] S4. **TURN_SCREEN_ON.** Android 14+ added the `TURN_SCREEN_ON` app-op permission (special access "Turn
+  → `dc01f7a`. Vivo: `content://com.vivo.permissionmanager.provider.permission/{control_locked_screen_action,start_bg_activity}` by `pkgname`, `currentstate` 0 = allowed (needs only a `<queries>` entry). Xiaomi: hidden `checkOpNoThrow` 10020 (show when locked) / 10021 (background start): note chat had these two swapped; MIUI uses 10020 for lock screen. All in try/catch → "unknown". Known states: Settings check rows, banner, every ring's log line. U: OemPermissionsTest (fake Vivo provider). Whether the Vivo really exposes the provider is in the owner's Copy log ("maker switches: …").
+- [x] S4. **TURN_SCREEN_ON.** Android 14+ added the `TURN_SCREEN_ON` app-op permission (special access "Turn
   screen on"); `wakeScreen()` currently gives up on 14+. Check whether declaring it + guiding the user to allow it
   makes the screen turn on reliably for the overlay route on the Vivo and on API 34/37 emulators. Only add it if it
   measurably helps; update `check-apk.sh` allow-list and `PLAY_POLICY.md` if added.
-- [ ] S5. **Ring path order when the screen is off**: post the full-screen notification first, then the direct
+  → `c0de54f`, `0046067`. Measured on API 34 + 37 with the full-screen alert and overlay blocked (like the Vivo): TURN_SCREEN_ON allowed → display turns on; denied → stays off; **in both cases the ring screen does not appear** (run 47075709322). The app op is off by default and Android has no public settings page for it. Not measurably helpful for the mission → **not added** to the app the owner installs (declared only in CI e2e builds for re-measuring). `wakeScreen()` uses it if it is ever allowed. Documented in RELIABILITY known limits.
+- [x] S5. **Ring path order when the screen is off**: post the full-screen notification first, then the direct
   start, keep the activity's `showWhenLocked`/`turnScreenOn`, and retry the direct start once the screen turns on
   (`ACTION_SCREEN_ON` receiver registered by RingService while ringing). Log each route with timestamps.
-- [ ] S6. e2e: screen-off + locked (PIN) ring on API 34 and 37 asserts RingActivity resumed while locked within 10 s.
+  → `878cbd2`, `0046067`. Order: ring notification with full-screen alert → direct start (always) → screen wake where allowed → retry on every `ACTION_SCREEN_ON` while ringing (receiver lives only during the ring). Each route logged with +ms since the ring started and screen/lock state. U: RingServiceTest.displayTurningOnBringsTheScreenBack. E: retry seen on API 37.
+- [x] S6. e2e: screen-off + locked (PIN) ring on API 34 and 37 asserts RingActivity resumed while locked within 10 s.
   Then add rows to `RELIABILITY.md`.
+  → `c0de54f`, `0046067`. Scenario `screenoff` (nightly on 37, and in "all"): PIN set, screen off → ring screen resumed over the lock screen within 10 s and screen check OK: passed on API 34 (1.1 s) and 37 (0.7 s), run 47075709322. RELIABILITY rows 41–43 added.
 - [ ] S7. When S1–S6 are green: **merge this branch to main** (owner gets `sunrex.apk` with all of Milestone 4),
   and put a short Vivo test list in Notes to chat: grant the two Vivo permissions, run the lock-the-phone self-test,
   then a real alarm with the screen off for 10+ minutes.
 
 ### 2026-12-03 [chat] Owner answered B8, C3, D3: do these after S1–S7, before the merge (S7)
 
-- [ ] O1. **B8 long-ring policy** (owner: "do whatever is best"; chat chose this, implement exactly):
+- [x] O1. **B8 long-ring policy** (owner: "do whatever is best"; chat chose this, implement exactly):
   - Rings continuously for **30 min**; never stops early because nobody touched it.
   - After 30 min unsolved: pause, then re-ring **5 min every 10 min** until solved, for up to **3 h** after the alarm time.
   - Screen dims to minimum brightness after **2 min** with no touch (sound keeps going); any touch restores it.
@@ -79,22 +85,26 @@ running in the background"); Oppo/Realme have similar.
   - Whenever the cycle ends without a solve (3 h or battery guard): post the "missed alarm" notice + log the reason.
   - Repeating alarms still arm their next day as normal. Snooze/"Still up?" rules unchanged.
   - Tests: unit tests for the cycle timing; e2e on the manual 60-min scenario asserts pause/re-ring timing.
-- [ ] O2. **applicationId = `spry.sunrex`** (owner's choice, final, can never change after the first Play upload).
+  → `d86eb8a`. `LongRing` (pure, unit-tested) driven by the 10 s ring watchdog: 30 min continuous, then pause/ring 5 min each until 3 h after the alarm; battery guard only after the first 30 min (so a 5%-battery alarm still rings fully; the e2e Doze run uses 5%); ends with the missed notice + log line. Screen dims to 1% after 2 min with no touch, touch restores. Ring wake lock covers the 3 h. U: LongRingTest; manual e2e `longring` asserts dim, pause and re-ring minutes (not run yet: 60+ emulator minutes, run it when minutes allow).
+- [x] O2. **applicationId = `spry.sunrex`** (owner's choice, final, can never change after the first Play upload).
   Change only `applicationId`; keep the Kotlin `namespace`/package `com.runes.sunrex` (renaming code packages
   adds risk for nothing). Do it now, with the merge, so testers never install the old id. Effects to handle and
   tell the owner in Notes to chat: it installs as a **new app** next to the old one, alarms must be re-entered,
   then he uninstalls the old Sunrex (and its alarms stop). Update `check-apk.sh`, e2e package names, docs, the
   release asset notes. Also update the Room/backup/direct-boot paths if anything hard-codes the package.
-- [ ] O3. **C3 Play upload key: owner said yes.** Rules: the key never goes into git or a log. Create it in a way
+  → `ab8221c`. applicationId `spry.sunrex`, code package unchanged. Nothing in Room/backup/direct boot hard-codes the package; ring task affinity, check-apk allow-list, e2e component names, docs updated. The e2e upgrade test skips while the published APK still has the old id.
+- [x] O3. **C3 Play upload key: owner said yes.** Rules: the key never goes into git or a log. Create it in a way
   the owner can do from his phone, e.g. a manual `workflow_dispatch` job that generates the upload keystore and
   delivers it once as an **encrypted** artifact (password from a secret the owner sets first), then a second step
   where the owner adds `UPLOAD_KEYSTORE_B64` + passwords as repo secrets. Write the exact phone steps in Notes to
   chat, including backing up the file + passwords in two places (Drive + another), and enrolling in Play App
   Signing on first upload. Release builds for Play: `.aab` signed with the upload key; the sideload `sunrex.apk`
   can keep the fixed test key. If GitHub limits make this impossible, say so and propose the simplest safe way.
-- [ ] O4. **D3 Firebase: owner said yes.** He does the console steps himself (already listed in Notes to chat).
+  → `5d51409`. `.github/workflows/play.yml`: `create-key` (manual, once) and `bundle` (manual + every push to main). Phone steps in Notes to chat. Skips green without secrets. Fully possible with GitHub; only limit: the owner has to paste the key text into a secret himself (Actions can't write secrets with its own token).
+- [x] O4. **D3 Firebase: owner said yes.** He does the console steps himself (already listed in Notes to chat).
   Prepare the weekly Test Lab workflow now so it only needs the two secrets; it must skip cleanly (not fail) while
   the secrets are missing.
+  → `4d730a5`. `.github/workflows/testlab.yml`: weekly (Wed) + manual robo run of the release APK on a Samsung, a Xiaomi/Redmi and the oldest phone Test Lab has (it lists no RAM). Skips green without `FIREBASE_SA_JSON` + `FIREBASE_PROJECT`. Can only be started once it is on main.
 
 C5 (AGP 9) stays in January.
 
