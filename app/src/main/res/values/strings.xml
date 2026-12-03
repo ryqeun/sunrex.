@@ -186,4 +186,7 @@
     <string name="label_test">Test alarm</string>
     <string name="label_wake_ring">Back to sleep? Nope.</string>
     <string name="touch_obscured">Another app is covering the alarm, so taps are blocked. Turn off any screen filter or floating bubble, then solve the mission.</string>
+    <string name="report_problem">Report a problem</string>
+    <string name="report_subject">Sunrex problem report (%1$s)</string>
+    <string name="report_intro">What happened (and when)? Write it here. Sunrex\'s log is below; it holds alarm times and phone settings, nothing else.</string>
 </resources>

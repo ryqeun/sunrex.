@@ -135,6 +135,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                             context.getSystemService(ClipboardManager::class.java)
                                 .setPrimaryClip(ClipData.newPlainText("Sunrex log", log))
                         }) { Text(stringResource(R.string.copy_log)) }
+                        OutlinedButton(onClick = {
+                            runCatching { context.startActivity(ReportProblem.intent(context, log)) }
+                        }) { Text(stringResource(R.string.report_problem)) }
                         Text(log.lines().takeLast(40).joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                     }
                 }
