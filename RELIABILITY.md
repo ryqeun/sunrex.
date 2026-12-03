@@ -55,6 +55,7 @@ Vivo V2453A (Android 16) via the event log.
 | 45 | Phone clock changed during a ring (to end the 3 h cycle early) | — | Ring cycle counted on the monotonic clock, not the wall clock | U |
 | 46 | Reboot or force-stop during an unsolved ring | Ring in progress kept in device-protected storage until solved, snoozed or ended | Rings again on boot (before first unlock too) or on the next app start, if within 3 h of the alarm time | U, E (`resume`: force-stop then reboot mid-ring) |
 | 47 | Another app's overlay answers the sums (tapjacking) | Touches arriving through another app's window | Dropped; the user is told once per ring to turn off the screen filter or bubble | U |
+| 48 | Alarm rings within a minute or two of a reboot (Android 15+) | Android refuses to start a media-playback foreground service from the boot broadcast window | Ring service starts as system-exempted instead (allowed for exact-alarm apps); logged | U, E |
 
 ## Escape routes while ringing (H1 audit, 2026-12-03)
 

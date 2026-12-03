@@ -21,6 +21,11 @@ so phones with aggressive battery managers don't freeze or kill the alarm app be
 use this type. It plays nothing and does no work; it only keeps the process eligible to ring.
 **User impact if stopped:** On some phones (Vivo, Xiaomi, Oppo and others) the alarm may not ring.
 
+### `systemExempted` (RingService, fallback only)
+**What it does:** The same ring as above. Android 15+ refuses a `mediaPlayback` service started in the first moments
+after a reboot; an alarm due then (or a ring cut off by the reboot) starts as `systemExempted` instead, so it still rings.
+**User impact if stopped:** An alarm right after a reboot would not ring.
+
 ## Special permissions
 
 ### `USE_EXACT_ALARM`
