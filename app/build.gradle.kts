@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 android {
@@ -79,7 +80,8 @@ android {
 }
 
 // Room writes every database version's schema here; committed, and CI fails if a build changes it (C4).
-ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+// The Room Gradle plugin, not a ksp arg: with the arg, debug and release builds wrote the same file at once.
+room { schemaDirectory("$projectDir/schemas") }
 
 dependencies {
     implementation(platform(libs.compose.bom))
