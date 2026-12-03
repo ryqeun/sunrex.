@@ -276,13 +276,13 @@ scenario_longring() { # manual only (B8): one unsolved 60-min ring; CPU, wake lo
   local start; start=$(date +%s)
   until_min() { local w=$(( start + $1 * 60 - $(date +%s) )); [ "$w" -gt 0 ] && sleep "$w"; }
   dimmed() { adb shell dumpsys window windows | grep -A40 RingActivity | grep -qE 'sbrt=0\.01'; }
-  for m in 3 10 20 29 32 37 42 47 60; do
+  for m in 3 10 20 29 32 37 42 47 62; do # 62, not 60: 60:00 is the edge of the 60–65 pause
     until_min $m
     log "  minute $m: ringing=$(ringing && echo yes || echo NO) sound=$(sound_on && echo yes || echo no) app CPU $(( ($(cpu) - t0) / tk ))s total, $(adb shell dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+' | tr -d '\r')"
     case $m in
       3) check "screen dimmed after 2 min without a touch" dimmed ;;
       29|37|47) check "minute $m: sound on" sound_on ;;
-      32|42|60) check "minute $m: paused (silent, mission still up)" sh -c "! adb shell dumpsys audio | grep 'state:started' | grep -qE 'USAGE_ALARM|usage=4 '" && check "minute $m: ring not ended" ringing ;;
+      32|42|62) check "minute $m: paused (silent, mission still up)" sh -c "! adb shell dumpsys audio | grep 'state:started' | grep -qE 'USAGE_ALARM|usage=4 '" && check "minute $m: ring not ended" ringing ;;
     esac
   done
   check "long-ring pause logged" evlog_has "long ring: unsolved for 30 min, sound paused"
