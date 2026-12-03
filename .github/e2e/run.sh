@@ -26,6 +26,8 @@ scenario_flow() {
   check "alarm sound playing" wait_for 10 sound_on
   check "mission screen on top" wait_for 15 ring_screen_top
   shot "ringing"
+  check "latency: sound within 5 s of alarm time" latency_ok "sound started" 5000
+  check "latency: screen within 10 s of alarm time" latency_ok "ring screen shown" 10000
   log "-- F21: mission progress survives rotation, dark mode and background process death --"
   check "first sum solved" solve 1
   adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
@@ -77,6 +79,8 @@ scenario_doze() {
   check "rings in Doze + saver" wait_for 200 ringing
   check "sound playing (Doze)" wait_for 10 sound_on
   check "mission screen on top (Doze)" wait_for 20 ring_screen_top
+  check "latency: sound within 5 s (Doze)" latency_ok "sound started" 5000
+  check "latency: screen within 10 s (Doze)" latency_ok "ring screen shown" 10000
   shot "doze-ringing"
   check "mission solved (Doze)" solve 3
   check "quiet after mission (Doze)" wait_for 10 quiet
@@ -168,6 +172,8 @@ scenario_overlay() {
   home; set_clock 0629 50 # screen stays on and unlocked: full-screen alerts only show as a heads-up here
   check "rings (screen on, other app)" wait_for 60 ringing
   check "mission screen opened directly" wait_for 15 ring_screen_top
+  check "latency: sound within 5 s (overlay)" latency_ok "sound started" 5000
+  check "latency: screen within 10 s (overlay)" latency_ok "ring screen shown" 10000
   check "log: screen routes recorded" evlog_has "screen routes:"
   check "mission solved (overlay)" solve 3
   check "quiet (overlay)" wait_for 10 quiet

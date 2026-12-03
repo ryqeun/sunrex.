@@ -74,6 +74,11 @@ class RingActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        val serial = RingState.serial.value
+        if (RingState.ringing.value && RingState.dueAt > 0 && RingState.screenLoggedFor != serial) {
+            RingState.screenLoggedFor = serial
+            EventLog.add(this, "latency: ring screen shown ${System.currentTimeMillis() - RingState.dueAt}ms after the alarm time")
+        }
         // Opened by the alarm or the fallback notification: start the sound once per alarm.
         val id = intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0)
         val at = intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0)

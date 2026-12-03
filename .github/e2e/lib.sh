@@ -92,3 +92,7 @@ for m in re.finditer(r"<node [^>]*>", xml):
   [ -n "$bad" ] && { log "  a11y issues on $1:"; echo "$bad"; }
   [ -z "$bad" ]
 }
+latency_ok() { # latency_ok "sound started|ring screen shown" MAX_MS: newest matching event log line is within budget
+  local ms; ms=$(evlog | grep "latency: $1" | tail -1 | grep -oE '[-0-9]+ms' | tr -d 'ms')
+  log "  latency $1: ${ms:-none} ms (budget $2)"; [ -n "$ms" ] && [ "$ms" -le "$2" ]
+}

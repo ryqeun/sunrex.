@@ -10,6 +10,12 @@ object RingState {
     var sound: String = ""
     var snooze: Snooze = Snooze.NONE
 
+    /** When the current alarm was due (epoch ms), for the latency lines in the event log. */
+    @Volatile var dueAt = 0L
+
+    /** Serial of the ring whose screen latency was already logged. */
+    @Volatile var screenLoggedFor = -1
+
     /** Bumped for every new ring, so the mission screen starts fresh for a queued alarm. */
     val serial = MutableStateFlow(0)
 

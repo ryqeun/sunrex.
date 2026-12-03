@@ -128,6 +128,7 @@ class RingService : Service() {
         EventLog.add(this, "ringing #$id")
         RingState.label.value = label
         RingState.alarmId = id
+        RingState.dueAt = at
         RingState.sound = sound.orEmpty()
         RingState.snooze = Snooze.from(intent)
         RingState.dismissing = false
@@ -146,6 +147,7 @@ class RingService : Service() {
             handler.postDelayed(watchdog, WATCHDOG_MS)
         }
         startSound()
+        if (at > 0) EventLog.add(this, "latency: sound started ${System.currentTimeMillis() - at}ms after the alarm time")
         scope.launch { scheduleNext(id) }
     }
 
