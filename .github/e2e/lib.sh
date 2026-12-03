@@ -36,7 +36,8 @@ ring_diag() { # why the ring screen isn't on top: activity, power, notification 
 ring_screen_top() { adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1 | grep -q 'RingActivity'; }
 hook() { local a=$1; shift; adb shell am broadcast -n $P/.E2eHooks -a com.runes.sunrex.e2e.$a "$@" >/dev/null; sleep 2; }
 armed() { adb shell dumpsys alarm | grep -q 'com.runes.sunrex.RING'; }
-evlog() { adb shell run-as $P cat /data/user_de/0/$P/files/events.log 2>/dev/null; adb shell run-as $P cat files/events.log 2>/dev/null; }
+# run-as needs a debuggable APK; the release APK is read as root (emulators allow adb root).
+evlog() { adb shell "run-as $P cat /data/user_de/0/$P/files/events.log 2>/dev/null || cat /data/user_de/0/$P/files/events.log 2>/dev/null"; }
 evlog_has() { evlog | grep -q "$1"; }
 screen_off() { adb shell input keyevent KEYCODE_SLEEP; sleep 1; }
 screen_on() { adb shell input keyevent KEYCODE_WAKEUP; sleep 1; }

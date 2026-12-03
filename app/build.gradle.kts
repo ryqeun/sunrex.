@@ -15,7 +15,8 @@ android {
         targetSdk = 37
         // Each Actions build gets a higher versionCode, so new APKs always install over old ones.
         val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionCode = run
+        // VERSION_CODE overrides it for CI-only emulator builds, which must install over any published APK.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: run
         versionName = "0.3.$run"
     }
 
@@ -30,11 +31,29 @@ android {
     }
 
     buildTypes {
+        // The APK the owner runs every morning: shrunk with R8, not debuggable. Same fixed key as debug, so it
+        // installs over the debug APK without losing alarms. Play uses a separate upload key (RELIABILITY.md).
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+        }
         // CI-only build for emulator tests: debug + an adb test hook. Never shipped to the phone.
         create("e2e") {
             initWith(getByName("debug"))
             matchingFallbacks += listOf("debug")
         }
+        // CI-only: the release build (R8 and all) plus the adb test hook, so e2e tests what the owner installs.
+        create("e2eRelease") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+        }
+    }
+
+    sourceSets {
+        getByName("e2e").java.srcDir("src/e2eShared/java")
+        getByName("e2eRelease").java.srcDir("src/e2eShared/java")
     }
 
     buildFeatures { compose = true }

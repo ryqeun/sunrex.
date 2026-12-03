@@ -7,4 +7,4 @@ get ktlint.jar https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/1.
 get detekt.jar https://repo1.maven.org/maven2/io/gitlab/arturbosch/detekt/detekt-cli/1.23.8/detekt-cli-1.23.8-all.jar 3afe89a11120303c73c9bdda3d8fe558dd9070a6937d27819ddc04b275381245
 cd ..
 java -jar .lint-tools/ktlint.jar "app/src/**/*.kt" "*.kts" "app/*.kts"
-java -jar .lint-tools/detekt.jar --input app/src/main/java,app/src/e2e/java --config config/detekt.yml --build-upon-default-config
+java -jar .lint-tools/detekt.jar --input app/src/main/java,app/src/e2e/java,app/src/e2eShared/java,app/src/e2eRelease/java --config config/detekt.yml --build-upon-default-config

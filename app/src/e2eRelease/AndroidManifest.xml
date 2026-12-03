@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CI-only (e2eRelease = minified release + this adb hook): lets the emulator tests drive the shrunk app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".E2eHooks"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.runes.sunrex.e2e.ADD" />
+                <action android:name="com.runes.sunrex.e2e.CLEAR" />
+                <action android:name="com.runes.sunrex.e2e.DUMP_HEAP" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

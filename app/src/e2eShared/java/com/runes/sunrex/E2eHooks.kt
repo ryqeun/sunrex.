@@ -13,10 +13,9 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import leakcanary.LeakCanary
 
 /**
- * CI-only adb hook (e2e build type). Examples:
+ * CI-only adb hook (e2e and e2eRelease build types, never in the shipped APKs). Examples:
  *   am broadcast -n com.runes.sunrex/.E2eHooks -a com.runes.sunrex.e2e.ADD --ei inMinutes 2
  *   am broadcast -n com.runes.sunrex/.E2eHooks -a com.runes.sunrex.e2e.ADD --ei hour 7 --ei minute 10 --ei days 127 --ei snooze 1
  */
@@ -52,8 +51,7 @@ class E2eHooks : BroadcastReceiver() {
                     }
 
                     "com.runes.sunrex.e2e.DUMP_HEAP" -> {
-                        LeakCanary.config = LeakCanary.config.copy(dumpHeap = true)
-                        LeakCanary.dumpHeap()
+                        E2eLeaks.dumpHeap()
                     }
 
                     "com.runes.sunrex.e2e.CLEAR" -> {

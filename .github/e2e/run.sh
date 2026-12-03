@@ -3,8 +3,25 @@
 cd "$(dirname "$0")/../.." || exit 1
 source .github/e2e/lib.sh
 APK=$1
+VARIANT=${VARIANT:-debug}
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 adb root >/dev/null; sleep 3
+
+# C2: the published APK (what the owner has) -> alarm set in the UI -> this build installed over it -> still armed.
+if [ -f "${OLD_APK:-}" ] && { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" upgrade "* ]]; }; then
+  log "== C2: upgrade from the published APK keeps alarms armed =="
+  check "published APK installs" adb install "$OLD_APK"
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  open_app
+  tap_desc "Add alarm"; sleep 2
+  check "alarm saved in the published app" tap_text "Save"; sleep 2
+  check "published app armed the alarm" wait_for 10 armed
+  check "new build installs over it" adb install -r "$APK"
+  check "alarm still armed after the upgrade (no app open)" wait_for 30 armed
+  open_app
+  check "alarm still listed after the upgrade" no_text "Bold of you to trust your body clock"
+  hook CLEAR
+fi
 adb install -r "$APK" >/dev/null || exit 1
 [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 if [ "$API" -ge 34 ]; then
@@ -13,7 +30,7 @@ if [ "$API" -ge 34 ]; then
   adb shell appops set $P USE_FULL_SCREEN_INTENT allow
 fi
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow # like a user who granted "Display over other apps" in setup
-log "API $API"
+log "API $API, $VARIANT APK"
 
 scenario_flow() {
   log "== A1: create alarm in the UI -> it fires -> sound -> mission -> Still up? =="
@@ -251,7 +268,8 @@ wait_for 10 has_text "Rings in"; t1=$(adb shell date +%s%3N | tr -d '\r')
 log "open app -> alarm saved: $((t1 - t0)) ms (includes uiautomator overhead of ~1-2 s per step)"
 hook CLEAR
 
-# Leak check: one heap dump + analysis after all scenarios (LeakCanary, e2e build only).
+# Leak check: one heap dump + analysis after all scenarios (LeakCanary and StrictMode: debug e2e build only).
+if [ "$VARIANT" = debug ]; then
 open_app; adb logcat -c; hook DUMP_HEAP; sleep 60
 LEAKS=$(adb logcat -d -s LeakCanary | grep -oE '[0-9]+ APPLICATION LEAKS' | head -1)
 log "LeakCanary: ${LEAKS:-no analysis result}"
@@ -259,6 +277,7 @@ check "no app memory leaks" sh -c "echo '${LEAKS:-0 APPLICATION LEAKS}' | grep -
 adb logcat -d -s LeakCanary | grep -A25 'APPLICATION LEAKS' | head -60
 log "StrictMode violations from Sunrex code: $(adb logcat -d | grep -A12 'StrictMode policy violation' | grep -c 'at com.runes.sunrex')"
 adb logcat -d | grep -A12 'StrictMode policy violation' | grep -B12 'at com.runes.sunrex' | grep -E 'violation|at com.runes' | sort | uniq -c | sort -rn | head -20
+fi # debug
 fi # extras
 log "== done: $FAILS failed check(s) =="
 adb logcat -d -b crash | head -40

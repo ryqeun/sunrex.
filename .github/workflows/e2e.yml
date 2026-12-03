@@ -7,31 +7,47 @@ on:
       apis:
         description: "API levels (JSON list)"
         default: '[26, 34, "37.0"]'
+      variant:
+        description: "APK: release (R8, what the owner runs), debug (LeakCanary + StrictMode) or both"
+        default: release
       scenarios:
-        description: "Scenarios: all, or any of flow overlay two doze reboot extras longring (60 min, manual only)"
+        description: "Scenarios: all, or any of upgrade flow overlay two doze reboot extras longring (60 min, manual only)"
         default: all
   schedule:
     - cron: "23 21 * * 1-6" # nightly: newest API only (37.0; Android now names platforms with a minor version)
     - cron: "23 21 * * 0"   # weekly: all API levels
 
+permissions:
+  contents: read # download the published APK for the upgrade test
+
 jobs:
   build:
     runs-on: ubuntu-latest
     outputs:
-      apis: ${{ steps.m.outputs.apis }}
+      runs: ${{ steps.m.outputs.runs }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew assembleE2e
+      # Higher than any published versionCode, so the upgrade test can install over the "latest" APK.
+      - run: ./gradlew assembleE2e assembleE2eRelease
+        env: { VERSION_CODE: "2000000000" }
+      - run: |
+          mkdir apks && cp app/build/outputs/apk/e2e/app-e2e.apk apks/debug.apk
+          cp app/build/outputs/apk/e2eRelease/app-e2eRelease.apk apks/release.apk
+          gh release download latest -p sunrex-debug.apk -O apks/published.apk || echo "no published APK yet"
+        env: { GH_TOKEN: "${{ github.token }}" }
       - uses: actions/upload-artifact@v4
-        with: { name: e2e-apk, path: app/build/outputs/apk/e2e/app-e2e.apk }
-      - id: m
+        with: { name: e2e-apk, path: apks/ }
+      - id: m # matrix: nightly = release APK on the newest API; weekly = release on all three + debug (leaks) on 34
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo 'apis=${{ inputs.apis }}' >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "23 21 * * 0" ]; then echo 'apis=[26, 34, "37.0"]' >> "$GITHUB_OUTPUT"
-          else echo 'apis=["37.0"]' >> "$GITHUB_OUTPUT"; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            runs=$(python3 -c 'import json,sys; a=json.loads(sys.argv[1]); v=sys.argv[2]; vs=["release","debug"] if v=="both" else [v]; print(json.dumps([{"api":x,"variant":y} for y in vs for x in a]))' '${{ inputs.apis }}' '${{ inputs.variant }}')
+          elif [ "${{ github.event.schedule }}" = "23 21 * * 0" ]; then
+            runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug"}]'
+          else runs='[{"api":"37.0","variant":"release"}]'; fi
+          echo "runs=$runs" >> "$GITHUB_OUTPUT"
 
   emulator:
     needs: build
@@ -40,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ${{ fromJSON(needs.build.outputs.apis) }}
+        include: ${{ fromJSON(needs.build.outputs.runs) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -55,7 +71,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_5
-          script: SCENARIOS="${{ inputs.scenarios || 'all' }}" bash .github/e2e/run.sh app-e2e.apk
+          script: SCENARIOS="${{ inputs.scenarios || 'all' }}" VARIANT=${{ matrix.variant }} OLD_APK=published.apk bash .github/e2e/run.sh ${{ matrix.variant }}.apk
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "e2e-shots-api${{ matrix.api }}", path: shots/ }
+        with: { name: "e2e-shots-api${{ matrix.api }}-${{ matrix.variant }}", path: shots/ }
