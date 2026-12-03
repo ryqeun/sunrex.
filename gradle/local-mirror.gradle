@@ -1,0 +1,35 @@
+// CORE-1: local cloud-session test loop only. CI never uses this file.
+// Maven Central (repo.maven.apache.org) answers HTTP 429 to cloud sessions; Google's official mirror of
+// Maven Central serves the same artifacts. Use it explicitly:
+//   ./gradlew --init-script gradle/local-mirror.gradle testDebugUnitTest
+// It also points Robolectric's android-all download at the mirror.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def swap = { RepositoryHandler repos ->
+    repos.withType(MavenArtifactRepository).configureEach { r ->
+        def u = r.url.toString()
+        if (u.contains('repo.maven.apache.org') || u.contains('repo1.maven.org')) {
+            r.url = mirror
+        }
+    }
+}
+beforeSettings { s ->
+    swap(s.pluginManagement.repositories)
+    swap(s.dependencyResolutionManagement.repositories)
+    swap(s.buildscript.repositories)
+}
+settingsEvaluated { s ->
+    swap(s.pluginManagement.repositories)
+    swap(s.dependencyResolutionManagement.repositories)
+    // The Gradle plugin portal redirects many jars to Maven Central: ask the mirror first.
+    def repos = s.pluginManagement.repositories
+    def first = repos.maven { url = mirror; name = 'mavenCentralMirror' }
+    repos.remove(first)
+    repos.addFirst(first)
+}
+allprojects {
+    buildscript { swap(repositories) }
+    swap(repositories)
+    tasks.withType(Test).configureEach {
+        systemProperty 'robolectric.dependency.repo.url', mirror
+    }
+}
