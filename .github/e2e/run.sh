@@ -394,6 +394,17 @@ scenario_resume() { # H2: an unsolved ring cut off by force-stop, then by a rebo
   fi
   check "log: overlay still allowed after boot" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | sed -n '/RESUMING unsolved ring .* after [A-Z_]*BOOT/,\$p' | grep -q 'display over apps off'"
   check "mission screen on top after resume" wait_for 30 ring_screen_top
+  # CORE-2: run 47162368396 (API 34): the ring screen came back by itself after boot but drew black (no sums in the
+  # UI tree) while the emulator's GPU logged "invalid color buffer". Collect evidence, then do what a user would:
+  # power off and on. NOTE if only that helps (emulator rendering), FAIL below if the mission never draws.
+  if ! wait_for 20 has_sum; then
+    note "mission drawn right after a resume at boot" false || true
+    log "  ui: $(ui | head -c 600)"
+    adb shell dumpsys window windows | grep -E 'Window #|mHasSurface|isOnScreen|mDrawState' | grep -A3 RingActivity | head -12
+    adb logcat -d | grep -iE 'RingActivity|OpenGLRenderer|HWUI|EGL|SurfaceFlinger.*sunrex' | tail -20
+    screen_off; sleep 3; screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+    wait_for 10 ring_screen_top || open_app
+  fi
   check "mission solved after resume" solve_rest
   check "quiet after mission (resume)" wait_for 10 quiet
   open_app
