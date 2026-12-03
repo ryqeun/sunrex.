@@ -33,28 +33,31 @@ private data class Step(
 private val lockInRecents = Step(R.string.guide_lock_recents)
 private fun appInfo(@StringRes text: Int) = Step(text, R.string.app_info, Permissions::openAppInfo)
 private fun opener(@StringRes text: Int) = Step(text, R.string.open, Permissions::openAutostartSetting)
+private fun lockScreen(@StringRes text: Int) = Step(text, R.string.open, Permissions::openAppPermissions, screen = true)
+private val overlay = Step(R.string.guide_overlay, R.string.open, Permissions::openOverlaySetting, screen = true)
 
 /** Steps per brand (brand name is null for "your phone"). Menu names drift, so each step says what to look for. */
 private fun stepsFor(brand: String): Pair<String?, List<Step>> = when (brand) {
     "vivo", "iqoo" -> "Vivo" to listOf(
         opener(R.string.guide_vivo_power),
         appInfo(R.string.guide_vivo_autostart),
-        appInfo(R.string.guide_vivo_lockscreen).copy(screen = true),
-        Step(R.string.guide_overlay, R.string.open, Permissions::openOverlaySetting, screen = true),
+        lockScreen(R.string.guide_vivo_lockscreen),
+        overlay,
         lockInRecents
     )
 
     "xiaomi", "redmi", "poco" -> "Xiaomi" to listOf(
         opener(R.string.guide_xiaomi_autostart),
         appInfo(R.string.guide_xiaomi_saver),
-        appInfo(R.string.guide_xiaomi_popups).copy(screen = true),
+        lockScreen(R.string.guide_xiaomi_popups),
+        overlay,
         lockInRecents
     )
 
     "samsung" -> "Samsung" to listOf(appInfo(R.string.guide_samsung_battery), Step(R.string.guide_samsung_sleeping))
 
     "oppo", "realme", "oneplus" -> brand.replaceFirstChar { it.uppercase() } to
-        listOf(appInfo(R.string.guide_oppo_battery), opener(R.string.guide_oppo_autolaunch), lockInRecents)
+        listOf(appInfo(R.string.guide_oppo_battery), opener(R.string.guide_oppo_autolaunch), lockScreen(R.string.guide_oppo_lockscreen), overlay, lockInRecents)
 
     "tecno", "infinix", "itel" -> brand.replaceFirstChar { it.uppercase() } to
         listOf(opener(R.string.guide_tecno_autostart), appInfo(R.string.guide_tecno_battery), lockInRecents)

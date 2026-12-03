@@ -82,6 +82,28 @@ object Permissions {
         if (!opened) open(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg(c)))
     }
 
+    /**
+     * S2: the phone maker's own per-app permission page (Vivo "Display on lock screen" / "Background pop-ups",
+     * Xiaomi "Show on Lock screen" / "Display pop-up windows…"). Known screens tried in order, else App info.
+     */
+    fun openAppPermissions(c: Context) {
+        val p = c.packageName
+        val pages = listOf(
+            Intent().setClassName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.SoftPermissionDetailActivity")
+                .putExtra("packagename", p),
+            Intent().setClassName("com.iqoo.secure", "com.iqoo.secure.safeguard.SoftPermissionDetailActivity").putExtra("packagename", p),
+            Intent("miui.intent.action.APP_PERM_EDITOR")
+                .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", p),
+            Intent("miui.intent.action.APP_PERM_EDITOR")
+                .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.AppPermissionsEditorActivity").putExtra("extra_pkgname", p),
+            Intent().setClassName("com.coloros.safecenter", "com.coloros.safecenter.permission.PermissionManagerActivity").putExtra("packageName", p),
+            Intent().setClassName("com.oplus.safecenter", "com.oplus.safecenter.permission.PermissionManagerActivity").putExtra("packageName", p)
+        )
+        val opened = pages.firstOrNull { open(c, it) }
+        com.runes.sunrex.alarm.EventLog.add(c, "permission page: ${opened?.component?.className ?: "none found, App info opened"}")
+        if (opened == null) openAppInfo(c)
+    }
+
     fun openAppInfo(c: Context) = open(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg(c)))
 
     fun openBatteryList(c: Context) = open(c, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))

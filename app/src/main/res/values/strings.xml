@@ -88,7 +88,7 @@
     <string name="setup_overlay_body">Some phones block alarm screens. "Display over other apps" lets Sunrex show the mission anyway.</string>
     <string name="check_overlay">Display over other apps</string>
     <string name="check_overlay_why">Lets the alarm screen appear even when your phone blocks full-screen alarms.</string>
-    <string name="guide_vivo_lockscreen">App info → Permissions → allow "Display on lock screen" and "Background pop-ups" (or "Pop-up windows").</string>
+    <string name="guide_vivo_lockscreen">In Sunrex\'s permissions (Single permission settings), allow \"Display on lock screen\" and \"Background pop-ups\".</string>
     <string name="guide_overlay">Allow "Display over other apps" for Sunrex.</string>
     <string name="setup_exact_title">Ring on the exact minute</string>
     <string name="setup_exact_body">Android lets alarms drift unless you allow exact alarms.</string>
@@ -111,7 +111,8 @@
     <string name="guide_vivo_autostart">App info → Autostart: on (if your phone shows it).</string>
     <string name="guide_xiaomi_autostart">Autostart: on for Sunrex.</string>
     <string name="guide_xiaomi_saver">App info → Battery saver → No restrictions.</string>
-    <string name="guide_xiaomi_popups">App info → Other permissions → allow \"Show on Lock screen\" and \"Display pop-up windows while running in the background\".</string>
+    <string name="guide_xiaomi_popups">In Other permissions, allow \"Show on Lock screen\" and \"Display pop-up windows while running in the background\".</string>
+    <string name="guide_oppo_lockscreen">In Sunrex\'s permissions, allow \"Display on lock screen\" and \"Floating windows\" (names vary: look for lock screen and pop-up).</string>
     <string name="guide_samsung_battery">App info → Battery → Unrestricted.</string>
     <string name="guide_samsung_sleeping">Settings → Battery → Background usage limits: Sunrex must not be in Sleeping or Deep sleeping apps. Add it to Never sleeping apps.</string>
     <string name="guide_oppo_battery">App info → Battery → allow background activity and auto launch.</string>
