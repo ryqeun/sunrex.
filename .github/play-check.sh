@@ -35,6 +35,7 @@ for so in pathlib.Path(sys.argv[1]).rglob("*.so"):
 for x in bad: print(f"::error::not 16 KB aligned: {x}")
 sys.exit(1 if bad else 0)
 PY
+  echo "16 KB page size: checked $(echo "$libs" | wc -l) native libraries: $(echo $libs)"
 fi
 
 # 3. Every foreground-service type and special permission must have its Play declaration text in docs/PLAY_POLICY.md.
