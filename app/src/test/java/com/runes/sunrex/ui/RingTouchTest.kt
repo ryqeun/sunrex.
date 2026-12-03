@@ -25,8 +25,14 @@ class RingTouchTest {
     fun obscuredTouchIsDroppedAndExplained() {
         RingState.ringing.value = true
         val a = Robolectric.buildActivity(RingActivity::class.java).setup().get()
-        val ev = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 10f, 10f, 0)
-        MotionEvent::class.java.getMethod("setFlags", Int::class.javaPrimitiveType).invoke(ev, MotionEvent.FLAG_WINDOW_IS_OBSCURED)
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0 })
+        val coords = arrayOf(
+            MotionEvent.PointerCoords().apply {
+                x = 10f
+                y = 10f
+            }
+        )
+        val ev = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 1, props, coords, 0, 0, 1f, 1f, 0, 0, 0, MotionEvent.FLAG_WINDOW_IS_OBSCURED)
         assertTrue(a.dispatchTouchEvent(ev))
         assertTrue((1..100).any { EventLog.read(a).contains("touch blocked") || false.also { Thread.sleep(20) } })
     }

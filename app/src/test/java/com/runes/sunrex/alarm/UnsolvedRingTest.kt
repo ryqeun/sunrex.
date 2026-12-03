@@ -57,12 +57,14 @@ class UnsolvedRingTest {
     fun solvedRingIsForgottenKilledRingIsKept() {
         val now = System.currentTimeMillis()
         val solved = Robolectric.buildService(RingService::class.java, ring(6, now)).create().startCommand(0, 1)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
         RingState.dismissing = true
         solved.destroy()
         RingState.ringing.value = false
         assertFalse(UnsolvedRing.resume(context, "app start"))
 
         val killed = Robolectric.buildService(RingService::class.java, ring(7, now)).create().startCommand(0, 1)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
         RingState.dismissing = false
         killed.destroy() // like a force-stop: the record stays
         RingState.ringing.value = false
