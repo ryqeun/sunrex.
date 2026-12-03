@@ -107,7 +107,6 @@ class RingService : Service() {
 
             at / 60_000 == currentAt / 60_000 -> { // same minute: one ring, one mission
                 RingLog.markStarted(this, id, at)
-                UnsolvedRing.save(this, intent) // H2: resumes after a reboot or force-stop until solved
                 EventLog.add(this, "merged #$id into the current ring (same minute)")
                 scope.launch { scheduleNext(id) }
             }
@@ -142,6 +141,7 @@ class RingService : Service() {
         paused = false
         if (!restarted) RingStats.rang(this, id, at, System.currentTimeMillis() - at)
         RingLog.markStarted(this, id, at)
+        UnsolvedRing.save(this, intent) // H2: resumes after a reboot or force-stop until solved
         EventLog.add(this, "ringing #$id")
         RingState.label.value = label
         RingState.alarmId = id
