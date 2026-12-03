@@ -48,12 +48,9 @@ log "API $API, $VARIANT APK"
 harden() {
   [ -n "${AUDIO_HARDENING:-}" ] || return 0
   [ "$API" -ge 37 ] || { log "  audio hardening: needs API 37+, skipped on $API"; return 0; }
-  log "  hardening override before: $(adb shell dumpsys audio 2>/dev/null | grep -i 'mHardeningOverride' | tr -d '\r' | head -1)"
+  # API 37 emulator (2026-12-04, runs 47217980003/47219670465/47221251376): the audio service has no shell commands (`cmd -l` omits it, even
+  # as root; `dumpsys audio` works), so set-enable-hardening is a no-op there and mHardeningOverride stays 0. Rows 49-50 need a real phone.
   log "  cmd -l has audio: $(adb shell cmd -l 2>&1 | tr -d '\r' | grep -xE 'audio' || echo no)"
-  log "  cmd audio -h: $(adb shell cmd audio -h 2>&1 | tr -d '\r' | tr '\n' '|' | head -c 1500)"
-  log "  adb root: $(adb root 2>&1 | tr -d '\r' | head -1)"; sleep 3; adb wait-for-device
-  log "  cmd audio help as root: $(adb shell cmd audio help 2>&1 | tr -d '\r' | tr '\n' '|' | head -c 1500)"
-  log "  cmd audio help (hardening): $(adb shell cmd audio help 2>&1 | grep -iA2 'harden' | tr -d '\r' | tr '\n' '|' | head -c 400)"
   log "  audio hardening $AUDIO_HARDENING: $(adb shell cmd audio set-enable-hardening "$AUDIO_HARDENING" 2>&1 | tr -d '\r' | head -c 200)"
   log "  dumpsys audio hardening lines: $(adb shell dumpsys audio 2>/dev/null | grep -iE 'harden' | tr -d '\r' | head -5 | tr '\n' '|')"
   # Android only counts the mode as on if the override changes; say so plainly instead of passing silently.

@@ -23,7 +23,7 @@ _Last updated 2026-12-04 (overnight CORE run, CORE-6…9) by [code]_
   schedules only run from main. Full e2e, soak, idle, longring and hardening all green on it (run IDs in CORE-7).
 - **Branch `core-agp9`** = AGP 9.5.3 stack + `claude/core-night` + the e2e source-set fix. Full e2e same as main on
   26/34/37, `full=true` build green. **Ready to merge** after `claude/core-night`.
-- **Untested:** row 51 (memory limiter); rows 49–50 only on the emulator and the test mode may not have been applied;
+- **Untested:** row 51 (memory limiter); rows 49–50 test mode (`enable`/`throw`) **can't be switched on on the emulator** (no `cmd audio` there), only default Android 17 enforcement is proven: needs a real Android 17 phone;
   G2 soak's time-zone/DST legs (shell `date` prints UTC; the time-zone switch is read from a prop, not proven real).
 - **Owner to do:** delete the artifact `sunrex-upload-key-ENCRYPTED` (run 47174858231) now; merge both branches; Vivo
   check below is unchanged from the last note (nothing new in the ring path); I2 Play service account; Firebase
@@ -61,8 +61,7 @@ Standard `ubuntu-latest` runners only (larger runners are billed even on public 
   (new `hardening` input, `70aa19b`/`f83b182`): `enable` 47194290302 and `throw` 47194294950, flow + resume + reboot
   on API 37: 44/0 each, sound on after kill -9, after the boot resume and before first unlock, player `mutedState:none`,
   no `AudioHardening` line for Sunrex, no crash in `throw`. Caveat: `dumpsys audio` showed `mHardeningOverride=0`
-  after the command, so it's not proven the emulator applied the test mode (another session is checking that,
-  `37723f6`). Row 51 (memory limiter) **not tested**. **`full=true` on main** 47190470715: green (it republished
+  after the command, so it's not proven the emulator applied the test mode → checked: it was **not** applied (see the 2026-12-04 second [code] note). Row 51 (memory limiter) **not tested**. **`full=true` on main** 47190470715: green (it republished
   "latest" from the same main commit, now with `sunrex-debug.apk` too).
 - [x] CORE-8. **`core-agp9`:** full e2e on it (all scenarios, API 26/34/37) + one `full=true` build. If all green,
   say so in Notes; chat merges it. If anything differs from main's results, find out why before merging.
@@ -469,6 +468,17 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-04 [code] **Second overnight session: rows 49–50 test mode is not testable on the emulator.**
+  Three API 37 `flow` + `hardening=enable` runs with probes (47217980003, 47219670465, 47221251376, all 0 FAIL): the
+  emulator's audio service has **no shell commands** (`cmd -l` doesn't list it, even as root; `cmd audio -h` prints
+  nothing), so `set-enable-hardening` did nothing and `mHardeningOverride` stayed 0 in every hardening run, including
+  47194290302/47194294950. Proven: rings unmuted under Android 17's **default** enforcement (flags on). Not proven:
+  the strict test mode. The e2e now prints a WARNING when the mode didn't turn on (no silent pass). RELIABILITY 49–50
+  updated. Next step: a real Android 17 phone (Test Lab, or the owner's Vivo once it gets 17) with
+  `adb shell cmd audio set-enable-hardening enable`. Also: e2e keeps `monkey1/2.txt` in the shots artifact now
+  (`3bb00a7`), and the agp9 API 37 re-run 47210893643 was mine (95/0). Nothing still running. No app code changed,
+  so no Vivo test.
 
 - 2026-12-04 [code] **OVERNIGHT: CORE-6…9 done** (ticks above). No app code changed on `claude/core-night`; every
   red run was the e2e itself. Highlights:
