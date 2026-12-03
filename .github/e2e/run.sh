@@ -382,6 +382,32 @@ scenario_resume() { # H2: an unsolved ring cut off by force-stop, then by a rebo
   hook CLEAR
 }
 
+scenario_idle() { # I4, manual only: standby cost with alarms armed and no ring, IDLE_MIN minutes (default 30)
+  local mins=${IDLE_MIN:-30}
+  log "== I4: idle cost over $mins min (3 alarms armed, standby notification, screen off, unplugged, Doze) =="
+  open_app; hook CLEAR
+  for h in 6 7 8; do hook ADD --ei hour $h --ei minute 30 --ei days 127 --es label "idle$h"; done
+  set_clock 1200 00; sleep 5 # alarms are 18+ hours away
+  check "standby service running" sh -c "adb shell dumpsys activity services $P | grep -q StandbyService"
+  home; screen_off; adb shell dumpsys battery unplug
+  adb shell dumpsys batterystats --reset >/dev/null
+  local start; start=$(date +%s)
+  while [ $(( $(date +%s) - start )) -lt $(( mins * 60 )) ]; do
+    adb shell dumpsys deviceidle step deep >/dev/null; sleep 60
+  done
+  local uid; uid=$(adb shell dumpsys package $P | grep -m1 -oE 'userId=[0-9]+' | cut -d= -f2)
+  adb shell dumpsys batterystats $P > idle-stats.txt
+  log "  app uid $uid, batterystats for $P over $mins min:"
+  grep -E "Wakeup alarm|Wake lock|wake lock|Cpu:|Total cpu|Foreground services|Jobs|Sync|Wifi|Mobile network|Estimated power" idle-stats.txt | sed 's/^/    /' | head -30
+  local wakeups cpu
+  wakeups=$(grep -oE 'Wakeup alarm [^:]*: [0-9]+' idle-stats.txt | grep -oE '[0-9]+$' | paste -sd+ | bc 2>/dev/null); wakeups=${wakeups:-0}
+  cpu=$(grep -m1 -oE 'Cpu: [0-9hms ]+usr' idle-stats.txt | head -1)
+  log "  wakeup alarms: $wakeups, cpu: ${cpu:-none}"
+  check "no wakeup alarms while idle" [ "$wakeups" -eq 0 ]
+  check "no partial wake lock held over 1 s" sh -c "! grep -E 'Wake lock .* ([0-9]+m |[1-9][0-9]*s )' idle-stats.txt | grep -q partial"
+  adb shell dumpsys battery reset; hook CLEAR
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want flow && scenario_flow
 want overlay && scenario_overlay
@@ -393,6 +419,7 @@ adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time bef
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
 [[ " ${SCENARIOS:-} " == *" longring "* ]] && scenario_longring # never part of "all": 60+ minutes
+[[ " ${SCENARIOS:-} " == *" idle "* ]] && scenario_idle         # never part of "all": IDLE_MIN minutes (I4)
 [[ " ${SCENARIOS:-} " == *" soak "* ]] && scenario_soak         # never part of "all": ~60 minutes (G2)
 if want extras; then
 # H23: accessibility audit (labels + 48dp targets) on the main screen, editor and mission; mission at 200% font.
