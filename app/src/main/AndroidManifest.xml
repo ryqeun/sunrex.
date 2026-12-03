@@ -66,7 +66,7 @@
             android:name=".alarm.RingService"
             android:directBootAware="true"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:foregroundServiceType="mediaPlayback|systemExempted" />
 
         <service
             android:name=".alarm.StandbyService"

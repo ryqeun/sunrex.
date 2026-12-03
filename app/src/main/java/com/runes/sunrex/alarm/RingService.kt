@@ -74,11 +74,10 @@ class RingService : Service() {
         val id = intent?.getLongExtra(AlarmScheduler.EXTRA_ID, 0) ?: 0
         val at = intent?.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0) ?: 0
         // Always meet the foreground-service contract first, whatever happens next.
-        ServiceCompat.startForeground(
+        RingForeground.start(
             this,
             NOTIFICATION_ID,
-            buildNotification(if (RingState.ringing.value) RingState.label.value else intent?.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty()),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
+            buildNotification(if (RingState.ringing.value) RingState.label.value else intent?.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty())
         )
         if (RingState.ringing.value && intent != null) {
             alarmWhileRinging(intent, id, at)
