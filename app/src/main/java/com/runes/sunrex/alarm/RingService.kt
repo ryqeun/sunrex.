@@ -133,8 +133,10 @@ class RingService : Service() {
         sound = intent.getStringExtra(AlarmScheduler.EXTRA_SOUND)
         currentId = id
         currentAt = at
-        cycleStart = LongRing.origin(System.currentTimeMillis(), at, restarted = RingLog.hasStarted(this, id, at))
+        val restarted = RingLog.hasStarted(this, id, at)
+        cycleStart = LongRing.origin(System.currentTimeMillis(), at, restarted)
         paused = false
+        if (!restarted) RingStats.rang(this, id, at, System.currentTimeMillis() - at)
         RingLog.markStarted(this, id, at)
         EventLog.add(this, "ringing #$id")
         RingState.label.value = label
@@ -156,7 +158,7 @@ class RingService : Service() {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(label))
         showScreen()
         handler.postDelayed({
-            if (RingState.serial.value == serial) ScreenCheck.judge(this, serial, before, id == AlarmScheduler.TEST_ID)
+            if (RingState.serial.value == serial) ScreenCheck.judge(this, serial, before, id, if (restarted) 0 else at)
         }, ScreenCheck.TIMEOUT_MS)
         if (!RingState.ringing.value) {
             RingState.ringing.value = true

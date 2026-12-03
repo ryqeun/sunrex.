@@ -26,7 +26,7 @@ class ScreenCheckTest {
 
     @Test
     fun missingScreenIsBlockedAndLogged() {
-        ScreenCheck.judge(context, 1, "screen off, locked", test = true)
+        ScreenCheck.judge(context, 1, "screen off, locked", AlarmScheduler.TEST_ID, 0)
         assertTrue(ScreenCheck.blocked(context))
         assertTrue(ScreenCheck.last(context)!!.contains("blocked by phone"))
         assertTrue(EventLog.read(context).contains("Last screen check:"))
@@ -36,16 +36,16 @@ class ScreenCheckTest {
     fun screenBehindADarkDisplayDoesNotCount() {
         power.setIsInteractive(false)
         ScreenCheck.seen(context, 2, System.currentTimeMillis())
-        ScreenCheck.judge(context, 2, "screen off, locked", test = false)
+        ScreenCheck.judge(context, 2, "screen off, locked", 7L, 0)
         assertTrue(ScreenCheck.blocked(context))
     }
 
     @Test
     fun shownScreenClearsTheBanner() {
-        ScreenCheck.judge(context, 3, "screen off, locked", test = false)
+        ScreenCheck.judge(context, 3, "screen off, locked", 7L, 0)
         power.setIsInteractive(true)
         ScreenCheck.seen(context, 4, System.currentTimeMillis() - 1200)
-        ScreenCheck.judge(context, 4, "screen off, locked", test = false)
+        ScreenCheck.judge(context, 4, "screen off, locked", 7L, 0)
         assertFalse(ScreenCheck.blocked(context))
         assertTrue(ScreenCheck.last(context)!!.contains("OK: ring screen shown"))
     }

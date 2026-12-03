@@ -44,9 +44,12 @@ object ScreenCheck {
         shownAfterMs = System.currentTimeMillis() - startedAt
     }
 
-    /** Called by the ring service [TIMEOUT_MS] after a ring started. [before]: screen state when it started. */
-    fun judge(c: Context, serial: Int, before: String, test: Boolean) {
-        val what = if (test) "test alarm" else "alarm"
+    /**
+     * Called by the ring service [TIMEOUT_MS] after a ring started. [before]: screen state when it started.
+     * [at]: the alarm time for the G1 counters, 0 for a restarted ring (already counted).
+     */
+    fun judge(c: Context, serial: Int, before: String, id: Long, at: Long) {
+        val what = if (id == AlarmScheduler.TEST_ID) "test alarm" else "alarm"
         val result = if (shownFor == serial) {
             "OK: ring screen shown ${shownAfterMs}ms after the $what started ($before)"
         } else {
@@ -55,6 +58,7 @@ object ScreenCheck {
         EventLog.add(c, "screen check: $result")
         prefs(c).edit().putString("last", "${java.text.DateFormat.getDateTimeInstance().format(java.util.Date())}: $result")
             .putBoolean("blocked", shownFor != serial).apply()
+        if (at > 0) RingStats.screen(c, id, at, shownFor == serial)
     }
 
     /** True if the last judged ring had no visible screen: the banner stays until a ring shows it. */

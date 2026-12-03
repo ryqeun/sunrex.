@@ -42,7 +42,7 @@ object EventLog {
     /** Writes on the calling thread, whatever it is: for a crash, where the process dies right after. */
     fun addNow(c: Context, msg: String) = safeAppend(log(c), SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date()) + " " + msg)
 
-    fun read(c: Context): String = "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n${status(c)}\n" +
+    fun read(c: Context): String = "Score, ${RingStats.summary(c)}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n${status(c)}\n" +
         (CrashLog.last(c)?.let { "Sunrex crashed last time: $it\n" } ?: "") +
         (ScreenCheck.last(c)?.let { "Last screen check: $it\n" } ?: "") +
         log(c).tail(SHOWN_LINES).ifEmpty { listOf("(empty)") }.joinToString("\n")

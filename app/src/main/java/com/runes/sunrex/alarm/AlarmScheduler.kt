@@ -155,6 +155,7 @@ class AlarmScheduler(private val context: Context) {
             }
             val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))
             EventLog.add(context, "MISSED #$id at $time: $why")
+            RingStats.missed(context, id, at)
             MissedNotice.show(context, id, time, p.getString("$LABEL$id", "").orEmpty(), why)
             p.edit().remove(key).apply()
         }
