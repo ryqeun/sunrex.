@@ -49,6 +49,12 @@ harden() {
   [ -n "${AUDIO_HARDENING:-}" ] || return 0
   [ "$API" -ge 37 ] || { log "  audio hardening: needs API 37+, skipped on $API"; return 0; }
   log "  audio hardening $AUDIO_HARDENING: $(adb shell cmd audio set-enable-hardening "$AUDIO_HARDENING" 2>&1 | tr -d '\r' | head -c 200)"
+  log "  dumpsys audio hardening lines: $(adb shell dumpsys audio 2>/dev/null | grep -iE 'harden' | tr -d '\r' | head -5 | tr '\n' '|')"
+}
+alarm_player() { adb shell dumpsys audio 2>/dev/null | grep 'state:started' | grep -E 'USAGE_ALARM|usage=4 ' | head -1 | tr -d '\r'; }
+not_muted() { # the started alarm player must not carry a mute reason (hardening mutes the player, it may stay "started")
+  local l; l=$(alarm_player); log "  alarm player: ${l:0:300}"
+  [ -n "$l" ] && ! echo "$l" | grep -qiE 'muted:\[[^]]+\]|muted=true'
 }
 hardening_hits() { # lines in dumpsys audio about hardening that name Sunrex (empty = Android didn't block us)
   adb shell dumpsys audio 2>/dev/null | grep -iE 'harden' | grep -iE "$P" | head -5
@@ -57,6 +63,7 @@ hardening_ok() { # after a ring: no hardening entry for Sunrex, no SecurityExcep
   [ -n "${AUDIO_HARDENING:-}" ] && [ "$API" -ge 37 ] || return 0
   local h; h=$(hardening_hits); [ -n "$h" ] && log "  hardening hits: $h"
   adb logcat -d | grep -iE 'harden' | grep -iE 'sunrex|spry' | tail -5
+  not_muted || return 1
   [ -z "$h" ] && ! adb logcat -d | grep -iE 'AndroidRuntime|FATAL' -A3 | grep -qiE 'spry.sunrex.*harden|harden.*spry.sunrex'
 }
 harden
