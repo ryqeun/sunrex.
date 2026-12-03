@@ -27,7 +27,7 @@ class OemPermissionsTest {
         override fun onCreate() = true
         override fun query(uri: Uri, p: Array<out String>?, sel: String?, args: Array<out String>?, sort: String?): Cursor =
             MatrixCursor(arrayOf("pkgname", "currentstate")).apply {
-                addRow(arrayOf(args?.first(), if (uri.lastPathSegment == "control_locked_screen_action") 1 else 0))
+                addRow(arrayOf<Any?>(args?.first(), if (uri.lastPathSegment == "control_locked_screen_action") 1 else 0))
             }
         override fun getType(uri: Uri): String? = null
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
