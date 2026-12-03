@@ -23,6 +23,8 @@ android {
         // VERSION_CODE overrides it for CI-only emulator builds, which must install over any published APK.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: run
         versionName = "0.3.$run"
+        // G3: real-phone ring test (Firebase Test Lab, debug build only). Never in the APK the owner installs.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -128,6 +130,10 @@ dependencies {
     "e2eImplementation"(libs.leakcanary)
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.uiautomator)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     kspTest(libs.room.compiler)

@@ -1,6 +1,7 @@
 name: Firebase Test Lab (real phones)
 
-# O4 / D3: weekly robo run of the release APK on real phones: a Samsung, a Xiaomi/Redmi and the oldest (lowest-end)
+# O4 / D3 / G3: weekly on real phones: the ring test (alarm 2 min ahead, screen off -> rings, ring screen shown)
+# on the debug build, then a robo run of the release APK: a Samsung, a Xiaomi/Redmi and the oldest (lowest-end)
 # phone Test Lab offers. Needs two repo secrets (owner steps in docs/HANDOFF.md): FIREBASE_SA_JSON, FIREBASE_PROJECT.
 # Without them every step after the first is skipped and the run is green.
 on:
@@ -32,7 +33,7 @@ jobs:
       - if: steps.s.outputs.ok == '1'
         uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       - if: steps.s.outputs.ok == '1'
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease assembleDebug assembleDebugAndroidTest
       - if: steps.s.outputs.ok == '1'
         name: Sign in (key file never printed, deleted after)
         run: |
@@ -67,6 +68,12 @@ jobs:
           echo "picked: $devices"
           echo "devices=$devices" >> "$GITHUB_OUTPUT"
       - if: steps.s.outputs.ok == '1'
+        name: Ring test with the screen off (G3)
+        run: |
+          gcloud firebase test android run --type instrumentation --app app/build/outputs/apk/debug/app-debug.apk \
+            --test app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+            ${{ steps.d.outputs.devices }} --timeout 10m --quiet
+      - if: always() && steps.s.outputs.ok == '1'
         name: Robo test (5 min per phone)
         run: |
           gcloud firebase test android run --type robo --app app/build/outputs/apk/release/app-release.apk \
