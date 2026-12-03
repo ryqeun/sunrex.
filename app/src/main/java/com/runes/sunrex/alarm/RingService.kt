@@ -410,7 +410,7 @@ class RingService : Service() {
         EventLog.add(
             this,
             "screen routes: full-screen alert ${if (fullScreen) "posted" else "BLOCKED"}, display over apps ${if (overlay) "allowed" else "off"}, " +
-                "direct start $direct ${ScreenCheck.sinceRing()}, ${ScreenCheck.state(this)}"
+                "direct start $direct ${ScreenCheck.sinceRing()}, ${ScreenCheck.state(this)}${wakeScreen()}"
         )
         watchScreenOn()
     }

@@ -227,8 +227,9 @@ scenario_screenoff() { # S6: screen off + PIN: the ring screen is up over the lo
   open_app; hook CLEAR
   adb shell locksettings set-pin 1234 >/dev/null 2>&1 || adb shell cmd lock_settings set-pin 1234 >/dev/null 2>&1
   hook ADD --ei hour 5 --ei minute 10 --es label screenoff
-  home; screen_off; set_clock 0509 50
-  check "rings (screen off, PIN)" wait_for 60 ringing
+  # 40 s ahead: right after boot Android can deliver the clock change late (17 s seen on API 34)
+  home; screen_off; set_clock 0509 20
+  check "rings (screen off, PIN)" wait_for 90 ringing
   check "ring screen resumed while locked within 10 s" wait_for 10 locked_ring_top || ring_diag
   check "screen check OK while locked" wait_for 20 evlog_has "screen check: OK: ring screen shown .*(screen off, locked)"
   check "mission solved over the lock screen" solve 3 || { hook CLEAR; sleep 3; }
@@ -240,15 +241,15 @@ scenario_screenoff() { # S6: screen off + PIN: the ring screen is up over the lo
   for mode in deny allow; do
     adb shell appops set $P TURN_SCREEN_ON $mode >/dev/null 2>&1
     hook CLEAR; hook ADD --ei hour 5 --ei minute $m --es label "s4-$mode"
-    screen_off; set_clock 05$((m - 1)) 50
-    wait_for 60 ringing; sleep 8
+    screen_off; set_clock 05$((m - 1)) 20
+    wait_for 90 ringing; sleep 20 # past the first try, one watchdog retry and the 15 s screen check
     awake=$(adb shell dumpsys power | grep -q 'mWakefulness=Awake' && echo yes || echo no)
     top=$(ring_screen_top && echo yes || echo no)
     log "  S4 measure, routes blocked, TURN_SCREEN_ON $mode: display on: $awake, ring screen on top: $top"
     note "S4: screen-off ring with routes blocked, turn-screen-on $mode: display woke" [ "$awake" = yes ]
     hook CLEAR; sleep 3; m=$((m + 10))
   done
-  evlog | grep -E "screen wake|screen check|screen routes|display turned on" | tail -12
+  evlog | grep -E "screen wake|screen check|screen routes|display turned on|bringing the ring" | tail -16
   adb shell appops set $P USE_FULL_SCREEN_INTENT allow; adb shell appops set $P SYSTEM_ALERT_WINDOW allow
   adb shell appops reset $P TURN_SCREEN_ON >/dev/null 2>&1 || true
   screen_on; unlock_pin
