@@ -17,13 +17,16 @@ sessions) can pass work to each other without the owner copying messages back an
 
 _Last updated 2026-12-03 by [code]_
 
-- Milestones 1–3 built. **Milestone 4 (technical gaps) done on branch `ccr-b7b6c8f2-x52ey3`**, not yet merged to main:
-  A1–A4, B1–B7, C1, C2, C4, C6, D1, D2, D4–D6, E1–E3 done; B8, C3 and D3 wait for the owner; C5 deferred to January.
-- e2e on the R8 release APK (run 47056427372): API 26 and 37 all green; API 34 one test-side issue, fixed (`e10b4c6`) and re-run green (47062301276).
-- Known open issues: force-stop by a phone cleaner still erases alarms until Sunrex is opened (detection + warning
-  only; Android limit). Unlabelled controls for screen readers (F1, design pass).
-- **Owner to do:** test the Vivo lists in Notes to chat; answer B8 (long-ring policy) and C3 (Play key + app id);
-  Firebase steps (D3) when he wants real-device tests. Merge the branch to main to get `sunrex.apk`.
+- Milestones 1–4 built; the Vivo screen-off fixes S1–S7 and owner decisions O1–O4 done; **all merged to main
+  (`161acb3`)**: the "latest" release has `sunrex.apk` (release build, new app id `spry.sunrex`).
+- **Milestone 5:** G1, G3, G4, H1–H3, I1–I3 done. G2 (7-day soak) and I4 (idle cost) are written but not run:
+  December's Actions minutes are nearly spent (~2,000), run both in January.
+- Found by the H2 e2e and fixed: Android 15+ crashed a ring started in the first moments after a reboot (`ad500e9`).
+  Open: on the API 34 emulator a ring resumed right after boot sounds but its screen waits for a tap on the
+  notification (Vivo check, list step 6).
+- Coverage: `alarm/` 91.5%, `data/` 97.6% (CI floor 90). Scheduled e2e off until 1 January (minutes); manual runs work.
+- **Owner to do:** Vivo test list (Notes to chat); O3 upload key steps; I2 Play service account; Firebase secrets for
+  Test Lab (D3); send the public support email (I1, I3).
 - **Next by the owner's order:** design pass (icon, maroon, art), then new missions and the store page.
 
 ## Requests to Claude Code (from chat)
@@ -71,9 +74,10 @@ running in the background"); Oppo/Realme have similar.
 - [x] S6. e2e: screen-off + locked (PIN) ring on API 34 and 37 asserts RingActivity resumed while locked within 10 s.
   Then add rows to `RELIABILITY.md`.
   → `c0de54f`, `0046067`. Scenario `screenoff` (nightly on 37, and in "all"): PIN set, screen off → ring screen resumed over the lock screen within 10 s and screen check OK: passed on API 34 (1.1 s) and 37 (0.7 s), run 47075709322. RELIABILITY rows 41–43 added.
-- [ ] S7. When S1–S6 are green: **merge this branch to main** (owner gets `sunrex.apk` with all of Milestone 4),
+- [x] S7. When S1–S6 are green: **merge this branch to main** (owner gets `sunrex.apk` with all of Milestone 4),
   and put a short Vivo test list in Notes to chat: grant the two Vivo permissions, run the lock-the-phone self-test,
   then a real alarm with the screen off for 10+ minutes.
+  → Merged to main at `161acb3` after e2e: API 37 all green (47086514948), API 34 all green after the e2e-hook fix (47096133522), and flow/overlay/screenoff/resume green on 34 + 37 with Milestone 5 in (47114236090 on 37: flow + resume green; 47117877258 on 34: resume green with one NOTE, see H2). Vivo test list in Notes to chat.
 
 ### 2026-12-03 [chat] Milestone 5: launch readiness, technical only (start after S7 is merged)
 
@@ -82,40 +86,51 @@ different phones". Still no design work. Same rules: small commits, CI green, ti
 wrong or impossible. Stop after each group with a Vivo test note.
 
 **G. Prove "rings every time"**
-- [ ] G1. Reliability counters: per day, alarms due / rang on time (≤ 5 s) / rang late / missed / screen shown /
+- [x] G1. Reliability counters: per day, alarms due / rang on time (≤ 5 s) / rang late / missed / screen shown /
   screen blocked, last 30 days, kept locally. Show a one-line score at the top of Copy log ("30 days: 29/29 on
   time, screen 29/29"). This is how testers' logs prove the launch gate.
+  → `0e93553`, `f496ffa`. `RingStats`: per-day counts (due, on time ≤ 5 s, late, missed, screen shown, screen blocked) for real alarms only (test/snooze/"Still up?" don't count), 30 days, device-protected. Copy log starts with "Score, 30 days: 29/29 on time, screen 29/29". Found and fixed on the way: a ring solved within 15 s was never screen-checked, so it didn't count. U: RingStatsTest, RingServiceTest.quickSolveStillCountsTheScreen.
 - [ ] G2. 7-day soak e2e (manual only): emulator clock stepped through 7 days, 3 alarms a day at varied times
   incl. Doze, battery saver, a reboot on day 3, a time-zone change on day 5, DST in one zone. Pass = every alarm
   rang, screen shown, counters match. Report minutes used; skip if it would push December over ~1,800.
-- [ ] G3. Real-phone ring test: extend the Firebase workflow (O4) from robo to an instrumentation test that sets
+  → `06a929f`. **Written, not run**: manual scenario `soak` (21 rings over 7 stepped days from Wed 10 Mar 2027, New York: Doze + saver day 2, reboot day 3, live DST gap + switch to Berlin day 5; asserts every ring, screen and the counters 21/21/21). About 60 emulator minutes; December is already over 1,800, so run it in January: Actions → Emulator e2e → apis `["37.0"]`, scenarios `soak`.
+- [x] G3. Real-phone ring test: extend the Firebase workflow (O4) from robo to an instrumentation test that sets
   an alarm 1 min ahead, locks/turns off the screen and asserts ring + ring screen, on the physical Samsung, Xiaomi
   and oldest phone. Skips green until the secrets exist.
-- [ ] G4. Raise coverage toward the original target: `alarm/` ≥ 80% (now 70%), `data/` ≥ 75%. Prioritise the
+  → `4f52700`. `RealPhoneRingTest` (debug build, androidTest): alarm 2 min ahead, screen off → rings, Sunrex in front, app's own screen check not blocked. Test Lab workflow runs it on the Samsung / Xiaomi / oldest phone before the robo test; skips green without the Firebase secrets. Compiled on every push.
+- [x] G4. Raise coverage toward the original target: `alarm/` ≥ 80% (now 70%), `data/` ≥ 75%. Prioritise the
   scheduler, ring cycle (O1), screen check (S1) and maker-permission readers (S3). Raise the CI floor as you go.
+  → `5d5ae3f`, `b4219a4`, `307bd22`, `60556db`. `alarm/` 70 → **91.4%**, `data/` 68 → **97.6%**; CI floor 69 → 90. New tests: scheduler paths (snapshot re-arm, locked next ring, snooze / test / wake-check slots), alarm receiver (start, backup skip, blocked-service fallback, "Still up?"), O1 watchdog (pause, re-ring, 3 h end, battery end, screen gone), standby service, DAO round-trip. CI log now lists the classes with the most missed lines.
 
 **H. Mission can't be escaped (core promise: "The Alarm That Fights Back")**
-- [ ] H1. Audit every escape route while ringing and record each as blocked / can't block (Android limit) in
+- [x] H1. Audit every escape route while ringing and record each as blocked / can't block (Android limit) in
   `RELIABILITY.md`: volume keys (must not lower the alarm), power button, Back, Home, Recents, swipe-away,
   notification shade (no Stop action), quick-settings DND/airplane toggle, force-stop from App info, reboot,
   safe mode, uninstall, changing the clock, screen pinning. Fix every one that can be fixed without new permissions.
-- [ ] H2. After a reboot or force-stop *during* a ring that wasn't solved, the alarm resumes ringing on next
+  → `4d09270`, `1aa53c4`. Audit table in `RELIABILITY.md` → "Escape routes while ringing". Fixed: **volume keys** (ring screen eats them; from the lock screen / other apps the alarm volume is put back at once, plus a 10 s check) and **clock change** (the 3 h cycle now runs on the monotonic clock: moving the clock forward used to end the ring as "unsolved"). Can't block (Android limits, no new permissions): force-stop, safe mode, uninstall, screen pinning, DND set to exclude alarms. U: VolumeGuardTest, RingTouchTest, RingServiceTest.clockChangeCannotEndTheRing.
+- [x] H2. After a reboot or force-stop *during* a ring that wasn't solved, the alarm resumes ringing on next
   start (boot or app open) if still within the O1 3-hour window. Test both.
-- [ ] H3. Tapjacking: `filterTouchesWhenObscured` (or equivalent) on the mission keypad so another app's overlay
+  → `6be52f1`, `a759d92`. `UnsolvedRing`: the ring in progress is kept (device-protected) until solved, snoozed or ended; on boot (before unlock too), app start or any reschedule it rings again if within 3 h, continuing the O1 cycle from the alarm time. It comes back through a 1.5 s alarm-clock alarm, not a direct start (Android blocks starting the ring screen from the boot broadcast). Found by the e2e: **Android 15+ crashed any ring started in the first moments after a reboot** (media-playback service refused after boot); the ring service now falls back to system-exempted (`ad500e9`, RELIABILITY #48). **Open (API 34 emulator):** a ring resumed in the first seconds after boot sounds, but Android holds the ring screen back (overlay and full-screen alert read as off that early) until the app is opened from the notification; a plain alarm after a reboot is fine. The e2e logs it as a NOTE. Check on the Vivo (list step 6). U: UnsolvedRingTest. E: new scenario `resume` (force-stop mid-ring → app start rings; reboot mid-ring → boot rings; solved → not again): green on API 37 and 34.
+- [x] H3. Tapjacking: `filterTouchesWhenObscured` (or equivalent) on the mission keypad so another app's overlay
   can't answer the sums.
+  → `0422f0e`. The ring screen drops any touch that came through another app's window (Android's "obscured" flag), and tells the user once per ring to turn off the screen filter / bubble (a dimmer app would otherwise block the mission silently). U: RingTouchTest.
 
 **I. Tester-ready build**
-- [ ] I1. "Report a problem" in Settings: shares Copy log + device info via the system share sheet (email
+- [x] I1. "Report a problem" in Settings: shares Copy log + device info via the system share sheet (email
   prefilled to the studio support address; ask chat for it if not in docs). No INTERNET permission.
-- [ ] I2. Play upload automation: when the owner adds a Play service-account secret, CI uploads `sunrex-play.aab`
+  → `af7cd98`. Settings → "Report a problem": the log (score, phone, Android, events) as plain text through the system share sheet. **Support address not prefilled yet**: `ReportProblem.SUPPORT_EMAIL` is empty, question in Notes to chat.
+- [x] I2. Play upload automation: when the owner adds a Play service-account secret, CI uploads `sunrex-play.aab`
   to the **internal** track on main, and a manual job promotes it to **closed testing**. Release notes for
   testers generated from commit subjects since the last upload (short, plain). Skips green without the secret.
   Write the owner's phone steps (service account + Play Console API access) in Notes to chat.
-- [ ] I3. Privacy policy + Data safety: write `docs/PRIVACY.md` (no data collected, no network, what the local
+  → `0ad4aa5`. `play.yml`: on main, with `PLAY_SA_JSON` + the upload key secrets, the signed bundle goes to the **internal** track with tester notes from commit subjects since the last run (docs/tests/ci and `[skip ci]` left out, max 500 chars); manual action `promote` copies the newest internal release to **closed testing**. Small Python script (`.github/play_upload.py`, Play Developer API, key only in memory). Skips green without the secret. Not exercised yet (no secret). Owner steps in Notes to chat.
+- [x] I3. Privacy policy + Data safety: write `docs/PRIVACY.md` (no data collected, no network, what the local
   log holds, how to delete it) and `docs/DATA_SAFETY.md` (exact answers for Play's Data safety form and content
   rating questionnaire). Chat will host the policy page; just write the text.
+  → `5ebfa07`. `docs/PRIVACY.md` (collects nothing, no network; what the log holds; Android backup of the alarm list only; delete = clear storage / uninstall) and `docs/DATA_SAFETY.md` (Data safety: "No" to collection, with why; ads, access, audience 13+; IARC answers → Everyone / PEGI 3). Support address is a placeholder in the policy.
 - [ ] I4. Idle cost: measure 24 h of standby (StandbyService + armed alarms, no ring) on the emulator with
   batterystats: wakeups, wake-lock time, CPU. Must be near zero; fix anything that isn't. Write numbers in Notes to chat.
+  → `e692b72`. **Not measured yet.** Manual scenario `idle` (batterystats over `IDLE_MIN` minutes, default 30, with 3 alarms armed and the standby notification; asserts no wakeup alarms and no wake lock over 1 s). A 24 h run isn't possible on Actions (6 h job limit) and December minutes are spent. Code check instead: nothing in Sunrex runs on a timer while idle (no repeating alarms, jobs or handlers outside a ring); each alarm wakes the phone twice a day (ring + 60 s backup, the backup exits at once); the standby notification is a foreground service doing no work. Numbers in Notes to chat.
 
 ### 2026-12-03 [chat] Owner answered B8, C3, D3: do these after S1–S7, before the merge (S7)
 
@@ -268,6 +283,68 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-03 [code] **S7 done: merged to main (`161acb3`).** The "latest" release now has **`sunrex.apk`** (release build).
+  **Vivo test list (do in this order):**
+  1. Install `sunrex.apk` from "latest". It installs as a **new app** next to the old Sunrex (new id `spry.sunrex`,
+     O2): open it, re-create your alarms, then **uninstall the old Sunrex** (its alarms stop with it). Two apps with
+     the same icon: the new one has the alarms you just made.
+  2. Settings → follow the Vivo guide: **"Display on lock screen"** and **"Background pop-ups"** (the Open button goes
+     to Vivo's permission page), **"Display over other apps"**, and background power / "allow high background power".
+     Tell chat whether Settings now shows the two "Vivo switch" rows (lock screen, background pop-ups) and what they say.
+  3. **"Test alarm in 1 minute", then lock the phone at once.** Expected: the mission shows over the lock screen and
+     afterwards there is **no red "phone hid the alarm screen" banner**. If the banner shows: Settings → "Report a
+     problem" (or Copy log) and send it to chat.
+  4. A **real alarm with the screen off for 10+ minutes** (e.g. tomorrow morning). Then "Report a problem" and send
+     it: its first line is the new score ("30 days: 1/1 on time, screen 1/1").
+  5. Optional, long: leave a ring unsolved: the screen dims at 2 min (touch brings it back), the sound pauses at
+     30 min and comes back at 35.
+  6. Optional, new (H): while it rings, press volume down (nothing changes); turn the phone off and on mid-ring
+     (the alarm comes back after boot: tell chat whether the mission screen shows by itself or only after
+     tapping the notification). If you use a blue-light / screen-dimmer app, the mission says taps are
+     blocked until you switch it off.
+
+- 2026-12-03 [code] **O3 owner steps: create the Play upload key (all on the phone, ~10 min)**
+  1. GitHub → sunrex. repo → Settings → Secrets and variables → Actions → New secret `UPLOAD_KEY_PASSWORD`: a new
+     password, 12+ characters. Write it down on paper now (it protects the key; without it the key is useless).
+  2. Actions → "Google Play upload key and bundle" → Run workflow → action `create-key` → Run.
+  3. When it's green (2 min), open the run, download the artifact **sunrex-upload-key-ENCRYPTED** (deleted after 1 day).
+  4. Open the zip with ZArchiver and the password. Copy all the text of `upload.jks.base64.txt` and save it as a new
+     secret **`UPLOAD_KEYSTORE_B64`**.
+  5. Back up the **encrypted zip** (not the extracted files) in Google Drive and a second place (USB stick, or a
+     second account), with the password and the SHA-256 fingerprint (`fingerprint.txt`, also in the run log) written
+     down. Then delete the extracted files from the phone.
+  6. From then on every push to main makes `sunrex-play-aab` (signed bundle) in the run's artifacts.
+  7. Play Console: create the app "Sunrex: Mission Alarm Clock", accept **Play App Signing**, and upload the first
+     `sunrex-play.aab` to **Internal testing** by hand (Play requires the first upload by hand). Declarations:
+     `docs/PLAY_POLICY.md`; Data safety and content rating: `docs/DATA_SAFETY.md`; privacy policy text: `docs/PRIVACY.md`.
+
+- 2026-12-03 [code] **I2 owner steps: let CI upload to Play (after O3 and the first manual upload)**
+  1. console.cloud.google.com → the `sunrex-ci` project (from D3) → APIs & Services → Library → enable
+     **"Google Play Android Developer API"**.
+  2. IAM & Admin → Service accounts → Create → name `play-upload` → no role → Done. Open it → Keys → Add key → JSON
+     (downloads a file).
+  3. Play Console → Users and permissions → Invite new users → paste the service account's email → App permissions:
+     Sunrex → tick **Release apps to testing tracks** (and "View app information") → Invite.
+  4. GitHub → Secrets → New secret **`PLAY_SA_JSON`**: paste the whole JSON text. Delete the downloaded file.
+  5. Then every push to main puts a new build on **Internal testing** with short notes; to move the newest one to
+     **Closed testing** (the 12-tester × 14-day test): Actions → "Google Play upload key and bundle" → Run workflow →
+     action `promote`.
+
+- 2026-12-03 [code] **Milestone 5, groups G / H / I** (ticks above)
+  - **Question for chat (I1, I3): the public support email.** "Report a problem" opens the share sheet without an
+    address, and PRIVACY.md has a placeholder. Send me the public Spry address and I'll fill both (one line each).
+  - **G test on the Vivo:** after a few mornings, "Report a problem": the first line is the score. That line from 4
+    phones × 14 days is the launch gate's proof.
+  - **H test on the Vivo:** step 6 of the S7 list above.
+  - **I test on the Vivo:** Settings → "Report a problem" → pick Gmail: the log is in the mail body, subject has the version.
+  - **G2 (7-day soak) and I4 (idle cost) are written but not run**: December's Actions minutes are at ~1,810 of 2,000.
+    I4 by code check: no timers while idle; each alarm = 2 wakeups/day (ring + a 60 s backup that exits at once);
+    the standby notification is an idle foreground service (no CPU). Run both in January (Actions → Emulator e2e,
+    scenarios `soak` and `idle`, ~60 + ~35 min) and I'll write the measured numbers here.
+  - **Actions minutes:** ~1,810 used Dec 1–3 (Milestone 4 + S + Milestone 5 runs, several full e2e re-runs). To stay
+    under the 2,000 free minutes I turned **off scheduled e2e runs until 1 January** (they come back by themselves);
+    manual runs still work. Each push still costs ~6 min of build: keep December pushes few.
 
 - 2026-12-03 [code] **Milestone 4 worked through A→E** (ticks above). Install note: until this branch is merged to
   main, the "latest" release still has only `sunrex-debug.apk`. After the merge it has **`sunrex.apk`** (release
