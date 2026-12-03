@@ -462,9 +462,15 @@ scenario_idle() { # I4, manual only: standby cost with alarms armed and no ring,
   while [ $(( $(date +%s) - start )) -lt $(( mins * 60 )) ]; do
     adb shell dumpsys deviceidle step deep >/dev/null; sleep 60
   done
-  local uid; uid=$(adb shell dumpsys package $P | grep -m1 -oE 'userId=[0-9]+' | cut -d= -f2)
-  adb shell dumpsys batterystats $P > idle-stats.txt
-  log "  app uid $uid, batterystats for $P over $mins min:"
+  # CORE-7: run 47190446375 read no uid (API 37 prints appId=) and judged the system's own wake locks
+  # (deviceidle_maint, AnyMotionDetector) as Sunrex's. Find the uid, then keep only Sunrex's uid section.
+  local uid; uid=$(adb shell cmd package list packages -U $P | tr -d '\r' | grep -m1 -oE 'uid:[0-9]+' | cut -d: -f2)
+  [ -z "$uid" ] && uid=$(adb shell dumpsys package $P | grep -m1 -oE '(userId|appId)=[0-9]+' | cut -d= -f2)
+  local u0a="u0a$(( uid - 10000 ))"
+  adb shell dumpsys batterystats $P > idle-all.txt
+  awk -v u="$u0a:" '$1 == u {on = 1; print; next} on && /^  [^ ]/ {on = 0} on' idle-all.txt > idle-stats.txt
+  [ -s idle-stats.txt ] || { log "  no $u0a section found, using the whole dump"; cp idle-all.txt idle-stats.txt; }
+  log "  app uid $uid ($u0a), batterystats for $P over $mins min:"
   grep -E "Wakeup alarm|Wake lock|wake lock|Cpu:|Total cpu|Foreground services|Jobs|Sync|Wifi|Mobile network|Estimated power" idle-stats.txt | sed 's/^/    /' | head -30
   local wakeups cpu
   wakeups=$(grep -oE 'Wakeup alarm [^:]*: [0-9]+' idle-stats.txt | grep -oE '[0-9]+$' | paste -sd+ | bc 2>/dev/null); wakeups=${wakeups:-0}
