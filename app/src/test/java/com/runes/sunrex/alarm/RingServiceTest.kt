@@ -3,11 +3,9 @@ package com.runes.sunrex.alarm
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
-import android.os.Looper
 import android.os.PowerManager
 import androidx.test.core.app.ApplicationProvider
 import com.runes.sunrex.data.AppDatabase
-import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,20 +75,21 @@ class RingServiceTest {
         assertFalse(RingState.ringing.value)
     }
 
-    /** B5: during a call the alarm is quiet (vibration stays on); the full ramp comes back after the call. */
+    /** B5: during a call the alarm is quiet (vibration stays on); the ramp to full volume restarts after the call. */
     @Test
     fun quietDuringACallFullAfterIt() {
+        // No looper idling here: the shadow media player re-posts its loop forever. The 2 s check is called directly.
         audio.mode = AudioManager.MODE_IN_CALL
         val c = Robolectric.buildService(RingService::class.java, ring(1, 60_000, "call")).create().startCommand(0, 1)
         val service = c.get()
         assertTrue(RingState.ringing.value)
-        assertTrue("quiet in a call: ${service.volume}", service.volume < 0.2f)
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
-        assertTrue("stays quiet while the call lasts: ${service.volume}", service.volume < 0.2f)
+        assertEquals("quiet in a call", 0.1f, service.volume, 0.001f)
+        service.checkCall()
+        assertEquals("stays quiet while the call lasts", 0.1f, service.volume, 0.001f)
 
         audio.mode = AudioManager.MODE_NORMAL
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(15))
-        assertEquals("full volume after the call", 1f, service.volume, 0.001f)
+        service.checkCall()
+        assertEquals("ramp restarts at half volume after the call", 0.5f, service.volume, 0.001f)
         assertTrue(EventLog.read(context).contains("call ended: full alarm"))
         c.withIntent(stop()).startCommand(0, 2).destroy()
     }

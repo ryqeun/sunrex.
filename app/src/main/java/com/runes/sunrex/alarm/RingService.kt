@@ -496,20 +496,24 @@ class RingService : Service() {
     /** Like the Clock app: during a call, a quiet alarm plus vibration; the full alarm comes back after the call. */
     private val callWatch = object : Runnable {
         override fun run() {
-            val call = inCall()
-            if (call && !quietForCall) {
-                quietForCall = true
-                handler.removeCallbacks(ramp)
-                setVolume(CALL_VOLUME)
-                EventLog.add(this@RingService, "in a call: alarm plays quietly with vibration until the call ends")
-            } else if (!call && quietForCall) {
-                quietForCall = false
-                rampStep = 0
-                setVolume(RAMP_START)
-                handler.postDelayed(ramp, RAMP_INTERVAL_MS)
-                EventLog.add(this@RingService, "call ended: full alarm")
-            }
+            checkCall()
             handler.postDelayed(this, CALL_CHECK_MS)
+        }
+    }
+
+    internal fun checkCall() {
+        val call = inCall()
+        if (call && !quietForCall) {
+            quietForCall = true
+            handler.removeCallbacks(ramp)
+            setVolume(CALL_VOLUME)
+            EventLog.add(this@RingService, "in a call: alarm plays quietly with vibration until the call ends")
+        } else if (!call && quietForCall) {
+            quietForCall = false
+            rampStep = 0
+            setVolume(RAMP_START)
+            handler.postDelayed(ramp, RAMP_INTERVAL_MS)
+            EventLog.add(this@RingService, "call ended: full alarm")
         }
     }
 
