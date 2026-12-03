@@ -136,6 +136,7 @@ class RingService : Service() {
         AlarmScheduler(this).cancelWakeCheck() // a real ring supersedes any pending "Still up?"
         logPhoneMode()
         logBattery()
+        NotifyCheck.problem(this)?.let { EventLog.add(this, "WARNING: $it, so the ring screen alert can't show") }
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(label))
         showScreen()
         if (!RingState.ringing.value) {
@@ -480,13 +481,7 @@ class RingService : Service() {
     }
 
     private fun buildNotification(label: String): Notification {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, getString(R.string.channel_ringing), NotificationManager.IMPORTANCE_HIGH).apply {
-                setSound(null, null) // the service plays the sound itself
-                enableVibration(false)
-            }
-        )
+        ensureChannel(this)
         val ringScreen = PendingIntent.getActivity(
             this,
             0,
@@ -508,7 +503,17 @@ class RingService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.runes.sunrex.STOP"
-        private const val CHANNEL_ID = "ringing"
+        const val CHANNEL_ID = "ringing"
+
+        /** Idempotent. Created early too, so Settings can check it before the first ring. */
+        fun ensureChannel(c: Context) {
+            c.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, c.getString(R.string.channel_ringing), NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(null, null) // the service plays the sound itself
+                    enableVibration(false)
+                }
+            )
+        }
         private const val NOTIFICATION_ID = 1
         private const val COME_BACK_ID = 5
         private const val COME_BACK_ID_2 = 6

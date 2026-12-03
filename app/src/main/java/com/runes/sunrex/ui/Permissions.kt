@@ -12,11 +12,20 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.runes.sunrex.alarm.NotifyCheck
 
 /** Status checks and system-setting shortcuts for what the alarm needs. */
 object Permissions {
-    fun notificationsAllowed(c: Context) = Build.VERSION.SDK_INT < 33 ||
+    fun notificationPermissionGranted(c: Context) = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** Permission granted AND notifications / the "Ringing alarms" channel not switched off in system settings. */
+    fun notificationsAllowed(c: Context) = notificationPermissionGranted(c) && NotifyCheck.problem(c) == null
+
+    /** Ask for the permission if that can still help; otherwise open the system page where it was switched off. */
+    fun fixNotifications(c: Context, request: () -> Unit) {
+        if (!notificationPermissionGranted(c)) request() else openNotificationSetting(c)
+    }
 
     fun fullScreenAllowed(c: Context) = Build.VERSION.SDK_INT < 34 ||
         c.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()

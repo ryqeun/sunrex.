@@ -2,7 +2,6 @@ package com.runes.sunrex.ui
 
 import android.Manifest
 import android.content.Context
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,7 +75,14 @@ fun FirstRun(onTest: () -> Unit, onFinish: () -> Unit) {
                     stringResource(R.string.setup_notif_body),
                     stringResource(R.string.allow),
                     onSkip = ::next
-                ) { if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else next() }
+                ) {
+                    if (!Permissions.notificationPermissionGranted(context)) {
+                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        Permissions.openNotificationSetting(context) // switched off in system settings
+                        next()
+                    }
+                }
 
                 Page.OVERLAY -> Ask(
                     stringResource(R.string.setup_overlay_title),

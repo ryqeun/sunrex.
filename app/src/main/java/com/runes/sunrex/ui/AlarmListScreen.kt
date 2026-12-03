@@ -1,7 +1,6 @@
 package com.runes.sunrex.ui
 
 import android.Manifest
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -103,8 +102,8 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
         onPauseOrDispose {}
     }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        notifOk = ok
-        if (!ok) Permissions.openNotificationSetting(context)
+        notifOk = Permissions.notificationsAllowed(context)
+        if (!notifOk) Permissions.openNotificationSetting(context)
     }
 
     Scaffold(
@@ -149,7 +148,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
             if (!notifOk) {
                 item {
                     Banner(stringResource(R.string.banner_notifications), stringResource(R.string.allow)) {
-                        if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        Permissions.fixNotifications(context) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
                     }
                 }
             }
@@ -209,7 +208,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                 editing = null
                 val inMs = AlarmScheduler.nextRing(it.hour, it.minute, it.days, it.skipAt) - System.currentTimeMillis()
                 scope.launch { snackbar.showSnackbar(context.getString(R.string.rings_in, localizedDuration(context, inMs))) }
-                if (!notifOk && Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                if (!Permissions.notificationPermissionGranted(context)) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             },
             onDelete = if (alarm.id != 0L) {
                 (
