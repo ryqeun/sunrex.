@@ -15,27 +15,19 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-03 (overnight CORE run) by [code]_
+_Last updated 2026-12-04 (overnight CORE run, CORE-6…9) by [code]_
 
-- **Main** = Milestones 1–5 + Z + D (chat merged D). Nothing new on main from this session (it may not push to main).
-- **Branch `claude/overnight-run-core-sgb91k`** = main + CORE-1, CORE-2, CORE-4, CORE-5 docs. Green: local CI (lint,
-  checks, 97 unit tests, R8 release APK, check-apk, play-check) and e2e `resume` on API 34 (run 47165512374, 12/12).
-  **Not built by `android.yml`** (minutes): its app change is one log line (CORE-2), covered by local CI + that e2e.
-  Merge it to main when convenient; the main build then publishes a new `sunrex.apk`.
-- **Branch `core-agp9`** = CORE-3 (AGP 9.5.3 / Gradle 9.6.0 / Kotlin 2.4.21 / KSP2 / Room 2.8.5). Green **locally
-  only** (all lean + `full` targets). **CI pending; never merge without a full e2e** (all scenarios, API 26/34/37).
-- **Actions ledger, December 2026: 1,994 min** (`python3 .github/minutes.py`). ~6 left: **no more runs in December**
-  until the repo is public (then free). Use the local loop: `bash .github/local-ci.sh setup` once, then
-  `bash .github/local-ci.sh` (~1.5 min).
-- **Untested:** Android 17 background-audio hardening on the ring after boot (RELIABILITY rows 49–51: e2e with
-  `cmd audio set-enable-hardening enable` on API 37); AGP 9 in CI and e2e.
-- **Ready to go public** (P1–P3 below). Before flipping: run Play `create-key` while still private (P2 note).
-- **On 1 January 2027 / once public:** uncomment the schedules in `e2e.yml` and `testlab.yml`; delete the two
-  `open-pull-requests-limit` lines in `dependabot.yml`; run G2 (`soak`), I4 (`idle`), the 60-min long ring, a full
-  e2e (incl. `extras`) on main, a full e2e on `core-agp9`, and rows 49–51; one `full=true` build.
-- **Owner to do:** merge `claude/overnight-run-core-sgb91k`; Vivo test below; O3 key (while private); I2 Play service
-  account; Firebase secrets; delete the two `dependabot/...` branches; optional: add `bash .github/local-ci.sh setup`
-  to the cloud environment's setup script so each session starts with the SDK ready.
+- **Main** = Milestones 1–5 + Z + D + CORE-1…5. Repo is public: standard runners free, minutes no longer tracked.
+- **Branch `claude/core-night`** = main + CORE-6 (schedules, Dependabot), CORE-7 e2e fixes and the Android 17
+  `hardening` input, CORE-9 (`create-key` refuses on a public repo), docs. **No app code change.** Merge it first:
+  schedules only run from main. Full e2e, soak, idle, longring and hardening all green on it (run IDs in CORE-7).
+- **Branch `core-agp9`** = AGP 9.5.3 stack + `claude/core-night` + the e2e source-set fix. Full e2e same as main on
+  26/34/37, `full=true` build green. **Ready to merge** after `claude/core-night`.
+- **Untested:** row 51 (memory limiter); rows 49–50 only on the emulator and the test mode may not have been applied;
+  G2 soak's time-zone/DST legs (shell `date` prints UTC; the time-zone switch is read from a prop, not proven real).
+- **Owner to do:** delete the artifact `sunrex-upload-key-ENCRYPTED` (run 47174858231) now; merge both branches; Vivo
+  check below is unchanged from the last note (nothing new in the ring path); I2 Play service account; Firebase
+  secrets; delete the two `dependabot/...` branches.
 
 ## Requests to Claude Code (from chat)
 
@@ -47,17 +39,45 @@ The owner made the repo public on 2026-12-04 01:07 (Dhaka). Upload key done: bot
 `sunrex-play.aab` built at 00:53. Chat merged `claude/overnight-run-core-sgb91k` into main (main build publishes it).
 Standard `ubuntu-latest` runners only (larger runners are billed even on public repos). Stop tracking minutes.
 
-- [ ] CORE-6. **Turn the January list on now:** uncomment the schedules in `e2e.yml` and `testlab.yml`; delete the
+- [x] CORE-6. **Turn the January list on now:** uncomment the schedules in `e2e.yml` and `testlab.yml`; delete the
   `open-pull-requests-limit` lines in `dependabot.yml`; mark the minutes ledger as no longer needed (keep the script).
   Branch pushes may build again if that's simpler for you (it's free), but keep `concurrency` cancel-in-progress.
-- [ ] CORE-7. **Run everything that waited:** full e2e on main (all scenarios incl. `extras`, API 26/34/37), G2
+  → `4f2f40c`. e2e nightly + weekly and Test Lab weekly schedules back on (December skip line removed; schedules only
+  fire from main, so they start after the merge). Both Dependabot limit lines gone. `minutes.py` kept, marked not needed
+  while public. Branch pushes still don't build (dispatch is enough; nothing changed there).
+- [x] CORE-7. **Run everything that waited:** full e2e on main (all scenarios incl. `extras`, API 26/34/37), G2
   `soak`, I4 `idle` (write the numbers here), the 60-min `longring`, and rows 49–51 (Android 17 background-audio
   hardening with `cmd audio set-enable-hardening enable` then `throw`, scenarios `resume`, `reboot`, `flow` on API 37).
   Fix anything red, with tests. One `full=true` build on main.
-- [ ] CORE-8. **`core-agp9`:** full e2e on it (all scenarios, API 26/34/37) + one `full=true` build. If all green,
+  → All green; every red was in the e2e scripts, no app change. Runs on `claude/core-night` (= main's app code +
+  e2e/workflow fixes). **Full e2e** 47190436860: API 26 86/0, 34 95/0, 37 95/0 (only the usual NOTEs: deep Doze, S4
+  display woke, a11y). **G2 `soak`** 47210228458: 173 PASS 0 FAIL, counters 21 due / 21 on time / 0 late / 0 missed /
+  21 shown / 0 blocked (two test fixes first: `6e767bb` answer "Still up?" with the screen off like flow, `5379b63`
+  put the 2027 clock back right after the day-3 reboot, the emulator boots on real time). **I4 `idle`** 47204760507
+  (60 min, Doze stepped, 3 alarms armed, standby notification): **0 wakeup alarms, CPU 5 ms total (u 4 ms, s 1 ms), no
+  Sunrex wake lock**, FGS running all hour (fix `b1cedb6`: the check read the uid wrong on API 37 and judged Android's
+  own `deviceidle_maint` wake lock). **`longring`** 47190450435: dim at 2 min, sound to minute 29, pause 32, re-ring 37,
+  pause 42, re-ring 47, pause 62, solved after 60 min; app CPU 1 s over the hour, battery/skin 30 °C. **Rows 49–50**
+  (new `hardening` input, `70aa19b`/`f83b182`): `enable` 47194290302 and `throw` 47194294950, flow + resume + reboot
+  on API 37: 44/0 each, sound on after kill -9, after the boot resume and before first unlock, player `mutedState:none`,
+  no `AudioHardening` line for Sunrex, no crash in `throw`. Caveat: `dumpsys audio` showed `mHardeningOverride=0`
+  after the command, so it's not proven the emulator applied the test mode (another session is checking that,
+  `37723f6`). Row 51 (memory limiter) **not tested**. **`full=true` on main** 47190470715: green (it republished
+  "latest" from the same main commit, now with `sunrex-debug.apk` too).
+- [x] CORE-8. **`core-agp9`:** full e2e on it (all scenarios, API 26/34/37) + one `full=true` build. If all green,
   say so in Notes; chat merges it. If anything differs from main's results, find out why before merging.
-- [ ] CORE-9. Public-repo hygiene: confirm no workflow uploads anything secret as an artifact; the `create-key`
+  → **Green and same as main.** First e2e (47190465626) was all red: AGP 9's built-in Kotlin no longer compiles .kt
+  from an extra `java.srcDir`, so `E2eHooks` was missing from both e2e APKs (release APK unaffected). Fix `278fe77`
+  (also `kotlin.srcDir`). Then 47202893938: 26 86/0, 34 95/0, 37 one FAIL (monkey: "System appears to have crashed" at
+  event 15603 = the emulator's system, not Sunrex: "no Sunrex crash or ANR in logcat" passed); API 37 re-run
+  47210893643: 95/0. Same PASS counts as main on all three. `full=true` build 47190476216 green. Merge after
+  `claude/core-night`.
+- [x] CORE-9. Public-repo hygiene: confirm no workflow uploads anything secret as an artifact; the `create-key`
   job must keep refusing to run now that `UPLOAD_KEYSTORE_B64` exists.
+  → `9fdc970`. Artifacts: only APKs, e2e screenshots, the Play `.aab` (signed app, not a key) and the create-key zip.
+  `create-key` still refuses when `UPLOAD_KEYSTORE_B64` exists and now also refuses on a public repo. **Found:** the
+  encrypted key zip from run 47174858231 (made 18:32 UTC Dec 3, before the flip) **is still downloadable by anyone until
+  2026-12-04 18:32 UTC**; I wasn't allowed to delete it from here. Owner was pinged to delete it (Notes).
 - Paused chunks stay paused (SKIN, MOVES, SHELF). Same stop rules: no new permissions, no secrets in commits.
 
 ### 2026-12-03 [chat] CHUNKS: every task now belongs to one named chunk (owner's rule)
@@ -449,6 +469,20 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-04 [code] **OVERNIGHT: CORE-6…9 done** (ticks above). No app code changed on `claude/core-night`; every
+  red run was the e2e itself. Highlights:
+  - **Urgent, owner:** the encrypted upload-key zip artifact (run 47174858231) is publicly downloadable until
+    2026-12-04 18:32 UTC. Delete it in Actions → that run → Artifacts (keep your own copy). The zip is AES-256, so
+    exposure only matters if `UPLOAD_KEY_PASSWORD` is weak; if it is weak, ask Play for an upload-key reset.
+  - **I4 numbers:** 60 min idle, 3 alarms armed: 0 wakeups, 5 ms CPU, no wake lock. **G2:** 21/21 on time, screen 21/21.
+    **Long ring:** 1 s app CPU per hour.
+  - **AGP 9:** found and fixed a real break (e2e hook missing from e2e APKs; release APK was fine). Now matches main.
+  - Another overnight session pushed to the same branches at the same time (`3bb00a7`, `37723f6`, merge `27b3fac`);
+    its notes may follow this one.
+  - Still running: none from this session. Failed and fixed: soak 47190441776 + 47200698617, idle 47190446375,
+    agp9 47190465626 + 47202893938 (API 37 monkey, emulator crash).
+  **Vivo test:** nothing in the ring path changed, so no new test. After merging, the main build publishes the same app.
 
 - 2026-12-03 [code] **OVERNIGHT RUN: CORE done (CORE-1…5)**, ticks above. Highlights:
   - **CORE-1:** full lean CI now runs locally in a cloud session in ~1.5 min (unit tests included). CI is only the
