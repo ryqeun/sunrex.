@@ -458,9 +458,6 @@ class RingService : Service() {
      * Each route is logged with its time after the ring started, so a missing screen can be explained.
      */
     private fun showScreen() {
-        val overlay = android.provider.Settings.canDrawOverlays(this)
-        val fullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-            getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
         val direct = try {
             startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "tried"
@@ -469,7 +466,7 @@ class RingService : Service() {
         }
         EventLog.add(
             this,
-            "screen routes: full-screen alert ${if (fullScreen) "posted" else "BLOCKED"}, display over apps ${if (overlay) "allowed" else "off"}, " +
+            "screen routes: ${routeSwitches()}, " +
                 "direct start $direct ${ScreenCheck.sinceRing()}, ${ScreenCheck.state(this)}${wakeScreen()}"
         )
         watchScreenOn()
@@ -528,7 +525,7 @@ class RingService : Service() {
                 this,
                 "bringing the ring screen back ($why) ${ScreenCheck.sinceRing()}: ${ScreenCheck.state(
                     this
-                )}; direct start $direct, full-screen alert posted$woke"
+                )}; ${routeSwitches()}; direct start $direct, full-screen alert posted$woke"
             )
         }
     }
@@ -713,4 +710,15 @@ class RingService : Service() {
             context.startService(Intent(context, RingService::class.java).setAction(ACTION_STOP))
         }
     }
+}
+
+/**
+ * CORE-2: the two switches that let Android open the ring screen from the background, read at each try. Android
+ * blocks the start silently, so without this a log can't tell "switch off" from "phone dropped it".
+ */
+private fun Context.routeSwitches(): String {
+    val overlay = android.provider.Settings.canDrawOverlays(this)
+    val fullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+        getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+    return "display over apps ${if (overlay) "allowed" else "off"}, full-screen alert ${if (fullScreen) "allowed" else "BLOCKED"}"
 }
