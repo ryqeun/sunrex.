@@ -67,15 +67,13 @@ class E2eHooks : BroadcastReceiver() {
                         scheduler.cancelWakeCheck()
                         // Clean slate for the next scenario: stop anything still ringing, queued alarms included
                         // (one stop rings the next alarm in line).
-                        val stopWaitMs = 1_500L
-                        val tries = 5
-                        repeat(tries) {
+                        repeat(STOP_TRIES) {
                             if (!RingState.ringing.value) return@repeat
                             RingState.dismissing = true
                             try {
                                 RingService.stop(c)
                             } catch (_: Exception) {}
-                            Thread.sleep(stopWaitMs)
+                            Thread.sleep(STOP_WAIT_MS)
                         }
                     }
                 }
@@ -86,3 +84,6 @@ class E2eHooks : BroadcastReceiver() {
         }
     }
 }
+
+private const val STOP_TRIES = 5
+private const val STOP_WAIT_MS = 1_500L
