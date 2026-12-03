@@ -49,6 +49,12 @@ harden() {
   [ -n "${AUDIO_HARDENING:-}" ] || return 0
   [ "$API" -ge 37 ] || { log "  audio hardening: needs API 37+, skipped on $API"; return 0; }
   log "  audio hardening $AUDIO_HARDENING: $(adb shell cmd audio set-enable-hardening "$AUDIO_HARDENING" 2>&1 | tr -d '\r' | head -c 200)"
+  log "  dumpsys audio hardening lines: $(adb shell dumpsys audio 2>/dev/null | grep -iE 'harden' | tr -d '\r' | head -5 | tr '\n' '|')"
+}
+alarm_player() { adb shell dumpsys audio 2>/dev/null | grep 'state:started' | grep -E 'USAGE_ALARM|usage=4 ' | head -1 | tr -d '\r'; }
+not_muted() { # the started alarm player must not carry a mute reason (hardening mutes the player, it may stay "started")
+  local l; l=$(alarm_player); log "  alarm player: ${l:0:300}"
+  [ -n "$l" ] && ! echo "$l" | grep -qiE 'muted:\[[^]]+\]|muted=true'
 }
 hardening_hits() { # lines in dumpsys audio about hardening that name Sunrex (empty = Android didn't block us)
   adb shell dumpsys audio 2>/dev/null | grep -iE 'harden' | grep -iE "$P" | head -5
@@ -57,6 +63,7 @@ hardening_ok() { # after a ring: no hardening entry for Sunrex, no SecurityExcep
   [ -n "${AUDIO_HARDENING:-}" ] && [ "$API" -ge 37 ] || return 0
   local h; h=$(hardening_hits); [ -n "$h" ] && log "  hardening hits: $h"
   adb logcat -d | grep -iE 'harden' | grep -iE 'sunrex|spry' | tail -5
+  not_muted || return 1
   [ -z "$h" ] && ! adb logcat -d | grep -iE 'AndroidRuntime|FATAL' -A3 | grep -qiE 'spry.sunrex.*harden|harden.*spry.sunrex'
 }
 harden
@@ -253,6 +260,10 @@ scenario_monkey() { # D1: 20k random events (fixed seed) on the app, then 5k on 
   adb logcat -d -b crash > monkey-crash.txt; adb logcat -d | grep "ANR in $P" >> monkey-crash.txt
   check "monkey: no Sunrex crash or ANR in logcat" sh -c "! grep -qE 'Process: $P|ANR in $P' monkey-crash.txt"
   head -30 monkey-crash.txt
+  # Keep the raw monkey output: a failed check above can come from another process or an injection error
+  # ("System appears to have crashed" = a RemoteException injecting an event), not only from Sunrex.
+  grep -nE 'CRASH|NOT RESPONDING|Monkey aborted|appears to have crashed' monkey1.txt monkey2.txt | head -20
+  cp monkey1.txt monkey2.txt monkey-crash.txt shots/ 2>/dev/null || true
   hook CLEAR; sleep 3
 }
 
@@ -343,9 +354,14 @@ soak_ring() { # soak_ring MMDD hhmm name: clock to 20 s before, rings, screen up
   screen_on
   check "$3: solved" solve 3
   check "$3: quiet" wait_for 10 quiet
-  clock_plus 200
-  wait_for 40 has_text "Still up?" && tap_text "I'm up"
-  wait_for 10 quiet; screen_off
+  # CORE-7: like flow. Run 47190441776 left "Still up?" unanswered (screen on: no full-screen page), so its re-ring
+  # fired at the next clock jump and every later ring overlapped the one before (cascade of FAILs, counters off).
+  screen_off; clock_plus 200
+  check "$3: Still up? shown" wait_for 40 has_text "Still up?"
+  check "$3: confirmed awake" tap_text "I'm up"
+  clock_plus 75
+  check "$3: no re-ring after confirming" quiet_for 10
+  screen_off
 }
 scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms a day, 21 rings, ~60 emulator minutes
   log "== G2: 7-day soak: Doze + saver (day 2), reboot (day 3), DST (day 5, New York), time-zone change (day 5) =="
@@ -365,8 +381,12 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
     fi
     if [ $d = 3 ]; then
       set_dt "${day}05002027.00"; reboot_dev; boot_wait
-      adb shell settings put global auto_time 0; screen_off
+      # CORE-7: the emulator boots with the host's real clock (December 2026), so put 2027 back at once; else the
+      # alarms re-armed for the real date fire on the next jump and overlap the soak rings (run 47200698617).
+      adb shell settings put global auto_time 0; set_dt "${day}05012027.00"; screen_off
+      log "  clock after reboot: $(adb shell date | tr -d '\r')"
       check "day 3: re-armed after reboot" wait_for 60 armed
+      check "day 3: nothing ringing before the first alarm" quiet_for 20
     fi
     if [ $d = 5 ]; then # live across the DST gap: 01:59 -> 03:00
       set_dt "${day}01592027.00"; sleep 70
@@ -384,6 +404,7 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
   check "counters: 21 due, 21 on time, 0 late, 0 missed" sh -c "echo '$s' | grep -q '^21 21 0 0 '"
   check "counters: 21 screens shown, 0 blocked" sh -c "echo '$s' | grep -q ' 21 0$'"
   check "no MISSED in the log" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | grep -q MISSED"
+  [ "$FAILS" -gt 0 ] && { log "  event log tail:"; adb shell cat /data/user_de/0/$P/files/events.log | tail -80 | sed 's/^/    /'; }
   set_tz UTC; hook CLEAR
 }
 
@@ -449,9 +470,15 @@ scenario_idle() { # I4, manual only: standby cost with alarms armed and no ring,
   while [ $(( $(date +%s) - start )) -lt $(( mins * 60 )) ]; do
     adb shell dumpsys deviceidle step deep >/dev/null; sleep 60
   done
-  local uid; uid=$(adb shell dumpsys package $P | grep -m1 -oE 'userId=[0-9]+' | cut -d= -f2)
-  adb shell dumpsys batterystats $P > idle-stats.txt
-  log "  app uid $uid, batterystats for $P over $mins min:"
+  # CORE-7: run 47190446375 read no uid (API 37 prints appId=) and judged the system's own wake locks
+  # (deviceidle_maint, AnyMotionDetector) as Sunrex's. Find the uid, then keep only Sunrex's uid section.
+  local uid; uid=$(adb shell cmd package list packages -U $P | tr -d '\r' | grep -m1 -oE 'uid:[0-9]+' | cut -d: -f2)
+  [ -z "$uid" ] && uid=$(adb shell dumpsys package $P | grep -m1 -oE '(userId|appId)=[0-9]+' | cut -d= -f2)
+  local u0a="u0a$(( uid - 10000 ))"
+  adb shell dumpsys batterystats $P > idle-all.txt
+  awk -v u="$u0a:" '$1 == u {on = 1; print; next} on && /^  [^ ]/ {on = 0} on' idle-all.txt > idle-stats.txt
+  [ -s idle-stats.txt ] || { log "  no $u0a section found, using the whole dump"; cp idle-all.txt idle-stats.txt; }
+  log "  app uid $uid ($u0a), batterystats for $P over $mins min:"
   grep -E "Wakeup alarm|Wake lock|wake lock|Cpu:|Total cpu|Foreground services|Jobs|Sync|Wifi|Mobile network|Estimated power" idle-stats.txt | sed 's/^/    /' | head -30
   local wakeups cpu
   wakeups=$(grep -oE 'Wakeup alarm [^:]*: [0-9]+' idle-stats.txt | grep -oE '[0-9]+$' | paste -sd+ | bc 2>/dev/null); wakeups=${wakeups:-0}
