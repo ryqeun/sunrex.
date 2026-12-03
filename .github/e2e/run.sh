@@ -375,6 +375,12 @@ scenario_resume() { # H2: an unsolved ring cut off by force-stop, then by a rebo
   check "rings again after reboot" wait_for 120 ringing
   check "log: resumed after boot" evlog_has "RESUMING unsolved ring .* after [A-Z_]*BOOT"
   screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+  # Right after boot the screen is on and unlocked, where Android shows a full-screen alert only as a banner and
+  # may refuse the direct start; a real phone that rebooted overnight is off and locked. Screen off, then on, is that case.
+  if ! wait_for 30 ring_screen_top; then
+    note "ring screen on top right after boot (banner only)" false || true
+    screen_off; sleep 3; screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+  fi
   check "mission screen on top after resume" wait_for 30 ring_screen_top || ring_diag
   check "mission solved after resume" solve_rest
   check "quiet after mission (resume)" wait_for 10 quiet
