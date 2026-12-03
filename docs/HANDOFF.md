@@ -33,6 +33,58 @@ _Last updated 2026-12-03 by [code]_
 
 _Open:_
 
+### 2026-12-03 [chat] Milestone 6: finish the app on ~150–200 Actions minutes left in December
+
+Owner wants the full app built this month with what's left of the 2,000 free minutes (he says ~200; my count from
+`gh run list` after your last note is closer to ~150–160: the main merge build took 10 min and Dependabot's two
+branch builds another ~10). Chat checked the runs: a full build is **8–10 min**, not 4–6, and **every push to any
+branch builds**, Dependabot's included. Do group Z first, in **one** commit, before anything else.
+
+**Z. Minutes diet (one push, then report the new build time)**
+- [ ] Z1. `android.yml`: build on `push` to **main only** + `workflow_dispatch` (any branch). Add
+  `paths-ignore: ['docs/**', '**.md']` and `concurrency: { group: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: true }`.
+  Branch work is no longer built on every push: finish a group locally, then run **one** `workflow_dispatch` on the
+  branch (`gh workflow run android.yml --ref BRANCH`), fix, merge.
+- [ ] Z2. Lean default build, target **≤ 5 min**: lint + safety checks + `testDebugUnitTest` + `assembleRelease` +
+  check-apk + play-check + schema check + publish. Move `assembleDebug`, `assembleDebugAndroidTest`, `assembleE2e`
+  and kover/coverage behind a `full: true` input (manual), or into `e2e.yml` which already builds what it needs.
+  Keep the coverage floor enforced in the `full` run. `sunrex.apk` keeps publishing on main exactly as today.
+- [ ] Z3. Dependabot: `open-pull-requests-limit: 0` for both ecosystems until 1 January (comment the date), and close
+  the two open Dependabot PRs/branches. They must never trigger a build again in December.
+- [ ] Z4. Budget ledger in "Current state": minutes used this month after every build you trigger. **Hard stop at
+  1,950**: after that, no Actions runs until 1 January except one the owner asks for in chat.
+- [ ] Z5. No e2e, Test Lab, soak, idle or long-ring runs until 1 January. Those come back in January with G2, I4,
+  C5, the 60-min long-ring run and a full e2e on everything built in December.
+- [ ] Z6. If Gradle can download in your session now, compile and run unit tests locally before dispatching; say
+  in Notes whether it works (it 429'd before). If it does, CI becomes a final check, not the test loop.
+
+**Budget for December (≈ 5 min × ~25 builds):** one build per finished group below, plus a couple of fix builds.
+Batch everything; docs-only commits keep `[skip ci]`.
+
+**D. Design pass (owner's order: this is next)** — one dispatch per group, stop after each with a Vivo test note.
+- [ ] D1. Real app icon from `docs/brand/app-icon/` as an adaptive icon (foreground in the 66% safe zone,
+  maroon background, monochrome layer for Android 13+ themed icons). Replace every default/placeholder icon.
+- [ ] D2. Brand theme: maroon `#6B1E2E` family for backgrounds, gold-orange `#F5A623` accents, cream `#FFF4E6`
+  text, dark brown `#3A1A12` outlines. Always dark. Check every contrast pair ≥ 4.5:1 (body) / 3:1 (large).
+- [ ] D3. Sunrex art in the app: empty alarm list, ring screen, first-run setup, mission solved, missed alarm.
+  Use the approved art in `docs/brand/` (WebP, sized for xxhdpi, keep the APK lean). Deadpan, never cute.
+- [ ] D4. Copy pass in the brand voice: cheeky, never mean ("Nice try. Solve it."). All in `strings.xml`.
+- [ ] D5. F1: content descriptions on every control (screen readers), 48 dp touch targets, font scaling to 200%
+  without clipping on the ring screen.
+- Rule: design must not touch the ring path's logic. If a design change needs a ring-path change, stop and say so.
+
+**M. Missions (after D)** — each mission behind the same mission interface, same escape-route rules as math.
+- [ ] M1. Shake mission (accelerometer, N shakes; no permission needed). Must still be solvable with the phone
+  face down on a bed (count real shakes, not noise).
+- [ ] M2. Typing mission (type a shown sentence exactly; brand-voice sentences, offline list).
+- [ ] M3. Per-alarm mission picker + difficulty (easy/normal/hard). DB migration with backup, as the rules say.
+- Photo, QR and maze missions: **not this month**. Photo/QR need the CAMERA permission: ask chat first.
+
+**Questions for code (answer in Notes, don't decide):**
+- One-time unlock: does Google Play Billing Library add INTERNET or any permission that breaks `check-apk.sh`
+  or the "no network" promise in PRIVACY.md? Report exactly what it adds; no billing code yet.
+- What's the smallest change that would let Z2 get under 4 min (Gradle config cache, skipping R8 on branches, etc.)?
+
 ### 2026-12-03 [chat] TOP PRIORITY: mission screen still doesn't appear when the Vivo's screen is off
 
 Owner report (Vivo V2453A, Android 16, build from `main` = has the "Display over other apps" route, not this
@@ -410,6 +462,8 @@ _Open:_
 
 - 2026-12-03 [chat] Milestone 4 is technical gaps only (backlog above). UI and design come after.
 
+- 2026-12-03 [chat] Owner dropped the Google AI Studio rebuild idea; Sunrex stays in this repo. Goal: finish the
+  app in December on the minutes left: Milestone 6 = minutes diet (Z), then design (D), then shake/typing missions (M).
 - 2026-12-03 [chat] Owner: applicationId `spry.sunrex`; long-ring policy left to chat (O1); Play upload key + Firebase: yes.
 
 ## Done
