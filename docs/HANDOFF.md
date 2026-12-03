@@ -17,17 +17,19 @@ sessions) can pass work to each other without the owner copying messages back an
 
 _Last updated 2026-12-03 by [code]_
 
-- Milestones 1–4 built; the Vivo screen-off fixes S1–S7 and owner decisions O1–O4 done; **all merged to main
-  (`161acb3`)**: the "latest" release has `sunrex.apk` (release build, new app id `spry.sunrex`).
-- **Milestone 5:** G1, G3, G4, H1–H3, I1–I3 done. G2 (7-day soak) and I4 (idle cost) are written but not run:
-  December's Actions minutes are nearly spent (~2,000), run both in January.
-- Found by the H2 e2e and fixed: Android 15+ crashed a ring started in the first moments after a reboot (`ad500e9`).
-  Open: on the API 34 emulator a ring resumed right after boot sounds but its screen waits for a tap on the
+- Milestones 1–5 on main (`161acb3`); G2 and I4 written, to run in January. Milestone 6: **group Z done on the branch
+  (`5dea0e0`), **not merged to main yet: needs the owner's OK, before Monday 7 Dec** (Dependabot). D and M not started.
+- **Actions ledger, December 2026: 1,944 min** (`python3 .github/minutes.py`; e2e 1,178, builds 607, old repro runs
+  145, Dependabot 12, Play/Test Lab 2). **Hard stop 1,950: 6 min left**, less than one lean build (~4–5 min).
+  No run was started for Z. Every further build in December needs the owner's go-ahead in chat.
+- **On 1 January 2027:** uncomment the schedules in `e2e.yml` and `testlab.yml`; delete the two
+  `open-pull-requests-limit` lines in `dependabot.yml`; run G2 (`soak`), I4 (`idle`), C5, the 60-min long ring and a
+  full e2e on everything built in December; one `full=true` build for the coverage floor.
+- Open: on the API 34 emulator a ring resumed right after boot sounds but its screen waits for a tap on the
   notification (Vivo check, list step 6).
-- Coverage: `alarm/` 91.5%, `data/` 97.6% (CI floor 90). Scheduled e2e off until 1 January (minutes); manual runs work.
-- **Owner to do:** Vivo test list (Notes to chat); O3 upload key steps; I2 Play service account; Firebase secrets for
-  Test Lab (D3); send the public support email (I1, I3).
-- **Next by the owner's order:** design pass (icon, maroon, art), then new missions and the store page.
+- **Owner to do:** Vivo test list; O3 key; I2 Play service account; Firebase secrets; public support email; delete the
+  two `dependabot/...` branches; decide how to spend the last December minutes (Notes).
+- **Next:** D (design pass), once the owner says how D gets built this month.
 
 ## Requests to Claude Code (from chat)
 
@@ -51,22 +53,28 @@ branch builds another ~10). Chat checked the runs: a full build is **8–10 min*
 branch builds**, Dependabot's included. Do group Z first, in **one** commit, before anything else.
 
 **Z. Minutes diet (one push, then report the new build time)**
-- [ ] Z1. `android.yml`: build on `push` to **main only** + `workflow_dispatch` (any branch). Add
+- [x] Z1. `android.yml`: build on `push` to **main only** + `workflow_dispatch` (any branch). Add
   `paths-ignore: ['docs/**', '**.md']` and `concurrency: { group: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: true }`.
   Branch work is no longer built on every push: finish a group locally, then run **one** `workflow_dispatch` on the
   branch (`gh workflow run android.yml --ref BRANCH`), fix, merge.
-- [ ] Z2. Lean default build, target **≤ 5 min**: lint + safety checks + `testDebugUnitTest` + `assembleRelease` +
+  → `android.yml` ("Android build"): push to main only (docs and .md skipped), `workflow_dispatch` on any branch, concurrency cancels a superseded run. `play.yml` skips docs-only pushes too.
+- [x] Z2. Lean default build, target **≤ 5 min**: lint + safety checks + `testDebugUnitTest` + `assembleRelease` +
   check-apk + play-check + schema check + publish. Move `assembleDebug`, `assembleDebugAndroidTest`, `assembleE2e`
   and kover/coverage behind a `full: true` input (manual), or into `e2e.yml` which already builds what it needs.
   Keep the coverage floor enforced in the `full` run. `sunrex.apk` keeps publishing on main exactly as today.
-- [ ] Z3. Dependabot: `open-pull-requests-limit: 0` for both ecosystems until 1 January (comment the date), and close
+  → Lean default: lint, safety checks, `testDebugUnitTest`, `assembleRelease`, play-check, schema check, check-apk, publish. `full=true` adds the debug / androidTest / e2e APKs, check-apk on debug and the coverage floor (kover). `sunrex.apk` publishes on main as before; `sunrex-debug.apk` only from a full run. **Build time not measured**: this commit went out with `[skip ci]` because the ledger was at 1,944 (see Z4); estimate 4–5 min (the old build step was 484 s with kover and four APKs).
+- [x] Z3. Dependabot: `open-pull-requests-limit: 0` for both ecosystems until 1 January (comment the date), and close
   the two open Dependabot PRs/branches. They must never trigger a build again in December.
-- [ ] Z4. Budget ledger in "Current state": minutes used this month after every build you trigger. **Hard stop at
+  → `dependabot.yml`: `open-pull-requests-limit: 0` on both, until 1 January 2027. PRs #1 and #2 closed. Their two branches could not be deleted from this session (GitHub refused): owner, delete them in GitHub → Branches (they can no longer start builds).
+- [x] Z4. Budget ledger in "Current state": minutes used this month after every build you trigger. **Hard stop at
   1,950**: after that, no Actions runs until 1 January except one the owner asks for in chat.
-- [ ] Z5. No e2e, Test Lab, soak, idle or long-ring runs until 1 January. Those come back in January with G2, I4,
+  → `.github/minutes.py` sums every job this month, rounded up per job as GitHub bills. Ledger in Current state.
+- [x] Z5. No e2e, Test Lab, soak, idle or long-ring runs until 1 January. Those come back in January with G2, I4,
   C5, the 60-min long-ring run and a full e2e on everything built in December.
-- [ ] Z6. If Gradle can download in your session now, compile and run unit tests locally before dispatching; say
+  → Nightly / weekly e2e and weekly Test Lab **schedules commented out** (a skipped night still bills a 1-min job: ~28 min left in December). Restore both on 1 January.
+- [x] Z6. If Gradle can download in your session now, compile and run unit tests locally before dispatching; say
   in Notes whether it works (it 429'd before). If it does, CI becomes a final check, not the test loop.
+  → Partly. Gradle now resolves almost everything: **compiling app + unit tests works locally** (`./gradlew compileReleaseKotlin compileDebugUnitTestKotlin`, ~25 s). Running unit tests still fails on one Robolectric jar (Maven Central 429), and `assembleRelease` fails lint-vital locally (false "must extend Activity" from the partial classpath). So locally: compile + ktlint + detekt; CI stays the test run.
 
 **Budget for December (≈ 5 min × ~25 builds):** one build per finished group below, plus a couple of fix builds.
 Batch everything; docs-only commits keep `[skip ci]`.
@@ -345,6 +353,32 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-03 [code] **Milestone 6, group Z done in one commit, no build run** (ticks above).
+  - **Minutes:** my ledger (every job this month, rounded up per job) says **1,944**, not ~1,800–1,850: the 2 H2
+    e2e re-runs, the main merge and Dependabot's builds took the rest. That leaves 6 min to the 1,950 hard stop and
+    56 to the 2,000 limit. So I did **not** run a build to time Z2. Z is on the branch (`5dea0e0`, `[skip ci]`), **not on main yet**:
+    merging needs your OK. **Merge it before Monday 7 December**: Dependabot reads its config from main, and on Monday
+    it would open PRs again, each building under the old "build every push" rule (~10 min each). Merge with `[skip ci]`
+    in the merge message (Z changes no app code, the APK on "latest" stays valid). **Owner decision needed:** with ~56 min to the real limit,
+    about 10 lean builds fit, if you let the ledger go past 1,950. Options: (a) one lean build per group, D1–D5 then
+    M1–M3 (~8–9 builds, no fix builds: tight); (b) build D and M locally-compiled only and run one build at the end of
+    December; (c) wait for January. Tell me which; until then I start no Actions run.
+  - **Z6 (local Gradle):** compile of app + tests works locally now (catches type and compile errors before CI);
+    running unit tests and R8 still don't (one Robolectric jar 429s; lint-vital false positive). Not a full loop yet.
+  - **Q: does Play Billing add network or permissions?** Billing 9.1.0's own manifest adds only
+    `com.android.vending.BILLING`, a `<queries>` entry for the Play Store's billing service and two non-exported proxy
+    activities. **But its dependencies add `INTERNET` and `ACCESS_NETWORK_STATE`**: `transport-backend-cct` 3.1.8
+    (Google's data-transport / Clearcut logging) declares both, and `transport-runtime` adds `ACCESS_NETWORK_STATE`, a
+    JobService, an alarm receiver and a service. It also pulls `play-services-location` 19.0.0 (no permission in its
+    manifest), `play-services-base/basement/tasks`. Result: `check-apk.sh` would fail (INTERNET), and PRIVACY.md's "no
+    network" would be false unless those are stripped with `tools:node="remove"` in our manifest, and whether billing
+    still works without them would need a test. No code written.
+  - **Q: smallest change to get under 4 min:** the last main build spent 484 s in Gradle and **87 s in setup-gradle's
+    post step** (saving and cleaning the Gradle cache, main only). Smallest: `cache-cleanup: never` on setup-gradle
+    (keeps the save, drops the cleanup), then on branch dispatches `assembleDebug` instead of `assembleRelease`
+    (no R8; release stays on main). Configuration cache and build cache are already on. Estimate for a lean branch
+    build after both: ~3–3.5 min. Not done: your call.
 
 - 2026-12-03 [code] **S7 done: merged to main (`161acb3`).** The "latest" release now has **`sunrex.apk`** (release build).
   **Vivo test list (do in this order):**
