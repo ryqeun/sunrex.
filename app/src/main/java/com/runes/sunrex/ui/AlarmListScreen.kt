@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmScheduler
+import com.runes.sunrex.alarm.EventLog
 import com.runes.sunrex.alarm.clockText
 import com.runes.sunrex.alarm.durationText
 import com.runes.sunrex.data.Alarm
@@ -93,11 +94,13 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
 
     var notifOk by remember { mutableStateOf(Permissions.notificationsAllowed(context)) }
     var fullScreenOk by remember { mutableStateOf(Permissions.fullScreenAllowed(context)) }
+    var restricted by remember { mutableStateOf(EventLog.restricted(context)) }
     val killed by vm.killed.collectAsState()
     var setupOk by remember { mutableStateOf(setupDone(context)) }
     LifecycleResumeEffect(Unit) {
         notifOk = Permissions.notificationsAllowed(context)
         fullScreenOk = Permissions.fullScreenAllowed(context)
+        restricted = EventLog.restricted(context)
         setupOk = setupDone(context)
         onPauseOrDispose {}
     }
@@ -151,6 +154,9 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                         Permissions.fixNotifications(context) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
                     }
                 }
+            }
+            if (restricted) {
+                item { Banner(stringResource(R.string.banner_restricted), stringResource(R.string.fix)) { Permissions.openAppInfo(context) } }
             }
             if (!fullScreenOk) {
                 item {

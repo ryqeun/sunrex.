@@ -46,8 +46,16 @@ object EventLog {
         (CrashLog.last(c)?.let { "Sunrex crashed last time: $it\n" } ?: "") +
         log(c).tail(SHOWN_LINES).ifEmpty { listOf("(empty)") }.joinToString("\n")
 
+    /** True when Android or the user put Sunrex in the "restricted" battery state: alarms may be held back. */
+    fun restricted(c: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        val bucketRestricted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            c.getSystemService(UsageStatsManager::class.java).appStandbyBucket == UsageStatsManager.STANDBY_BUCKET_RESTRICTED
+        return bucketRestricted || c.getSystemService(ActivityManager::class.java).isBackgroundRestricted
+    }
+
     /** What the phone currently does to Sunrex in the background (what adb would tell us). */
-    private fun status(c: Context): String {
+    fun status(c: Context): String {
         val pm = c.getSystemService(PowerManager::class.java)
         val am = c.getSystemService(ActivityManager::class.java)
         val bucket = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

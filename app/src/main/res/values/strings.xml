@@ -29,6 +29,7 @@
     <string name="banner_killed">Your phone force-closed Sunrex and erased your alarms. Lock Sunrex in recent apps and allow it in the background.</string>
     <string name="banner_setup">Set up Sunrex for your %1$s so the alarm can\'t be killed. Takes a minute.</string>
     <string name="banner_notifications">Sunrex needs notifications to ring and show the Stop screen.</string>
+    <string name="banner_restricted">Your phone put Sunrex in \"Restricted\" battery mode. Alarms may not ring. Set battery to \"Unrestricted\".</string>
     <string name="banner_fsi">Let Sunrex show the alarm over your lock screen.</string>
     <string name="test_alarm_at">Test alarm at %1$s. Lock your phone and wait.</string>
     <string name="empty_list">No alarms. Bold of you to trust your body clock.</string>

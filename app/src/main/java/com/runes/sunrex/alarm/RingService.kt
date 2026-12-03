@@ -136,6 +136,7 @@ class RingService : Service() {
         AlarmScheduler(this).cancelWakeCheck() // a real ring supersedes any pending "Still up?"
         logPhoneMode()
         logBattery()
+        EventLog.add(this, "background: ${EventLog.status(this)}")
         NotifyCheck.problem(this)?.let { EventLog.add(this, "WARNING: $it, so the ring screen alert can't show") }
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(label))
         showScreen()
