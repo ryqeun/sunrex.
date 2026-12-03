@@ -112,4 +112,22 @@ class RingServiceTest {
         c.withIntent(stop()).startCommand(0, 2).destroy()
         assertEquals(0, guards())
     }
+
+    /** S5: while ringing, the display turning on retries the ring screen (if it isn't up); the watch ends with the ring. */
+    @Test
+    fun displayTurningOnBringsTheScreenBack() {
+        val app = shadowOf(context as android.app.Application)
+        fun watches() = app.registeredReceivers.filter { it.intentFilter.hasAction(Intent.ACTION_SCREEN_ON) }
+        val c = Robolectric.buildService(RingService::class.java, ring(5, 300_000, "on")).create().startCommand(0, 1)
+
+        // Log lines from the main thread are written in the background: poll briefly.
+        fun logged(s: String) = (1..100).any { EventLog.read(context).contains(s) || false.also { Thread.sleep(20) } }
+        assertTrue(logged("direct start tried +"))
+        assertEquals(1, watches().size)
+        RingState.screenVisible = false
+        watches().first().broadcastReceiver.onReceive(context, Intent(Intent.ACTION_SCREEN_ON))
+        assertTrue(logged("bringing the ring screen back (display turned on +"))
+        c.withIntent(stop()).startCommand(0, 2).destroy()
+        assertEquals(0, watches().size)
+    }
 }

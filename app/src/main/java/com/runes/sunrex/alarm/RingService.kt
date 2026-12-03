@@ -25,6 +25,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.runes.sunrex.R
 import com.runes.sunrex.data.AppDatabase
 import com.runes.sunrex.ui.RingActivity
@@ -391,24 +392,42 @@ class RingService : Service() {
     }
 
     /**
-     * Two routes to the ring screen: the full-screen notification (some phones, e.g. Vivo, block it) and, with
-     * "Display over other apps", opening the screen directly. Both are logged so a missing screen can be explained.
+     * Routes to the ring screen, in this order (S5): the full-screen alert (posted just before this, with the ring
+     * notification), then a direct start (allowed with "Display over other apps", and on Android 9 and older), then
+     * another try each time the display turns on (some phones only drop starts while the screen is off).
+     * Each route is logged with its time after the ring started, so a missing screen can be explained.
      */
     private fun showScreen() {
         val overlay = android.provider.Settings.canDrawOverlays(this)
         val fullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
             getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+        val direct = try {
+            startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "tried"
+        } catch (e: Exception) {
+            "failed ($e)"
+        }
         EventLog.add(
             this,
-            "screen routes: full-screen alert ${if (fullScreen) "allowed" else "BLOCKED"}, display over apps ${if (overlay) "allowed" else "off"}"
+            "screen routes: full-screen alert ${if (fullScreen) "posted" else "BLOCKED"}, display over apps ${if (overlay) "allowed" else "off"}, " +
+                "direct start $direct ${ScreenCheck.sinceRing()}, ${ScreenCheck.state(this)}"
         )
-        if (overlay) {
-            try {
-                startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (e: Exception) {
-                EventLog.add(this, "could not open the ring screen directly: $e")
+        watchScreenOn()
+    }
+
+    private var screenOnWatch: android.content.BroadcastReceiver? = null
+
+    /** While ringing: the moment the display turns on, open the ring screen again if it isn't up. */
+    private fun watchScreenOn() {
+        if (screenOnWatch != null) return
+        screenOnWatch = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (!RingState.ringing.value || RingState.dismissing || RingState.screenVisible) return
+                bringBack("display turned on ${ScreenCheck.sinceRing()}")
             }
         }
+        // System broadcast, only receivable at runtime; not exported to other apps.
+        ContextCompat.registerReceiver(this, screenOnWatch, android.content.IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     private var comeBackId = COME_BACK_ID
@@ -445,7 +464,12 @@ class RingService : Service() {
         nm.cancel(old)
         val woke = wakeScreen()
         if (why != null) {
-            EventLog.add(this, "bringing the ring screen back ($why): ${screenState()}; direct start $direct, full-screen alert posted$woke")
+            EventLog.add(
+                this,
+                "bringing the ring screen back ($why) ${ScreenCheck.sinceRing()}: ${ScreenCheck.state(
+                    this
+                )}; direct start $direct, full-screen alert posted$woke"
+            )
         }
     }
 
@@ -466,12 +490,6 @@ class RingService : Service() {
         } catch (e: Exception) {
             ", screen wake failed ($e)"
         }
-    }
-
-    private fun screenState(): String {
-        val on = getSystemService(PowerManager::class.java).isInteractive
-        val locked = getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
-        return "screen ${if (on) "on" else "off"}, ${if (locked) "locked" else "unlocked"}"
     }
 
     private val ramp = object : Runnable {
@@ -542,6 +560,8 @@ class RingService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        screenOnWatch?.let { runCatching { unregisterReceiver(it) } }
+        screenOnWatch = null
         RingGuard.cancel(this)
         cancelComeBack()
         stopSound()

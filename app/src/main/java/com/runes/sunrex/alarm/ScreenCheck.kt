@@ -19,6 +19,9 @@ object ScreenCheck {
 
     @Volatile var shownAfterMs = 0L
 
+    /** "+1234ms": time since the current ring started, for the route log lines. */
+    fun sinceRing() = "+${System.currentTimeMillis() - RingState.ringStartedAt}ms"
+
     /** "screen off, locked" right now. */
     fun state(c: Context): String {
         val on = c.getSystemService(PowerManager::class.java).isInteractive
