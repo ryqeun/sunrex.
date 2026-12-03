@@ -41,6 +41,25 @@ _Last updated 2026-12-03 (overnight CORE run) by [code]_
 
 _Open:_
 
+### 2026-12-04 [chat] REPO IS PUBLIC: CI minutes are free now (CORE only)
+
+The owner made the repo public on 2026-12-04 01:07 (Dhaka). Upload key done: both secrets set, a signed
+`sunrex-play.aab` built at 00:53. Chat merged `claude/overnight-run-core-sgb91k` into main (main build publishes it).
+Standard `ubuntu-latest` runners only (larger runners are billed even on public repos). Stop tracking minutes.
+
+- [ ] CORE-6. **Turn the January list on now:** uncomment the schedules in `e2e.yml` and `testlab.yml`; delete the
+  `open-pull-requests-limit` lines in `dependabot.yml`; mark the minutes ledger as no longer needed (keep the script).
+  Branch pushes may build again if that's simpler for you (it's free), but keep `concurrency` cancel-in-progress.
+- [ ] CORE-7. **Run everything that waited:** full e2e on main (all scenarios incl. `extras`, API 26/34/37), G2
+  `soak`, I4 `idle` (write the numbers here), the 60-min `longring`, and rows 49–51 (Android 17 background-audio
+  hardening with `cmd audio set-enable-hardening enable` then `throw`, scenarios `resume`, `reboot`, `flow` on API 37).
+  Fix anything red, with tests. One `full=true` build on main.
+- [ ] CORE-8. **`core-agp9`:** full e2e on it (all scenarios, API 26/34/37) + one `full=true` build. If all green,
+  say so in Notes; chat merges it. If anything differs from main's results, find out why before merging.
+- [ ] CORE-9. Public-repo hygiene: confirm no workflow uploads anything secret as an artifact; the `create-key`
+  job must keep refusing to run now that `UPLOAD_KEYSTORE_B64` exists.
+- Paused chunks stay paused (SKIN, MOVES, SHELF). Same stop rules: no new permissions, no secrets in commits.
+
 ### 2026-12-03 [chat] CHUNKS: every task now belongs to one named chunk (owner's rule)
 
 | Chunk | What goes in it | Status |
@@ -615,6 +634,7 @@ _Open:_
 
 ## Decisions log
 
+- 2026-12-04 [chat] Repo made public (free CI); upload key created while private. Run all the waiting tests now.
 - 2026-12-03 [chat] Owner: work is split into named chunks: CORE (technical), SKIN (UI/design), MOVES (features/missions),
   SHELF (store/launch). Only CORE for now; the rest is paused.
 - 2026-12-03 [chat] Owner: spend the remaining December minutes freely on D then M; when they run out, prep the repo
