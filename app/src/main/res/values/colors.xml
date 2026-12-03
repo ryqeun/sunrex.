@@ -1,6 +1,7 @@
 <resources>
-    <!-- Placeholder maroon until the owner supplies the exact hex. Keep in sync with ui/Theme.kt. -->
+    <!-- D2 brand palette. Keep in sync with ui/Theme.kt. -->
     <color name="maroon">#6B1E2E</color>
     <color name="gold">#F5A623</color>
     <color name="cream">#FFF4E6</color>
+    <color name="brown">#3A1A12</color>
 </resources>
