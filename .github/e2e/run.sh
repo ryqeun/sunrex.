@@ -36,7 +36,8 @@ scenario_flow() {
   check "progress kept after dark mode" wait_for 10 has_text "2/3"
   adb shell cmd uimode night no >/dev/null 2>&1; adb shell settings put system user_rotation 0; sleep 3
   home; sleep 2; adb logcat -c; adb shell "kill -9 \$(pidof $P)"; sleep 2
-  check "ringing comes back after process death" wait_for 60 ringing
+  # Sound, not just a service record: Android lists a killed service long before it really restarts it.
+  check "ringing comes back after process death" wait_for 60 sound_on
   screen_off
   # Known issue (REPORT.md): after a forced kill the sound returns but the screen may not; open it from the notification.
   if ! note "mission screen back by itself after process death" wait_for 40 ring_screen_top; then

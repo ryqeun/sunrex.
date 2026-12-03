@@ -118,8 +118,14 @@ class RingService : Service() {
         }
     }
 
+    /** The ring going on, for the ring guard. */
+    private var ringIntent: Intent? = null
+
     /** Start (or switch to) ringing for one alarm intent. */
     private fun beginRing(intent: Intent) {
+        ringIntent = Intent(intent).setAction(null)
+        // If this process dies, the guard alarm rings again within seconds; Android's own restart can take minutes.
+        RingGuard.arm(this, ringIntent!!)
         val id = intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0)
         val at = intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0)
         val label = intent.getStringExtra(AlarmScheduler.EXTRA_LABEL).orEmpty()
@@ -360,8 +366,11 @@ class RingService : Service() {
     /** While ringing, keep bringing the mission screen back if it was closed or lost focus. */
     private val watchdog = object : Runnable {
         override fun run() {
-            if (!RingState.ringing.value || RingState.dismissing) return
-            if (RingState.screenVisible) {
+            if (!RingState.ringing.value) return
+            ringIntent?.let { RingGuard.arm(this@RingService, it) } // still alive: push the guard back
+            if (RingState.dismissing) {
+                // Mission just solved: nothing to bring back, but keep watching (a queued alarm rings next).
+            } else if (RingState.screenVisible) {
                 absentSince = 0
                 cancelComeBack()
             } else {
@@ -523,6 +532,7 @@ class RingService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        RingGuard.cancel(this)
         cancelComeBack()
         stopSound()
         focus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }

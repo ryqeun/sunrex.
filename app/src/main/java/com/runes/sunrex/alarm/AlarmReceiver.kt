@@ -13,7 +13,7 @@ import androidx.core.content.ContextCompat
 import com.runes.sunrex.R
 import com.runes.sunrex.ui.RingActivity
 
-/** Fires at alarm time (ACTION_RING) and again 60 s later (ACTION_BACKUP). */
+/** Fires at alarm time (ACTION_RING), 60 s later (ACTION_BACKUP), and if the app died mid-ring (ACTION_RESUME). */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // Off the main thread: a cold start after an alarm reads small files from disk. goAsync keeps the
@@ -129,6 +129,9 @@ class AlarmReceiver : BroadcastReceiver() {
         const val WAKE_ID_NOTIFICATION = 4
         const val ACTION_RING = "com.runes.sunrex.RING"
         const val ACTION_BACKUP = "com.runes.sunrex.BACKUP"
+
+        /** The ring guard fired: the app died while ringing. Rings again whatever the ring log says. */
+        const val ACTION_RESUME = "com.runes.sunrex.RESUME"
         const val FALLBACK_CHANNEL = "fallback_ring" // new id: channel sound can't change after creation
         const val FALLBACK_ID = 2
     }

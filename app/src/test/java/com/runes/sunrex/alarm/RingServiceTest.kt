@@ -100,4 +100,17 @@ class RingServiceTest {
         Robolectric.buildService(RingService::class.java, ring(2, 120_000, "out")).create().startCommand(0, 1).destroy()
         assertTrue(EventLog.read(context).contains("audio outputs:"))
     }
+
+    /** A1: while ringing a guard alarm stays ~30 s ahead; it is gone once the ring ends. */
+    @Test
+    fun ringGuardIsArmedWhileRingingAndCancelledAfter() {
+        val am = shadowOf(context.getSystemService(android.app.AlarmManager::class.java))
+        fun guards() = am.scheduledAlarms.count { shadowOf(it.operation).savedIntent.action == AlarmReceiver.ACTION_RESUME }
+        val c = Robolectric.buildService(RingService::class.java, ring(4, 240_000, "guard")).create().startCommand(0, 1)
+        assertEquals(1, guards())
+        val guard = am.scheduledAlarms.first { shadowOf(it.operation).savedIntent.action == AlarmReceiver.ACTION_RESUME }
+        assertEquals(4L, shadowOf(guard.operation).savedIntent.getLongExtra(AlarmScheduler.EXTRA_ID, 0))
+        c.withIntent(stop()).startCommand(0, 2).destroy()
+        assertEquals(0, guards())
+    }
 }
