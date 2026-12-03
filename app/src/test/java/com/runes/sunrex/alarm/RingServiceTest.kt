@@ -143,4 +143,62 @@ class RingServiceTest {
         assertEquals("30 days: 1/1 on time, screen 1/1", RingStats.summary(context))
         assertFalse(ScreenCheck.blocked(context))
     }
+
+    // O1 / G4: the watchdog's long-ring cycle, driven by an alarm time in the past (a restarted ring counts from it).
+    private fun battery(percent: Int) = shadowOf(context.getSystemService(android.os.BatteryManager::class.java)).run {
+        setIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY, percent)
+        setIsCharging(false)
+    }
+
+    private fun tick() = shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(11))
+
+    private fun logged(s: String) = (1..100).any { EventLog.read(context).contains(s) || false.also { Thread.sleep(20) } }
+
+    private fun ringSince(id: Long, minutesAgo: Long): org.robolectric.android.controller.ServiceController<RingService> {
+        val at = System.currentTimeMillis() - minutesAgo * 60_000
+        RingLog.markStarted(context, id, at)
+        return Robolectric.buildService(RingService::class.java, ring(id, at, "long")).create().startCommand(0, 1)
+    }
+
+    @Test
+    fun unsolvedRingPausesThenRingsAgain() {
+        battery(80)
+        val c = ringSince(11, 31)
+        RingState.screenVisible = true
+        tick()
+        assertTrue(logged("sound paused for 5 min"))
+        assertTrue(RingState.ringing.value)
+        RingService::class.java.getDeclaredField("cycleStart").apply { isAccessible = true }
+            .let { f -> f.setLong(c.get(), f.getLong(c.get()) - 5 * 60_000) }
+        tick()
+        assertTrue(logged("long ring: ringing again"))
+        c.withIntent(stop()).startCommand(0, 2).destroy()
+    }
+
+    @Test
+    fun ringEndsUnsolvedAfterThreeHours() {
+        battery(80)
+        ringSince(12, 181)
+        tick()
+        assertTrue(logged("ring ended unsolved after 181 min"))
+        assertTrue(RingState.dismissing)
+    }
+
+    @Test
+    fun lowBatteryEndsTheRingAfterThirtyMinutes() {
+        battery(4)
+        ringSince(13, 31)
+        tick()
+        assertTrue(logged("ring ended unsolved after 31 min"))
+    }
+
+    @Test
+    fun goneScreenIsBroughtBack() {
+        battery(80)
+        val c = Robolectric.buildService(RingService::class.java, ring(14, System.currentTimeMillis(), "gone")).create().startCommand(0, 1)
+        RingState.screenVisible = false
+        tick()
+        assertTrue(logged("ring screen gone for"))
+        c.withIntent(stop()).startCommand(0, 2).destroy()
+    }
 }
