@@ -34,7 +34,6 @@ class SchedulerPathsTest {
         AppDatabase.reset()
         context.deleteDatabase("sunrex.db")
         prefs.edit().clear().commit()
-        am.scheduledAlarms.toList().forEach { context.getSystemService(AlarmManager::class.java).cancel(it.operation) }
     }
 
     @After fun close() = AppDatabase.reset()
