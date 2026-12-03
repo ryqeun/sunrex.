@@ -75,6 +75,48 @@ running in the background"); Oppo/Realme have similar.
   and put a short Vivo test list in Notes to chat: grant the two Vivo permissions, run the lock-the-phone self-test,
   then a real alarm with the screen off for 10+ minutes.
 
+### 2026-12-03 [chat] Milestone 5: launch readiness, technical only (start after S7 is merged)
+
+Goal: be ready for the Play closed test (12+ testers × 14 days) and the launch gate "rings every morning on 4
+different phones". Still no design work. Same rules: small commits, CI green, tick here, say so if an item is
+wrong or impossible. Stop after each group with a Vivo test note.
+
+**G. Prove "rings every time"**
+- [ ] G1. Reliability counters: per day, alarms due / rang on time (≤ 5 s) / rang late / missed / screen shown /
+  screen blocked, last 30 days, kept locally. Show a one-line score at the top of Copy log ("30 days: 29/29 on
+  time, screen 29/29"). This is how testers' logs prove the launch gate.
+- [ ] G2. 7-day soak e2e (manual only): emulator clock stepped through 7 days, 3 alarms a day at varied times
+  incl. Doze, battery saver, a reboot on day 3, a time-zone change on day 5, DST in one zone. Pass = every alarm
+  rang, screen shown, counters match. Report minutes used; skip if it would push December over ~1,800.
+- [ ] G3. Real-phone ring test: extend the Firebase workflow (O4) from robo to an instrumentation test that sets
+  an alarm 1 min ahead, locks/turns off the screen and asserts ring + ring screen, on the physical Samsung, Xiaomi
+  and oldest phone. Skips green until the secrets exist.
+- [ ] G4. Raise coverage toward the original target: `alarm/` ≥ 80% (now 70%), `data/` ≥ 75%. Prioritise the
+  scheduler, ring cycle (O1), screen check (S1) and maker-permission readers (S3). Raise the CI floor as you go.
+
+**H. Mission can't be escaped (core promise: "The Alarm That Fights Back")**
+- [ ] H1. Audit every escape route while ringing and record each as blocked / can't block (Android limit) in
+  `RELIABILITY.md`: volume keys (must not lower the alarm), power button, Back, Home, Recents, swipe-away,
+  notification shade (no Stop action), quick-settings DND/airplane toggle, force-stop from App info, reboot,
+  safe mode, uninstall, changing the clock, screen pinning. Fix every one that can be fixed without new permissions.
+- [ ] H2. After a reboot or force-stop *during* a ring that wasn't solved, the alarm resumes ringing on next
+  start (boot or app open) if still within the O1 3-hour window. Test both.
+- [ ] H3. Tapjacking: `filterTouchesWhenObscured` (or equivalent) on the mission keypad so another app's overlay
+  can't answer the sums.
+
+**I. Tester-ready build**
+- [ ] I1. "Report a problem" in Settings: shares Copy log + device info via the system share sheet (email
+  prefilled to the studio support address; ask chat for it if not in docs). No INTERNET permission.
+- [ ] I2. Play upload automation: when the owner adds a Play service-account secret, CI uploads `sunrex-play.aab`
+  to the **internal** track on main, and a manual job promotes it to **closed testing**. Release notes for
+  testers generated from commit subjects since the last upload (short, plain). Skips green without the secret.
+  Write the owner's phone steps (service account + Play Console API access) in Notes to chat.
+- [ ] I3. Privacy policy + Data safety: write `docs/PRIVACY.md` (no data collected, no network, what the local
+  log holds, how to delete it) and `docs/DATA_SAFETY.md` (exact answers for Play's Data safety form and content
+  rating questionnaire). Chat will host the policy page; just write the text.
+- [ ] I4. Idle cost: measure 24 h of standby (StandbyService + armed alarms, no ring) on the emulator with
+  batterystats: wakeups, wake-lock time, CPU. Must be near zero; fix anything that isn't. Write numbers in Notes to chat.
+
 ### 2026-12-03 [chat] Owner answered B8, C3, D3: do these after S1–S7, before the merge (S7)
 
 - [x] O1. **B8 long-ring policy** (owner: "do whatever is best"; chat chose this, implement exactly):
