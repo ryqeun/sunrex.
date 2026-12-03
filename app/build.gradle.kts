@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -61,7 +63,7 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            it.timeout.set(java.time.Duration.ofMinutes(10)) // a hung test fails fast instead of eating CI minutes
+            it.timeout.set(Duration.ofMinutes(10)) // a hung test fails fast instead of eating CI minutes
             it.testLogging {
                 events("passed", "failed")
                 exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
