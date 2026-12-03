@@ -40,7 +40,7 @@
     <string name="alarm_switch_desc">Alarm %1$s</string>
     <string name="dont_skip">Don\'t skip %1$s</string>
     <string name="skip_next">Skip next ring</string>
-    <string name="skip_only_repeating">Skip works on repeating alarms</string>
+    <string name="skip_only_repeating">Skip is for repeating alarms. This one only rings once.</string>
     <string name="rings_in">Rings in %1$s.</string>
     <string name="unit_days">%1$d d</string>
     <string name="unit_hours">%1$d h</string>
@@ -62,7 +62,7 @@
 
     <!-- Ring screen and mission -->
     <string name="mission_default_label">Up. Now. Please.</string>
-    <string name="mission_wrong">Wrong. Sunrex is disappointed. New one.</string>
+    <string name="mission_wrong">Nice try. Wrong. Here\'s a fresh one.</string>
     <string name="mission_snoozing">One sum buys you %1$d more minutes.</string>
     <string name="mission_progress">Solve %1$d to shut me up · %2$d/%3$d</string>
     <string name="mission_answer_empty">Your answer: nothing typed yet</string>
@@ -141,7 +141,7 @@
     <string name="check_exact">Exact alarms</string>
     <string name="check_exact_why">Needed so the alarm rings on the exact minute.</string>
     <string name="log_title">Event log</string>
-    <string name="log_body">Alarm misbehaving? Copy this and send it to the developer.</string>
+    <string name="log_body">Alarm misbehaving? Copy this and send it to the developer. Sunrex wants answers too.</string>
     <string name="loading">Loading…</string>
     <string name="copy_log">Copy log</string>
     <string name="why_title">Why Sunrex asks for each permission</string>
@@ -166,7 +166,7 @@
     <string name="channel_standby">Alarm standby</string>
     <string name="wake_up">Wake up</string>
     <string name="ring_text">Rise and shine. Or at least rise.</string>
-    <string name="fallback_text">Tap to open your alarm.</string>
+    <string name="fallback_text">Tap to open your alarm. It won\'t solve itself.</string>
     <string name="wake_check_text">Tap within a minute or Sunrex rings again.</string>
     <string name="come_back_title">Mission\'s not done</string>
     <string name="come_back_text">Sunrex is still yelling. Tap to finish.</string>
