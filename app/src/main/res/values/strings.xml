@@ -37,6 +37,8 @@
     <string name="empty_list">No alarms. Bold of you to trust your body clock.</string>
     <string name="skipping_snack">Skipping %1$s. Enjoy the lie-in.</string>
     <string name="skipping_day">Skipping %1$s</string>
+    <string name="edit_alarm">Edit alarm</string>
+    <string name="more_options">More options</string>
     <string name="alarm_switch_desc">Alarm %1$s</string>
     <string name="dont_skip">Don\'t skip %1$s</string>
     <string name="skip_next">Skip next ring</string>

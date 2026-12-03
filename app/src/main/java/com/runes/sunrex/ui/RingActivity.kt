@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -243,23 +247,27 @@ class RingActivity : ComponentActivity() {
     @Composable
     private fun WakeCheck() {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(
-                Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                SunrexArt(R.drawable.sunrex_mug, 160.dp)
-                Text(stringResource(R.string.still_up_title), fontSize = 48.sp, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.still_up_body), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(48.dp))
-                Button(
-                    onClick = {
-                        AlarmScheduler(this@RingActivity).confirmAwake()
-                        getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.WAKE_ID_NOTIFICATION)
-                        finish()
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
-                ) { Text(stringResource(R.string.still_up_confirm), fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+            // D5: centred when it fits, scrolls at 200% font; the art steps aside on a small screen or big font.
+            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                val roomForArt = maxHeight > WAKE_ART_MIN_HEIGHT && LocalDensity.current.fontScale <= WAKE_ART_MAX_FONT_SCALE
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    if (roomForArt) SunrexArt(R.drawable.sunrex_mug, 160.dp)
+                    Text(stringResource(R.string.still_up_title), fontSize = 48.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.still_up_body), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(48.dp))
+                    Button(
+                        onClick = {
+                            AlarmScheduler(this@RingActivity).confirmAwake()
+                            getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.WAKE_ID_NOTIFICATION)
+                            finish()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
+                    ) { Text(stringResource(R.string.still_up_confirm), fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                }
             }
         }
     }
@@ -268,5 +276,7 @@ class RingActivity : ComponentActivity() {
         const val EXTRA_CHECK = "wake_check"
         private const val DIM_CHECK_MS = 10_000L
         private const val MIN_BRIGHTNESS = 0.01f
+        private val WAKE_ART_MIN_HEIGHT = 600.dp
+        private const val WAKE_ART_MAX_FONT_SCALE = 1.3f
     }
 }

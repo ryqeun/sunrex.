@@ -8,7 +8,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -140,17 +140,15 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                 Text(daysText(days))
                 Text(stringResource(R.string.sound), style = MaterialTheme.typography.titleSmall)
                 Sounds.BUILT_IN.forEach { s ->
+                    // D5: one 48dp target per row, read as a radio button.
                     Row(
-                        Modifier.fillMaxWidth().clickable {
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = sound == s.id, role = Role.RadioButton) {
                             sound = s.id
                             playPreview(s.res)
                         },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(selected = sound == s.id, onClick = {
-                            sound = s.id
-                            playPreview(s.res)
-                        })
+                        RadioButton(selected = sound == s.id, onClick = null)
                         Text(stringResource(s.nameRes))
                     }
                 }

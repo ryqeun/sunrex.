@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -160,7 +161,7 @@ private fun Ask(title: String, reason: String, action: String, onSkip: () -> Uni
     Text(title, fontSize = 32.sp, fontWeight = FontWeight.Bold)
     Text(reason, style = MaterialTheme.typography.bodyLarge)
     Spacer(Modifier.height(16.dp))
-    Button(onClick = onAction, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text(action) }
+    Button(onClick = onAction, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(action) }
     TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.skip)) }
 }
 
