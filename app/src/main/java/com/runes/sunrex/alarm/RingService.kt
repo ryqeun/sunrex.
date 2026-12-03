@@ -107,6 +107,7 @@ class RingService : Service() {
 
             at / 60_000 == currentAt / 60_000 -> { // same minute: one ring, one mission
                 RingLog.markStarted(this, id, at)
+                UnsolvedRing.save(this, intent) // H2: resumes after a reboot or force-stop until solved
                 EventLog.add(this, "merged #$id into the current ring (same minute)")
                 scope.launch { scheduleNext(id) }
             }
@@ -625,6 +626,7 @@ class RingService : Service() {
 
     override fun onDestroy() {
         pendingJudge?.run() // solved within 15 s: still judged (and counted) now
+        if (RingState.dismissing) UnsolvedRing.clear(this) // solved, snoozed or ended: nothing to resume
         handler.removeCallbacksAndMessages(null)
         screenOnWatch?.let { runCatching { unregisterReceiver(it) } }
         screenOnWatch = null

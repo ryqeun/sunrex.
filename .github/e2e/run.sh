@@ -359,6 +359,29 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
   set_tz UTC; hook CLEAR
 }
 
+scenario_resume() { # H2: an unsolved ring cut off by force-stop, then by a reboot, rings again (app start / boot)
+  log "== H2: unsolved ring resumes after force-stop (on app start) and after reboot (on boot) =="
+  open_app; hook CLEAR
+  hook ADD --ei inMinutes 2 --es label resume
+  home; screen_off
+  check "rings" wait_for 200 ringing
+  adb shell am force-stop $P; sleep 3
+  check "quiet after force-stop" quiet
+  open_app
+  check "rings again on app start" wait_for 30 ringing
+  check "log: resumed after app start" evlog_has "RESUMING unsolved ring .* after app start"
+  adb reboot; boot_wait
+  check "rings again after reboot" wait_for 120 ringing
+  check "log: resumed after boot" evlog_has "RESUMING unsolved ring .* after [A-Z_]*BOOT"
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+  check "mission screen on top after resume" wait_for 30 ring_screen_top || ring_diag
+  check "mission solved after resume" solve_rest
+  check "quiet after mission (resume)" wait_for 10 quiet
+  open_app
+  check "not resumed again once solved" quiet_for 20
+  hook CLEAR
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want flow && scenario_flow
 want overlay && scenario_overlay
@@ -367,6 +390,7 @@ want doze && scenario_doze
 want monkey && scenario_monkey
 want screenoff && scenario_screenoff
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
+want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
 [[ " ${SCENARIOS:-} " == *" longring "* ]] && scenario_longring # never part of "all": 60+ minutes
 [[ " ${SCENARIOS:-} " == *" soak "* ]] && scenario_soak         # never part of "all": ~60 minutes (G2)

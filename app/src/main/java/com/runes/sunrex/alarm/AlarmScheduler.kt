@@ -164,6 +164,7 @@ class AlarmScheduler(private val context: Context) {
 
     /** [detectKill] is false after an app update, which may drop alarms legitimately. */
     suspend fun rescheduleAll(detectKill: Boolean = true, cause: String? = null) {
+        UnsolvedRing.resume(context, cause ?: "app start") // H2: a ring cut off by a reboot or force-stop
         if (!DeviceStorage.isUnlocked(context)) return rearmFromSnapshot()
         applyPendingDisables()
         // Alarms gone without a reboot since we set them = the phone force-stopped Sunrex.
