@@ -187,9 +187,10 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
             }
             if (alarms.isEmpty()) {
                 item {
+                    SunrexArt(R.drawable.sunrex_deadpan, 160.dp, Modifier.padding(top = 32.dp))
                     Text(
                         stringResource(R.string.empty_list),
-                        Modifier.padding(top = 48.dp).fillMaxWidth(),
+                        Modifier.padding(top = 16.dp).fillMaxWidth(),
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
@@ -258,7 +259,14 @@ private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> U
     val skipping = alarm.enabled && alarm.repeats && alarm.skipAt > System.currentTimeMillis() &&
         alarm.skipAt == AlarmScheduler.nextTrigger(alarm.hour, alarm.minute, alarm.days)
     Box {
-        Card(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu = true })) {
+        Card(
+            Modifier.fillMaxWidth().combinedClickable(
+                onClickLabel = stringResource(R.string.edit_alarm),
+                onLongClickLabel = stringResource(R.string.more_options),
+                onClick = onClick,
+                onLongClick = { menu = true }
+            )
+        ) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(

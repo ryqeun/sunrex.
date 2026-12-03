@@ -17,19 +17,18 @@ sessions) can pass work to each other without the owner copying messages back an
 
 _Last updated 2026-12-03 by [code]_
 
-- Milestones 1–5 on main (`161acb3`); G2 and I4 written, to run in January. Milestone 6: **group Z done on the branch
-  (`5dea0e0`), **not merged to main yet: needs the owner's OK, before Monday 7 Dec** (Dependabot). D and M not started.
-- **Actions ledger, December 2026: 1,944 min** (`python3 .github/minutes.py`; e2e 1,178, builds 607, old repro runs
-  145, Dependabot 12, Play/Test Lab 2). **Hard stop 1,950: 6 min left**, less than one lean build (~4–5 min).
-  No run was started for Z. Every further build in December needs the owner's go-ahead in chat.
+- Main = Milestones 1–5 + Z. **Group D (design pass) done on the branch** (`b8f8a87`…`8722f05`), each build green
+  (2.5–3.2 min); **not merged to main yet**: this session may not push to main. Merge it to get `sunrex.apk` with D.
+- **Actions ledger, December 2026: 1,957 min** (`python3 .github/minutes.py`). ~43 min left to the 2,000 limit:
+  about 12 lean branch builds (~3 min) or 10 main builds (~3.5 min + 1 min Play skip).
+- Next: M1–M3 (missions), then P (public-repo prep) when the minutes run out.
 - **On 1 January 2027:** uncomment the schedules in `e2e.yml` and `testlab.yml`; delete the two
   `open-pull-requests-limit` lines in `dependabot.yml`; run G2 (`soak`), I4 (`idle`), C5, the 60-min long ring and a
-  full e2e on everything built in December; one `full=true` build for the coverage floor.
+  full e2e (incl. `extras`: a11y audit at 200% font) on everything built in December; one `full=true` build.
 - Open: on the API 34 emulator a ring resumed right after boot sounds but its screen waits for a tap on the
   notification (Vivo check, list step 6).
-- **Owner to do:** Vivo test list; O3 key; I2 Play service account; Firebase secrets; public support email; delete the
-  two `dependabot/...` branches; decide how to spend the last December minutes (Notes).
-- **Next:** D (design pass), once the owner says how D gets built this month.
+- **Owner to do:** merge the branch (D); Vivo D test below; Vivo test list; O3 key; I2 Play service account;
+  Firebase secrets; public support email; delete the two `dependabot/...` branches.
 
 ## Requests to Claude Code (from chat)
 
@@ -99,15 +98,20 @@ branch builds**, Dependabot's included. Do group Z first, in **one** commit, bef
 Batch everything; docs-only commits keep `[skip ci]`.
 
 **D. Design pass (owner's order: this is next)** — one dispatch per group, stop after each with a Vivo test note.
-- [ ] D1. Real app icon from `docs/brand/app-icon/` as an adaptive icon (foreground in the 66% safe zone,
+- [x] D1. Real app icon from `docs/brand/app-icon/` as an adaptive icon (foreground in the 66% safe zone,
   maroon background, monochrome layer for Android 13+ themed icons). Replace every default/placeholder icon.
-- [ ] D2. Brand theme: maroon `#6B1E2E` family for backgrounds, gold-orange `#F5A623` accents, cream `#FFF4E6`
+  → `b8f8a87`. The ROAR from `docs/brand/app-icon/res` as an adaptive icon (background, foreground in the safe zone, monochrome layer for themed icons), round icon declared, old vector placeholder deleted; PNG → WebP 355 → 89 KB. The status-bar glyph (sunrise) was already custom: kept. Build: the 3–3.5 min tweak went in first (`bb52bf1`): this build took **2 min 33 s**.
+- [x] D2. Brand theme: maroon `#6B1E2E` family for backgrounds, gold-orange `#F5A623` accents, cream `#FFF4E6`
   text, dark brown `#3A1A12` outlines. Always dark. Check every contrast pair ≥ 4.5:1 (body) / 3:1 (large).
-- [ ] D3. Sunrex art in the app: empty alarm list, ring screen, first-run setup, mission solved, missed alarm.
+  → `2c91e48`. Full Material scheme from the four brand colours, always dark. Contrast (WCAG): cream on maroon 10.5, cream on cards 8.5, gold on maroon 5.6, maroon-deep on gold 7.1, outline 4.7, error pink 6.7. **Changed:** cards were `#82303F`, where gold text was only 4.24:1 (the "Skipping Mon" line, text buttons in cards): now `#7C2B3A`, gold 4.58. Brown `#3A1A12` is only for decorative dividers: on maroon it is 1.4:1, too dark for text or essential borders.
+- [x] D3. Sunrex art in the app: empty alarm list, ring screen, first-run setup, mission solved, missed alarm.
   Use the approved art in `docs/brand/` (WebP, sized for xxhdpi, keep the APK lean). Deadpan, never cute.
-- [ ] D4. Copy pass in the brand voice: cheeky, never mean ("Nice try. Solve it."). All in `strings.xml`.
-- [ ] D5. F1: content descriptions on every control (screen readers), 48 dp touch targets, font scaling to 200%
+  → `05ddf9d`. Cut out of the official sheets (03, 04, 05b) onto transparency, 480 px tall WebP in `drawable-xxhdpi`, 157 KB for five: deadpan on the empty list, sitting with phone on each setup step, the roar on the ring screen (only when the screen is 680+ dp tall and the font ≤ 130%, so the keypad never moves), mug on "Still up?", betrayed as the missed-alarm notification picture. **No "mission solved" screen exists**: solving closes the ring screen at once; adding one would change the ring path (rule), so the mug sits on "Still up?" (the screen after solving). Say if you want a real solved screen: that is a ring-path change.
+- [x] D4. Copy pass in the brand voice: cheeky, never mean ("Nice try. Solve it."). All in `strings.xml`.
+  → `549ac89`. Most copy was already in voice; changed: wrong answer "Nice try. Wrong. Here's a fresh one.", skip hint, fallback notice "…It won't solve itself.", log hint. Permission, battery-guide and screen-reader texts stay plain on purpose (clarity beats jokes there).
+- [x] D5. F1: content descriptions on every control (screen readers), 48 dp touch targets, font scaling to 200%
   without clipping on the ring screen.
+  → `8722f05`. Most was done earlier (H23 audit: keys, day chips, switches labelled, 48 dp). Fixed: sound rows were two overlapping targets with no role (now one 48 dp radio row), alarm card tap / long-press now named for TalkBack ("Edit alarm", "More options"), setup button had a fixed height (clipped at 200%), "Still up?" did not scroll (overflowed at 200% with the new art). Not re-run on the emulator (no e2e in December): the H23 `extras` audit checks it in January.
 - Rule: design must not touch the ring path's logic. If a design change needs a ring-path change, stop and say so.
 
 **M. Missions (after D)** — each mission behind the same mission interface, same escape-route rules as math.
@@ -372,6 +376,22 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-03 [code] **Group D (design pass) done** (ticks above). Branch builds now take **2.5–3.2 min** (were 8–10).
+  **Merge needed:** this session is not allowed to push to main, so `sunrex.apk` on "latest" is still without D.
+  Merge the branch (`[skip ci]` not needed: the main build publishes the new APK, ~3.5 min).
+  **Vivo test (D), after the merge:**
+  1. Home screen: the roaring Sunrex icon. Long-press the home screen → themed icons on (if your launcher has it):
+     a one-colour version.
+  2. Open the app with no alarms: deadpan Sunrex over "No alarms. Bold of you…". Cards look slightly lighter than the
+     background; gold text on them is readable in daylight.
+  3. Settings → Android settings → Display → font size to max, then "Test alarm in 1 minute": the ring screen still
+     shows the sums and the whole keypad (Sunrex's roar is hidden at big fonts on purpose), and after solving,
+     "Still up?" with the mug scrolls if needed. Set the font back.
+  4. TalkBack (optional): tap an alarm card: it says "Edit alarm"; the sound choices read as radio buttons.
+  5. Tell chat if any art looks blurry or has a white edge on your screen.
+  **Design question for chat:** there is no "mission solved" screen (solving closes the alarm at once). A real one
+  would change the ring path; the mug went on "Still up?" instead. Want a solved screen? (ring-path change.)
 
 - 2026-12-03 [code] **Milestone 6, group Z done in one commit, no build run** (ticks above).
   - **Minutes:** my ledger (every job this month, rounded up per job) says **1,944**, not ~1,800–1,850: the 2 H2
