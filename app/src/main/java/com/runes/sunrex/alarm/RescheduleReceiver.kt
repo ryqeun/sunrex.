@@ -18,8 +18,11 @@ class RescheduleReceiver : BroadcastReceiver() {
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_MY_PACKAGE_REPLACED
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            EXACT_ALARM_GRANTED,
+            Intent.ACTION_LOCALE_CHANGED
         )
+        const val EXACT_ALARM_GRANTED = "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -28,11 +31,20 @@ class RescheduleReceiver : BroadcastReceiver() {
             try {
                 // Exported only so the system can deliver these; anything else (e.g. another app poking us) is ignored.
                 if (intent.action !in SYSTEM_ACTIONS) return@launch EventLog.add(context, "ignored unexpected broadcast: ${intent.action}")
+                if (intent.action == Intent.ACTION_LOCALE_CHANGED) {
+                    // Notification texts and channel names are localized: show them in the new language.
+                    EventLog.add(context, "language changed: refreshing notifications")
+                    RingService.ensureChannel(context)
+                    return@launch StandbyService.update(context)
+                }
                 EventLog.add(context, "reschedule after ${intent.action?.substringAfterLast('.')}")
                 AlarmScheduler(context).rescheduleAll(
-                    detectKill = intent.action != Intent.ACTION_MY_PACKAGE_REPLACED,
+                    // An update or a revoked-then-granted exact-alarm permission drops alarms legitimately.
+                    detectKill = intent.action != Intent.ACTION_MY_PACKAGE_REPLACED && intent.action != EXACT_ALARM_GRANTED,
                     cause = intent.action?.substringAfterLast('.')
                 )
+            } catch (e: Exception) {
+                EventLog.add(context, "reschedule after ${intent.action} FAILED: $e") // never crash the process here
             } finally {
                 result.finish()
             }
