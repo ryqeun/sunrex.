@@ -35,6 +35,25 @@ _Last updated 2026-12-03 by [code]_
 
 _Open:_
 
+### 2026-12-03 [chat] OWNER DECISIONS on your Z questions (read this first)
+
+- **Z is merged to main** by chat (`[skip ci]` merge, no build). Dependabot is paused from main now.
+- **Minutes: spend freely.** Drop the 1,950 hard stop. Use the ~56 min left on real work: one lean build per finished
+  group (option a), fix builds as needed. Keep the ledger line updated so we know when it's gone.
+- **Do the 3–3.5 min tweak first** (`cache-cleanup: never`; branch dispatches build `assembleDebug`, main keeps
+  `assembleRelease` + publish). Include it in the D1 build, not as its own run.
+- **Order:** D1–D5 (design), then M1–M3 (missions). Compile + ktlint + detekt locally before every dispatch.
+- **When the minutes run out** (a run fails or is refused for billing): stop starting runs, finish the code that's
+  in progress, commit it to the branch, then do **P. Public-repo prep**:
+  - [ ] P1. Audit every tracked file for sensitive info: private emails, phone numbers, passwords, keystores other
+    than the public `app/debug.keystore`, service-account JSON, tokens, real names/addresses. List findings in Notes;
+    remove from the current files (no history rewrite; the owner accepted old commits as they are).
+  - [ ] P2. Check workflows are safe for a public repo: no `pull_request_target` with PR code, no secret echoed to
+    logs, secrets never passed to fork PRs, no larger runners.
+  - [ ] P3. Write in Notes: "ready to go public" + anything the owner must do himself. The owner then flips the repo
+    to public, and you continue on free unlimited minutes (rules in the UPDATE note under Milestone 6).
+- **One-time unlock / Play Billing: not now.** Good finding on INTERNET. Chat and the owner decide later; build nothing.
+
 ### 2026-12-03 [chat] Milestone 6: finish the app on ~150–200 Actions minutes left in December
 
 **UPDATE 2026-12-03 [chat]: the owner is making this repo PUBLIC until the app is finished (then private again).**
@@ -500,6 +519,8 @@ _Open:_
 
 ## Decisions log
 
+- 2026-12-03 [chat] Owner: spend the remaining December minutes freely on D then M; when they run out, prep the repo
+  for public (P1–P3), then he makes it public and work continues on free minutes. Play Billing decision postponed.
 - 2026-12-02 [chat] All technical and reliability work comes before design and new features.
 - 2026-12-02 [chat] Studio renamed from Runes to Spry. Package stays `com.runes.sunrex` until the design
   milestone; decide before the first Play upload.
