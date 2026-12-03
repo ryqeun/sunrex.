@@ -200,6 +200,24 @@ scenario_overlay() {
   hook CLEAR
 }
 
+monkey_clean() { ! grep -qE 'CRASH|NOT RESPONDING|Monkey aborted' "$1"; }
+scenario_monkey() { # D1: 20k random events (fixed seed) on the app, then 5k on the ringing mission; no crash, no ANR
+  log "== D1: monkey (seed 4242) =="
+  open_app; hook CLEAR; adb logcat -c
+  adb shell monkey -p $P -s 4242 --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --ignore-security-exceptions -v 20000 > monkey1.txt 2>&1
+  tail -3 monkey1.txt
+  check "monkey: app survives 20k events (no crash/ANR)" monkey_clean monkey1.txt
+  hook CLEAR; hook ADD --ei inMinutes 1 --es label monkey
+  check "monkey: alarm rings" wait_for 150 ringing
+  adb shell monkey -p $P -s 4243 --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --ignore-security-exceptions -v 5000 > monkey2.txt 2>&1
+  tail -3 monkey2.txt
+  check "monkey: mission survives 5k events (no crash/ANR)" monkey_clean monkey2.txt
+  adb logcat -d -b crash > monkey-crash.txt; adb logcat -d | grep "ANR in $P" >> monkey-crash.txt
+  check "monkey: no Sunrex crash or ANR in logcat" sh -c "! grep -qE 'Process: $P|ANR in $P' monkey-crash.txt"
+  head -30 monkey-crash.txt
+  hook CLEAR; sleep 3
+}
+
 scenario_longring() { # manual only (B8): one unsolved 60-min ring; CPU, wake locks, modelled power, still ringing?
   log "== B8: 60-minute unsolved ring =="
   open_app; hook CLEAR; hook ADD --ei inMinutes 1 --es label long; home; screen_off
@@ -227,6 +245,7 @@ want flow && scenario_flow
 want overlay && scenario_overlay
 want two && scenario_two_alarms
 want doze && scenario_doze
+want monkey && scenario_monkey
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
 [[ " ${SCENARIOS:-} " == *" longring "* ]] && scenario_longring # never part of "all": 60+ minutes

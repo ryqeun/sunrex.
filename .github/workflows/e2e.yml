@@ -11,11 +11,11 @@ on:
         description: "APK: release (R8, what the owner runs), debug (LeakCanary + StrictMode) or both"
         default: release
       scenarios:
-        description: "Scenarios: all, or any of upgrade flow overlay two doze reboot extras longring (60 min, manual only)"
+        description: "Scenarios: all, or any of upgrade flow overlay two doze monkey reboot extras longring (60 min, manual only)"
         default: all
   schedule:
-    - cron: "23 21 * * 1-6" # nightly: newest API only (37.0; Android now names platforms with a minor version)
-    - cron: "23 21 * * 0"   # weekly: all API levels
+    - cron: "23 21 * * 1-6" # nightly: newest API, core ring scenarios, only if main changed (37.0: Android names platforms with a minor version)
+    - cron: "23 21 * * 0"   # weekly: everything, all API levels, debug leak check, low-end phone
 
 permissions:
   contents: read # download the published APK for the upgrade test
@@ -26,31 +26,39 @@ jobs:
     outputs:
       runs: ${{ steps.m.outputs.runs }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-      # Higher than any published versionCode, so the upgrade test can install over the "latest" APK.
-      - run: ./gradlew assembleE2e assembleE2eRelease
-        env: { VERSION_CODE: "2000000000" }
-      - run: |
-          mkdir apks && cp app/build/outputs/apk/e2e/app-e2e.apk apks/debug.apk
-          cp app/build/outputs/apk/e2eRelease/app-e2eRelease.apk apks/release.apk
-          gh release download latest -p sunrex-debug.apk -O apks/published.apk || echo "no published APK yet"
-        env: { GH_TOKEN: "${{ github.token }}" }
-      - uses: actions/upload-artifact@v4
-        with: { name: e2e-apk, path: apks/ }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - id: m # matrix: nightly = release APK on the newest API; weekly = release on all three + debug (leaks) on 34
+        # + a low-end phone (Android 9, 1 GB RAM)
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             runs=$(python3 -c 'import json,sys; a=json.loads(sys.argv[1]); v=sys.argv[2]; vs=["release","debug"] if v=="both" else [v]; print(json.dumps([{"api":x,"variant":y} for y in vs for x in a]))' '${{ inputs.apis }}' '${{ inputs.variant }}')
           elif [ "${{ github.event.schedule }}" = "23 21 * * 0" ]; then
-            runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug"}]'
-          else runs='[{"api":"37.0","variant":"release"}]'; fi
+            runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug","scenarios":"flow extras"},{"api":28,"variant":"release","ram":"1024M","scenarios":"flow two monkey"}]'
+          elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 93600 ]; then
+            runs='[]' # nightly, but nothing new on main in 26 h: save the emulator minutes (E2)
+          else runs='[{"api":"37.0","variant":"release","scenarios":"upgrade flow overlay two doze"}]'; fi
           echo "runs=$runs" >> "$GITHUB_OUTPUT"
-
+      - if: steps.m.outputs.runs != '[]'
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with: { distribution: temurin, java-version: 17 }
+      - if: steps.m.outputs.runs != '[]'
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      # Higher than any published versionCode, so the upgrade test can install over the "latest" APK.
+      - if: steps.m.outputs.runs != '[]'
+        run: ./gradlew assembleE2e assembleE2eRelease
+        env: { VERSION_CODE: "2000000000" }
+      - if: steps.m.outputs.runs != '[]'
+        run: |
+          mkdir apks && cp app/build/outputs/apk/e2e/app-e2e.apk apks/debug.apk
+          cp app/build/outputs/apk/e2eRelease/app-e2eRelease.apk apks/release.apk
+          gh release download latest -p sunrex-debug.apk -O apks/published.apk || echo "no published APK yet"
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - if: steps.m.outputs.runs != '[]'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: e2e-apk, path: apks/ }
   emulator:
     needs: build
+    if: needs.build.outputs.runs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 100 # the manual 60-min long-ring scenario needs the headroom
     strategy:
@@ -58,20 +66,21 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.build.outputs.runs) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: e2e-apk }
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           profile: pixel_5
-          script: SCENARIOS="${{ inputs.scenarios || 'all' }}" VARIANT=${{ matrix.variant }} OLD_APK=published.apk bash .github/e2e/run.sh ${{ matrix.variant }}.apk
+          ram-size: ${{ matrix.ram || '' }} # weekly low-end run: 1 GB on Android 9 (D5)
+          script: SCENARIOS="${{ matrix.scenarios || inputs.scenarios || 'all' }}" VARIANT=${{ matrix.variant }} OLD_APK=published.apk bash .github/e2e/run.sh ${{ matrix.variant }}.apk
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: "e2e-shots-api${{ matrix.api }}-${{ matrix.variant }}", path: shots/ }
