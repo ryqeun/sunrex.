@@ -51,6 +51,31 @@ Vivo V2453A (Android 16) via the event log.
 | 42 | Screen off + PIN at ring time | — | Full-screen alert + direct start; screen shown over the lock screen | E (API 34, 37: ring screen resumed while locked within 10 s) |
 | 43 | Nobody solves the mission | Ring cycle checked every 10 s | 30 min continuous, then 5 min in every 10 min until 3 h after the alarm; stops early on ≤ 5% battery (not charging) after the first 30 min; missed notice + log either way; screen dims after 2 min | U (cycle timing), E (manual 60-min run) |
 
+| 44 | Volume keys lower the ringing alarm | Alarm-stream volume change broadcast + every 10 s check while ringing | Ring screen eats the volume keys; from the lock screen or another app the alarm volume is put back at once (logged) | U (VolumeGuard, ring screen keys) |
+| 45 | Phone clock changed during a ring (to end the 3 h cycle early) | — | Ring cycle counted on the monotonic clock, not the wall clock | U |
+| 46 | Reboot or force-stop during an unsolved ring | Ring in progress kept in device-protected storage until solved, snoozed or ended | Rings again on boot (before first unlock too) or on the next app start, if within 3 h of the alarm time | U, E (`resume`: force-stop then reboot mid-ring) |
+| 47 | Another app's overlay answers the sums (tapjacking) | Touches arriving through another app's window | Dropped; the user is told once per ring to turn off the screen filter or bubble | U |
+
+## Escape routes while ringing (H1 audit, 2026-12-03)
+
+| Route | Result |
+|---|---|
+| Volume keys | **Blocked**: eaten on the ring screen; anywhere else the alarm volume is put back at once (row 44) |
+| Power button | **Blocked**: the display goes off but the ring goes on; the screen comes back when the display turns on |
+| Back | **Blocked**: ignored on the mission screen |
+| Home, Recents, switching apps | **Blocked**: the ring goes on and the mission comes back within 10 s (over other apps with "Display over other apps", else as a full-screen alert) |
+| Swipe away from Recents | **Blocked**: the ring screen isn't listed in Recents; if a phone kills the app, the ring guard rings again within 30 s with progress kept (E) |
+| Notification shade | **Blocked**: the ring notification has no Stop or Snooze action; dismissing it (allowed on Android 14+) doesn't stop the ring service |
+| Quick settings: airplane mode | **No effect**: alarms need no network |
+| Quick settings: Do Not Disturb | **Can't block** if the user's DND settings exclude alarms (Android limit; overriding DND needs a permission Sunrex doesn't ask for). DND with alarms allowed (the default) still rings (E) |
+| Changing the phone's clock | **Blocked**: the ring goes on and the 3 h cycle uses the monotonic clock (row 45) |
+| Force-stop from App info | **Can't block** (Android limit): everything stops until Sunrex is opened; then the ring resumes if within 3 h (row 46) |
+| Reboot | **Resumes**: the ring comes back on boot, even before the first unlock, within 3 h (row 46) |
+| Safe mode | **Can't block** (Android limit): third-party apps don't run in safe mode; the ring resumes after a normal reboot within 3 h |
+| Uninstall | **Can't block** without device-admin rights (not asked for): possible in the 10 s before the mission comes back |
+| Screen pinning | **Can't block** (Android limit): a pinned app keeps the mission away, but the alarm keeps sounding; the mission comes back when unpinned |
+| Another app answering for you (overlay) | **Blocked**: touches through other apps' windows are dropped (row 47) |
+
 ## Known limits (no code can fix these)
 
 - **Force-stop** erases every alarm of any non-system app until it is opened again. Sunrex detects it and tells
