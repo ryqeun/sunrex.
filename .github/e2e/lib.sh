@@ -75,8 +75,12 @@ solve() { # solve N sums on the mission keypad
     sleep 1
   done
 }
-solve_rest() { # solve whatever is left (progress may or may not have been restored)
-  for _ in 1 2 3; do ui | grep -q 'text="[0-9]* [+−] [0-9]* ="' || return 0; solve 1 || return 1; done
+has_sum() { ui | grep -q 'text="[0-9]* [+−] [0-9]* ="'; }
+solve_rest() { # solve whatever is left (progress may or may not have been restored); a dump can come back empty
+  for _ in 1 2 3 4; do # right after the screen is recreated, so keep going while the alarm still rings
+    if wait_for 8 has_sum; then solve 1 || return 1; else quiet && return 0; fi
+  done
+  wait_for 10 quiet
 }
 a11y_audit() { # a11y_audit NAME: every clickable control needs a label and a >=48dp touch target
   local dens min bad

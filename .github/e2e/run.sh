@@ -45,7 +45,8 @@ log "API $API, $VARIANT APK"
 scenario_flow() {
   log "== A1: create alarm in the UI -> it fires -> sound -> mission -> Still up? =="
   open_app; hook CLEAR
-  check "editor opens from +" tap_desc "Add alarm"; sleep 2
+  open_editor() { for _ in 1 2 3; do tap_desc "Add alarm"; wait_for 6 has_text "Save" && return 0; done; return 1; }
+  check "editor opens from +" open_editor # the first tap on a just-booted emulator is sometimes lost
   check "save alarm" tap_text "Save"; sleep 1
   check "rings-in shown" wait_for 6 has_text "Rings in"
   set_clock 0659 40; screen_off

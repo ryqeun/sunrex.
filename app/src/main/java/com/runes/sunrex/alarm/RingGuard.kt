@@ -14,11 +14,11 @@ object RingGuard {
     const val GUARD_MS = 30_000L
     private const val CODE = -1001
 
-    fun arm(c: Context, ring: Intent) {
+    fun arm(c: Context, ring: Intent, inMs: Long = GUARD_MS) {
         val show = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         try {
             c.getSystemService(AlarmManager::class.java)
-                .setAlarmClock(AlarmManager.AlarmClockInfo(System.currentTimeMillis() + GUARD_MS, show), intent(c, ring))
+                .setAlarmClock(AlarmManager.AlarmClockInfo(System.currentTimeMillis() + inMs, show), intent(c, ring))
         } catch (e: SecurityException) {
             EventLog.add(c, "could not arm the ring guard: $e")
         }

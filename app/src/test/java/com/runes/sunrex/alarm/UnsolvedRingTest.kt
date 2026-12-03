@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,7 +19,6 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class UnsolvedRingTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val app get() = shadowOf(context as android.app.Application)
 
     @After fun reset() {
         RingState.ringing.value = false
@@ -35,7 +33,10 @@ class UnsolvedRingTest {
         val at = System.currentTimeMillis() - 40 * 60_000
         UnsolvedRing.save(context, ring(3, at).also { Snooze(3, 2, 5, 1).putInto(it) })
         assertTrue(UnsolvedRing.resume(context, "BOOT_COMPLETED"))
-        val i = app.nextStartedService
+        val alarm = shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.single()
+        assertTrue(alarm.triggerAtMs - System.currentTimeMillis() in 0..5_000L) // rings within seconds, via the alarm path
+        val i = shadowOf(alarm.operation).savedIntent
+        assertEquals(AlarmReceiver.ACTION_RESUME, i.action)
         assertEquals(3L, i.getLongExtra(AlarmScheduler.EXTRA_ID, 0))
         assertEquals(at, i.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0))
         assertEquals("work", i.getStringExtra(AlarmScheduler.EXTRA_LABEL))
@@ -50,7 +51,7 @@ class UnsolvedRingTest {
         UnsolvedRing.save(context, ring(5, System.currentTimeMillis()))
         RingState.ringing.value = true
         assertFalse(UnsolvedRing.resume(context, "TIME_SET"))
-        assertNull(app.nextStartedService)
+        assertTrue(shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.isEmpty())
     }
 
     @Test

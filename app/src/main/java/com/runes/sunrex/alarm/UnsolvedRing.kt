@@ -2,7 +2,6 @@ package com.runes.sunrex.alarm
 
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.ContextCompat
 
 /**
  * H2: the ring in progress, kept on disk (device-protected) until the mission is solved, the ring is snoozed, or the
@@ -10,6 +9,8 @@ import androidx.core.content.ContextCompat
  * the next boot or app start, if still within [LongRing.MAX_AFTER_ALARM_MS] of the alarm time.
  */
 object UnsolvedRing {
+    private const val RESUME_IN_MS = 1_500L
+
     private fun prefs(c: Context) = DeviceStorage.prefs(c, "unsolved_ring")
 
     fun save(c: Context, ring: Intent) {
@@ -36,19 +37,16 @@ object UnsolvedRing {
             clear(c)
             return false
         }
-        val ring = Intent(c, RingService::class.java)
+        val ring = Intent()
             .putExtra(AlarmScheduler.EXTRA_ID, id)
             .putExtra(AlarmScheduler.EXTRA_TRIGGER_AT, at)
             .putExtra(AlarmScheduler.EXTRA_LABEL, p.getString("label", "").orEmpty())
             .putExtra(AlarmScheduler.EXTRA_SOUND, p.getString("sound", null))
             .also { Snooze.parse(p.getString("snooze", null)).putInto(it) }
-        return try {
-            ContextCompat.startForegroundService(c, ring)
-            EventLog.add(c, "RESUMING unsolved ring #$id after $why (${since / 60_000} min after its time)")
-            true
-        } catch (e: Exception) {
-            EventLog.add(c, "could not resume unsolved ring #$id after $why: $e")
-            false
-        }
+        // Through an alarm-clock alarm (the ring guard's), not a direct service start: a service started from a boot
+        // broadcast may not open the ring screen; one started by an alarm-clock alarm may (S6, A3).
+        RingGuard.arm(c, ring, RESUME_IN_MS)
+        EventLog.add(c, "RESUMING unsolved ring #$id after $why (${since / 60_000} min after its time)")
+        return true
     }
 }
