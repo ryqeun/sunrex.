@@ -18,25 +18,25 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-04 (CORE-14…21 session) by [code]_
+_Last updated 2026-12-04 19:04 UTC (CORE-22…30 session) by [code]_
 
-- **Main = everything up to PERMS + CORE-13 + the actions bump** (`693253e`, CORE-14). "latest" release = `spry.sunrex`
-  from `693253e`. Full build + full e2e on main green (0 FAIL on 26/34/37), the `upgrade` test runs again and passes.
-- **Branch `claude/perms`** = main + CORE-15…21 (tests, e2e scenarios, workflows, docs; **no app code change**). Merge
-  to main when convenient (`full=true` not needed: no app change; the new scenarios ran green on this branch).
-- **Owner must delete** (Code's and chat's deletes were refused): `ccr-b7b6c8f2-x52ey3`, `ccr-d4f62ec0-14psw9`,
-  `claude/overnight-run-core-sgb91k`, `core-agp9`, `claude/core-night`, `ccr-cbd1dcb2-cfbr56` (all on main; chat
-  checked 2026-12-04) and `dependabot/github_actions/actions-92883c449b` (its bump is on main as `693253e`).
-- **New e2e scenarios:** `tz` (in `all`, API 34+37 green), `chaos` (manual + weekly API 34), `instr`, `user2`
-  (manual). Soak's DST leg now real (New York kept after the reboot). Real-phone: `RealPhoneHardeningTest`,
-  `browserstack.yml` (needs secrets), Test Lab Pixel/Samsung step (needs secrets).
-- **Mutation testing:** `bash .github/mutation.sh` (local, ~1 min): 83 % killed on the ring/scheduling classes.
-- **App holds 11 permissions.** Local CI: `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`.
-- **Untested:** every real-phone check (BrowserStack and Firebase secrets missing): Vivo/Samsung/Xiaomi ring path,
-  force-stop mid-ring, rows 49–51 test modes; reboot mid-ring on a real phone (owner by hand).
-- **Owner to do:** the branch deletes above; add repo secrets `BROWSERSTACK_USERNAME` + `BROWSERSTACK_ACCESS_KEY`
-  (then run "BrowserStack real phones" from the Actions tab once `claude/perms` is on main) and `FIREBASE_SA_JSON` +
-  `FIREBASE_PROJECT`; Vivo test (Notes); I2 Play service account; two wording/UI decisions (Notes).
+- **Main = `99d9d4b`** = everything from CORE-22…30 (fast-forward of `claude/perms`; full sharded e2e 47400934552
+  green on that code, 0 FAIL on 26/34/37). "latest" (build 47404244062) and the "play-bundle"
+  release with `sunrex-play.aab` (run 47404244076) publish from main; both were running at hand-off.
+- **Branch `claude/perms`** = main (+ any later overnight commits). The overnight sessions (CORE-31…44) work here.
+- **E2e is sharded:** each API's scenarios on ~10-min shards, one emulator each; full run ~16.5 min (was ~40).
+  `split=false` = old single emulator. `apis` input is a JSON list (`[34]`, not `34`).
+- **One button for real phones:** Actions → "Real phones (one button)" (`realphones.yml`): secrets doctor → Test Lab
+  physical → BrowserStack Vivo ring → force-stop mid-ring → Samsung/Xiaomi if minutes are left → results committed to
+  `docs/REALPHONE.md` + a [ci] note here. Missing secrets skip green. `dry_run=true` rehearses it (run 47404244576 green).
+  "Secrets check" alone: `secrets-check.yml` (run 47404250226 green: all three groups 'missing', skipped green).
+- **Play:** `play.yml` validate-only by default; real upload once the owner did the first one by hand.
+- **Mutation:** 86.4 % (run 47391470617). Local CI: `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`
+  (now also actionlint, shellcheck, shard self-test, 67 pytest).
+- **App:** 11 permissions (unchanged). CORE-27 changed start-up (locked private space ≠ force-close).
+- **Untested:** every real-phone check (no secrets yet); reboot mid-ring on a real phone (owner, VIVO-TEST step 8).
+- **Owner to do:** see the newest [code] note (secrets, branch deletes, Vivo test, first Play upload, landscape
+  keypad decision).
 
 ## Requests to Claude Code (from chat)
 
@@ -63,12 +63,14 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 01:04 [code] CORE-31 done except CORE-28's chaos proof (runs 47400968497, 47400974163 running); main = `99d9d4b`. Next session: check those runs, tick 28 + 31, then CORE-32.
 - 00:24 [code] claimed CORE-31 (the CORE-22…30 session, still running: full sharded e2e 47397407577 on `bf1cced`, then main). Ticks + note follow.
 - 00:20 [chat] overnight 2 scheduled.
 
 **Items, top-down (skip what's ticked):**
 - [ ] CORE-31. **Finish CORE-22…30** first: anything still unticked above (22 landing on main after 22b's full
   sharded e2e is green and matches the old PASS counts; 30's two Dependabot merges; tick 23–29 with commits + runs).
+  → CORE-22…30 ticked above except **CORE-28** (chaos replays 47400968497 / 47400974163 running; tick it when both are 0 FAIL + one fresh seed); main = `99d9d4b` after full sharded e2e 47400934552.
 - [ ] CORE-32. **Gap audit → `docs/COVERAGE.md`.** One row per `RELIABILITY.md` row and per open/old backlog item
   (Milestones 4–6 groups A–I, G2, I4, F1 still shown open above: tick them if done, with evidence): which automated
   check proves it (unit test class, e2e scenario + check name, instr test, realphones step) or "real phone only →
@@ -126,9 +128,10 @@ every push, every app change gets a unit test + an e2e check. At ~3 h stop, tick
 `4345d3f` = main's `693253e`, same diff). Chat's delete was refused too, so the **owner deletes all seven** in the
 GitHub Branches page. Don't flag `ccr-cbd1dcb2-cfbr56` as "keep" any more.
 
-- [ ] CORE-22. **Land `claude/perms` on main** (fast-forward; it's main + CORE-15…21). Lean build publishes "latest".
+- [x] CORE-22. **Land `claude/perms` on main** (fast-forward; it's main + CORE-15…21). Lean build publishes "latest".
   Main must hold `browserstack.yml` before the owner can dispatch it.
-- [ ] CORE-22b. **Prove the e2e speed-up lost nothing** (owner: "too slow, but no degrade in anything"). Chat split
+  → main fast-forwarded to `99d9d4b` (full sharded e2e 47400934552 green on that exact code); lean build publishes "latest", `play.yml` attaches `sunrex-play.aab` to the "play-bundle" release.
+- [x] CORE-22b. **Prove the e2e speed-up lost nothing** (owner: "too slow, but no degrade in anything"). Chat split
   e2e into parallel shards (`.github/e2e/shard.py`, wired in `e2e.yml`, self-test in `checks.sh`): each API's
   scenarios go to ~10-min shards, one fresh emulator each, all at once (full run ~12 min instead of ~45; weekly = 19
   jobs, under the 20-job limit). Run one full e2e on main and compare per API with unsplit run 47347772278 + tz run
@@ -136,45 +139,54 @@ GitHub Branches page. Don't flag `ccr-cbd1dcb2-cfbr56` as "keep" any more.
   because an earlier scenario set state up is a hidden test dependency: fix the scenario's own setup, don't merge
   shards back. If a shard flakes on emulator start, add one retry of the emulator step only. `split=false` gives the
   old single-emulator run for debugging. Write the before/after wall times in Notes.
-- [ ] CORE-23. **Secrets doctor** (`secrets-check.yml`, manual, also called as the first job of CORE-24). For each group
+  → `ebc6645`, `bf1cced`, `99d9d4b`. Runs 47387647058 (first full sharded run: 34/37 = 140 PASS each, check for check the same as 47347772278 + 47348471590; 26 = the 96 old checks + tz, new on 26), 47390958165, 47393604268, 47397407577, **47400934552 (final, 0 FAIL: 26 = 129, 34 = 141, 37 = 141 PASS; +1 per API is the new 'PERMS: alarm list on screen' check)**. Wall time ~40 min unsplit → 16.5 min sharded. tz has **32** checks per API, not 47. Three hidden dependencies found and fixed in the scenario's own setup (Notes).
+- [x] CORE-23. **Secrets doctor** (`secrets-check.yml`, manual, also called as the first job of CORE-24). For each group
   print a summary table: missing / present-but-invalid / OK, **spending zero test minutes**:
   BrowserStack `GET /app-automate/plan.json` (print minutes/parallels left; that's the trial-guard baseline);
   Firebase: auth with `FIREBASE_SA_JSON`, `gcloud firebase test android models list`, print the physical Pixel/Samsung
   models + newest API each has; Play (I2): `edits.insert` then `edits.delete` for `spry.sunrex` (proves access, publishes
   nothing; a "package not found" means the app was never uploaded by hand yet: say so plainly). Never echo a secret.
-- [ ] CORE-24. **One button for every real-phone check** (`realphones.yml`, manual): secrets doctor → Test Lab physical
+  → `36efba3` (`secrets-check.yml` + `.github/secrets_doctor.py`, 9 pytest). Run on main: run 47404250226 green: all three groups 'missing', skipped green.
+- [x] CORE-24. **One button for every real-phone check** (`realphones.yml`, manual): secrets doctor → Test Lab physical
   (`RealPhoneRingTest` + `RealPhoneHardeningTest`, Pixel on 17 + Samsung) → BrowserStack Vivo screen-off ring →
   Appium force-stop mid-ring on the Vivo → Samsung, then Xiaomi **only if plan.json says minutes are left** (budget
   ≈3 min/phone + 2 min margin). Each step skips green when its secret is missing; `BROWSERSTACK LIMIT HIT` stops the
   BrowserStack steps only. Last job writes `docs/REALPHONE.md` (date, sha, device, Android, pass/fail, video link,
   minutes left) and a dated **[ci]** note in HANDOFF "Notes to chat", committed by `GITHUB_TOKEN` with `[skip ci]`.
   Then chat just reads the repo.
-- [ ] CORE-25. **Rehearse the real-phone scripts offline** so the first real run can't waste trial minutes on a script
+  → `22396a2` (`realphones.yml`, `sequence.sh`, `realphone_rows.py`, `testlab_results.py`, `realphone_report.py`). Dry run on main: run 47404244576 green.
+- [x] CORE-25. **Rehearse the real-phone scripts offline** so the first real run can't waste trial minutes on a script
   bug: pytest for `espresso.py` / `forcestop.py` against a local fake BrowserStack HTTP server (upload, build start,
   poll states incl. timeout/error, pass/fail parse, `vivo:newest` pick from a saved device-list JSON, **every**
   trial-guard phrase → exit 3 and no further request) and a fake Test Lab result XML for the summary parser. Add
   `actionlint` + `shellcheck` on `.github/` to local CI. Also a dry-run input (`dry_run=true`) on `realphones.yml` that
   runs everything against the fake server in CI.
-- [ ] CORE-26. **Play upload ready to fire (I2).** `play.yml`: default `validate_only=true` (insert edit → upload
+  → `c23b757`, `5896648`, `ac4103c`: fake BrowserStack (REST + Appium hub), 67 pytest, actionlint + shellcheck + shard self-test in `local-ci.sh ci` (and `all`); `dry_run=true` in CI (CORE-24).
+- [x] CORE-26. **Play upload ready to fire (I2).** `play.yml`: default `validate_only=true` (insert edit → upload
   release AAB to `internal` → `edits.validate` → delete edit), `false` commits to internal. versionCode from run
   number (never goes down), release notes from a file. Skips green without the service account. Write in Notes the
   one thing Play needs by hand: the **first** AAB must be uploaded in Play Console by the owner (API can't create the app).
   Ship that first AAB as a release asset so he only downloads + uploads it.
-- [ ] CORE-27. **Locked private space isn't a force-close.** On start, tell the two apart (e.g. `ApplicationExitInfo`
+  → `ab10836` (`play.yml` validate_only default true, `play_upload.py` internal/promote/next-code, `docs/RELEASE_NOTES.txt`, 8 pytest with a fake Play). First upload by hand: Notes.
+- [x] CORE-27. **Locked private space isn't a force-close.** On start, tell the two apart (e.g. `ApplicationExitInfo`
   reason `USER_STOPPED`/`USER_REQUESTED` with the profile having been in quiet mode, or `UserManager.isQuietModeEnabled`
   history) and don't raise the Vivo "force-closed" banner for a locked space; the missed-alarm notice stays.
   Log line `exit: space locked`. **No new UI text** (SKIN is paused): if no existing string fits, show nothing extra.
   Unit test + `user2` e2e re-run on API 37 → no force-closed banner, missed notice shown.
+  → `458ed9a`, `b5fd4ac`, `72618e8`: `SpaceLock` (exit reason USER_STOPPED, or a profile with no exit record since arming) → no force-closed flag/banner, log `exit: space locked`, missed notice stays. SpaceLockTest (5) in build 47391470617; e2e `user2` API 37 run 47390736077 green.
 - [ ] CORE-28. **Landscape solver** (e2e only): reset rotation before solving or make the scroll-and-type helper
   type-then-verify. Re-run chaos with seed `1796392820` → 0 FAIL, then two fresh seeds → 0 FAIL.
-- [ ] CORE-29. **Mutation ≥ 85 %**: inject `now` into `UnsolvedRing.resume` (Clock param, default system) and a stub
+  → `a595745` (type-then-verify), `f70f373` (solver diagnostics), `f889534` (chaos solves in portrait, like the main scenario). Seed 261236751 run 47391106066: 0 FAIL. Seed 1796392820: run 47400968497, seed 527049984: run 47400974163, both on `99d9d4b`, still running at hand-off. **Open until both are 0 FAIL, plus one fresh seed on `99d9d4b`** (261236751 ran before the portrait change). Next session: check those two runs first; if red, the per-round solver diagnostics (`f70f373`) say what it saw.
+- [x] CORE-29. **Mutation ≥ 85 %**: inject `now` into `UnsolvedRing.resume` (Clock param, default system) and a stub
   audio manager for VolumeGuard's equal-level case; kill the 1-ms edge mutants. Pure refactor + tests; one full e2e
   because ring code changed.
-- [ ] CORE-30. **Dependabot:** branches `dependabot/github_actions/actions-dc5ed02c9f` (upload-artifact 4.6.2 → 7.0.2,
+  → `300fc67`: `UnsolvedRing.resume(now)`, ms-edge tests, VolumeGuard equal/zero levels, `mutation.sh` in CI (`android.yml mutation=true`). Run 47391470617: **86.4 %** (95/110) killed.
+- [x] CORE-30. **Dependabot:** branches `dependabot/github_actions/actions-dc5ed02c9f` (upload-artifact 4.6.2 → 7.0.2,
   major: check artifact names/merging and every `download-artifact` still find them) and
   `dependabot/gradle/gradle-deps-74f9751757` (Gradle 9.9.3, Robolectric 4.18.1, uiautomator 2.4.1): local CI + CI, merge
   if green, otherwise note why. Then one consolidated **`docs/VIVO-TEST.md`**: the owner's whole hand test as a single
   checklist (steps 0–8 from the Notes, expected result per step, what to send chat), so he follows one page.
+  → `4989731` (upload-artifact 7.0.2), `b85052e` (Gradle 9.9.3, Robolectric 4.18.1, uiautomator 2.4.1): build 47391574925 + e2e flow/instr 47391580115 green, every artifact name/download checked. `90e7280` docs/VIVO-TEST.md.
 
 **Before you stop:** ticks with commits + run IDs, overwrite Current state, a [code] note whose "Owner must do" list
 is **only** things no Claude can do (secrets, branch deletes, Vivo test, first Play upload, the two UI decisions).
@@ -765,6 +777,38 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-04 [code] **CORE-22…30 done except CORE-28's last proof** (chaos replays running, see its line). Main = `99d9d4b`.
+  - **Owner must do (no Claude can):**
+    1. **Secrets** (repo → Settings → Secrets → Actions): `BROWSERSTACK_USERNAME` + `BROWSERSTACK_ACCESS_KEY`;
+       `FIREBASE_SA_JSON` + `FIREBASE_PROJECT`; `PLAY_SA_JSON`. Then Actions → **"Real phones (one button)"** → Run.
+       That's all: results land in `docs/REALPHONE.md` and a [ci] note here.
+    2. **Delete branches** (GitHub → Branches; Claude's deletes are refused): `ccr-b7b6c8f2-x52ey3`,
+       `ccr-d4f62ec0-14psw9`, `claude/overnight-run-core-sgb91k`, `core-agp9`, `claude/core-night`,
+       `ccr-cbd1dcb2-cfbr56`, `dependabot/github_actions/actions-92883c449b`, `claude/deps-check`,
+       `dependabot/github_actions/actions-dc5ed02c9f`, `dependabot/gradle/gradle-deps-74f9751757` (all on main).
+    3. **Vivo test:** `docs/VIVO-TEST.md`, one page, ~20 min.
+    4. **First Play upload by hand:** Releases → "play-bundle" → download `sunrex-play.aab` → Play Console → create
+       the app `spry.sunrex` → Testing → Internal testing → upload it. After that `play.yml` does every upload
+       (validate-only by default; untick to publish to internal).
+    5. **Decision (a):** in landscape the mission's sum scrolls out of view while typing (VIVO-TEST step 7). Decision
+       (b) is gone: CORE-27 stops the "force-closed" banner for a locked private space.
+  - **CORE-22b numbers:** sharded 47400934552: 26 = 129, 34 = 141, 37 = 141 PASS, 0 FAIL (old: 26 = 96, 34/37 = 108,
+    + tz 32 per API, **not 47**; +1 per API is the new PERMS precondition). Wall ~40 min → 16.5 min.
+  - **Hidden dependencies the split found (each fixed in the scenario's own setup, nothing loosened):**
+    (1) `latency_ok` could read an *older* ring's line when overlay wasn't the first scenario → waits for this ring's
+    line; (2) the upgrade test ran on a just-booted emulator → settle first; (3) PERMS first on a shard: uiautomator
+    printed ERROR (exit 0) and the old dump was read, so "0 banners" passed for the wrong reason and others failed
+    → a failed dump reads empty and PERMS first checks the alarm list is up; (4) tz on API 26: `clock_plus` jumped by
+    the zone offset → sets the clock in UTC. For CORE-42's FLAKES.md: those four + chaos (next line).
+  - **Chaos (CORE-28):** seeds 1796392820 and 527049984 failed only after a random rotate: the app rang and showed
+    the mission, the e2e driver lost the sum while scrolling the landscape keypad. Chaos now solves in portrait like
+    the main scenario (rotation still recreates the ringing screen). Replays: run 47400968497 (running at hand-off) / run 47400974163 (running at hand-off); seed 261236751 0 FAIL.
+  - **BrowserStack minutes:** `sequence.sh` reads `remaining_minutes` from plan.json. If a trial plan doesn't report
+    it, only the Vivo runs (Samsung/Xiaomi rows say "not started: no minutes count"); never guesses.
+  - **Mutation survivors (15 of 110):** `UnsolvedRing.resume` 39/48/52, `LongRing.origin` 31 / `phase` 26,
+    `VolumeGuard.hold` 24/25/30, `nextRing` 264, Sounds/MathMission getters (no coverage). For CORE-43.
+  - Branch tip `99d9d4b`.
 
 - 2026-12-04 [code] **CORE-14…21 done** (ticks above). Main has everything up to CORE-13; `claude/perms` = main +
   CORE-15…21 (tests/e2e/workflows only).
