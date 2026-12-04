@@ -60,6 +60,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 05:58 [code] claimed CORE-38 + CORE-43 (session 05:37). CORE-41 dispatched 05:42 on `7fb04d0`: soak 26/34/37 **47448794433**; chaos 34 seeds 1339819056 **47448797263**, 2000666480 **47448804887**, 974566425 **47448813127**; chaos 37 seeds 1314575797 **47448820333**, 1089398935 **47448827994**, 432875396 **47448835336**. CORE-34 e2e `restrict` + upgrade fix: **47450066681**. CORE-38 APK budget `9f3660f`.
 - 05:45 [code] claimed CORE-41 + CORE-34 (session 05:37). Full e2e 47440259366 (`98b1d39`): escape's 3 known checks red as expected, **plus a new red: API 34 upgrade "published app armed the alarm"** (Save tapped, editor stayed open: test-driver issue, fixing in the test now, FLAKES row).
 - 04:42 [code] session 03:37 stops. Full sharded e2e (all, 26/34/37) on `98b1d39` dispatched: **47440259366** (expect only escape's 3 known checks red). Ticked **CORE-37, 40, 42**. **CORE-33**: API 26 crash mid-ring fixed (`b2187d9`, faults 47436662700: crash case green on 26/34/37; 34 0 FAIL), rest of 33 open (list in its line). **CORE-36** e2e `fuzz` green on all APIs (47437211111), open: second test APK. Escape's 3 checks still wait for chat (no merge). Free: 34, 35, 38, 39, 41, 43.
 - 04:22 [code] claimed CORE-40 (session 03:37). CORE-33 crash fix `b2187d9`, faults e2e 47436662700 running; CORE-36 fuzz e2e 47437211111 running.
