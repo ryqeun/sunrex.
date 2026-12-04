@@ -330,7 +330,19 @@ scenario_memlimit() { # manual only (CORE-11, RELIABILITY row 51): Android 17 me
   log "  memory factor: $(adb shell am memory-factor show 2>&1 | tr -d '\r'); limiter: $(adb shell am memory-limiter status 2>&1 | grep -iE "$P|kill" | tr -d '\r' | tr -s ' ' | head -6 | tr '\n' '|')"
   check "memlimit: still ringing under CRITICAL memory pressure" sound_on
   adb shell am memory-factor reset >/dev/null 2>&1
-  adb shell "kill -9 \$(pidof $P)"; sleep 2
+  # The limiter's own test hook: a manual limit of 1% of RAM on the ringing process (Sunrex rings at ~27 MB PSS).
+  local pid; pid=$(adb shell pidof $P | tr -d '\r')
+  log "  manual limit 1% on pid $pid: $(adb shell am memory-limiter manual "$pid" 1 2>&1 | tr -d '\r' | head -c 200)"
+  log "  limiter status: $(adb shell am memory-limiter status 2>&1 | tr -d '\r' | tr -s ' ' | head -12 | tr '\n' '|')"
+  limited() { [ "$(adb shell pidof $P | tr -d '\r')" != "$pid" ]; }
+  if wait_for 60 limited; then
+    log "  the limiter ended pid $pid (exit info below)"
+  else
+    note "memlimit: limiter killed the ringing process at a 1% limit" false
+    adb shell am memory-limiter manual "$pid" none >/dev/null 2>&1
+    adb shell "kill -9 $pid" # same abrupt end, so the comeback is still tested
+  fi
+  sleep 2
   check "memlimit: sound back after the process is killed" wait_for 60 sound_on
   check "memlimit: mission back by itself" wait_for 90 ring_screen_top
   log "  exit reasons: $(adb shell dumpsys activity exit-info $P 2>/dev/null | grep -E 'reason=|description=' | head -6 | tr -d '\r' | tr '\n' '|')"
