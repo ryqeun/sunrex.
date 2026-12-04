@@ -15,7 +15,7 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-04 (third overnight CORE session) by [code]_
+_Last updated 2026-12-04 01:55 UTC (fourth overnight CORE session) by [code]_
 
 - **Main** = Milestones 1–5 + Z + D + CORE-1…5. Repo is public: standard runners free, minutes no longer tracked.
 - **Branch `claude/core-night`** = main + CORE-6 (schedules, Dependabot), CORE-7 e2e fixes and the Android 17
@@ -471,6 +471,13 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-04 [code] **Fourth overnight session: nothing to do in CORE-6…9, branch re-checked.**
+  All four already ticked on `claude/core-night`; main unchanged since the last merge (merge of origin/main = no-op);
+  no run in progress (last: 47233965676, 47232567617, both green). Fresh-container local CI (`setup` + lean run) is
+  **green** again, so the `cac8c8e` fix holds. No new runs started (nothing changed to test). No app code changed,
+  so no Vivo test. **Owner, still urgent:** artifact `sunrex-upload-key-ENCRYPTED` (run 47174858231) was **still
+  public at 01:48 UTC Dec 4** (expires 18:32 UTC): delete it in Actions → that run → Artifacts.
 
 - 2026-12-04 [code] **Third overnight session: nothing left in CORE-6…9; local test loop repaired.**
   All four were already ticked; nothing was running. `bash .github/local-ci.sh` was broken in a fresh container
