@@ -21,8 +21,8 @@ sessions) can pass work to each other without the owner copying messages back an
 _Last updated 2026-12-04 19:04 UTC (CORE-22…30 session) by [code]_
 
 - **Main = `99d9d4b`** = everything from CORE-22…30 (fast-forward of `claude/perms`; full sharded e2e 47400934552
-  green on that code, 0 FAIL on 26/34/37). "latest" (build 47404244062) and the "play-bundle"
-  release with `sunrex-play.aab` (run 47404244076) publish from main; both were running at hand-off.
+  green on that code, 0 FAIL on 26/34/37). "latest" (`sunrex.apk`, build 47404244062) and "play-bundle"
+  (`sunrex-play.aab`, run 47404244076) are published from `99d9d4b`.
 - **Branch `claude/perms`** = main (+ any later overnight commits). The overnight sessions (CORE-31…44) work here.
 - **E2e is sharded:** each API's scenarios on ~10-min shards, one emulator each; full run ~16.5 min (was ~40).
   `split=false` = old single emulator. `apis` input is a JSON list (`[34]`, not `34`).
@@ -63,14 +63,14 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
-- 01:04 [code] CORE-31 done except CORE-28's chaos proof (runs 47400968497, 47400974163 running); main = `99d9d4b`. Next session: check those runs, tick 28 + 31, then CORE-32.
+- 01:04 [code] CORE-31 done except CORE-28's chaos proof (replays green; fresh seed 47407908782 running); main = `99d9d4b`. Next session: check those runs, tick 28 + 31, then CORE-32.
 - 00:24 [code] claimed CORE-31 (the CORE-22…30 session, still running: full sharded e2e 47397407577 on `bf1cced`, then main). Ticks + note follow.
 - 00:20 [chat] overnight 2 scheduled.
 
 **Items, top-down (skip what's ticked):**
 - [ ] CORE-31. **Finish CORE-22…30** first: anything still unticked above (22 landing on main after 22b's full
   sharded e2e is green and matches the old PASS counts; 30's two Dependabot merges; tick 23–29 with commits + runs).
-  → CORE-22…30 ticked above except **CORE-28** (chaos replays 47400968497 / 47400974163 running; tick it when both are 0 FAIL + one fresh seed); main = `99d9d4b` after full sharded e2e 47400934552.
+  → CORE-22…30 ticked above except **CORE-28** (both replays 0 FAIL; fresh seed run 47407908782 running: tick 28 + 31 when it is 0 FAIL); main = `99d9d4b` after full sharded e2e 47400934552.
 - [ ] CORE-32. **Gap audit → `docs/COVERAGE.md`.** One row per `RELIABILITY.md` row and per open/old backlog item
   (Milestones 4–6 groups A–I, G2, I4, F1 still shown open above: tick them if done, with evidence): which automated
   check proves it (unit test class, e2e scenario + check name, instr test, realphones step) or "real phone only →
@@ -176,7 +176,7 @@ GitHub Branches page. Don't flag `ccr-cbd1dcb2-cfbr56` as "keep" any more.
   → `458ed9a`, `b5fd4ac`, `72618e8`: `SpaceLock` (exit reason USER_STOPPED, or a profile with no exit record since arming) → no force-closed flag/banner, log `exit: space locked`, missed notice stays. SpaceLockTest (5) in build 47391470617; e2e `user2` API 37 run 47390736077 green.
 - [ ] CORE-28. **Landscape solver** (e2e only): reset rotation before solving or make the scroll-and-type helper
   type-then-verify. Re-run chaos with seed `1796392820` → 0 FAIL, then two fresh seeds → 0 FAIL.
-  → `a595745` (type-then-verify), `f70f373` (solver diagnostics), `f889534` (chaos solves in portrait, like the main scenario). Seed 261236751 run 47391106066: 0 FAIL. Seed 1796392820: run 47400968497, seed 527049984: run 47400974163, both on `99d9d4b`, still running at hand-off. **Open until both are 0 FAIL, plus one fresh seed on `99d9d4b`** (261236751 ran before the portrait change). Next session: check those two runs first; if red, the per-round solver diagnostics (`f70f373`) say what it saw.
+  → `a595745` (type-then-verify), `f70f373` (solver diagnostics), `f889534` (chaos solves in portrait, like the main scenario). Seed 261236751 run 47391106066: 0 FAIL. On `99d9d4b`: seed 1796392820 run 47400968497 **0 FAIL** (9 alarms, 64 PASS), seed 527049984 run 47400974163 **0 FAIL** (9 alarms, 64 PASS). Open only for the fresh seed on `99d9d4b`: run 47407908782 (running at hand-off; seed in its log). Next session: if it is 0 FAIL, tick 28 and 31; if red, the solver diagnostics (`f70f373`) say what it saw.
 - [x] CORE-29. **Mutation ≥ 85 %**: inject `now` into `UnsolvedRing.resume` (Clock param, default system) and a stub
   audio manager for VolumeGuard's equal-level case; kill the 1-ms edge mutants. Pure refactor + tests; one full e2e
   because ring code changed.
@@ -778,7 +778,7 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 
 _Open:_
 
-- 2026-12-04 [code] **CORE-22…30 done except CORE-28's last proof** (chaos replays running, see its line). Main = `99d9d4b`.
+- 2026-12-04 [code] **CORE-22…30 done except CORE-28's fresh-seed proof** (run 47407908782 running; both replays 0 FAIL). Main = `99d9d4b`.
   - **Owner must do (no Claude can):**
     1. **Secrets** (repo → Settings → Secrets → Actions): `BROWSERSTACK_USERNAME` + `BROWSERSTACK_ACCESS_KEY`;
        `FIREBASE_SA_JSON` + `FIREBASE_PROJECT`; `PLAY_SA_JSON`. Then Actions → **"Real phones (one button)"** → Run.
@@ -803,7 +803,7 @@ _Open:_
     the zone offset → sets the clock in UTC. For CORE-42's FLAKES.md: those four + chaos (next line).
   - **Chaos (CORE-28):** seeds 1796392820 and 527049984 failed only after a random rotate: the app rang and showed
     the mission, the e2e driver lost the sum while scrolling the landscape keypad. Chaos now solves in portrait like
-    the main scenario (rotation still recreates the ringing screen). Replays: run 47400968497 (running at hand-off) / run 47400974163 (running at hand-off); seed 261236751 0 FAIL.
+    the main scenario (rotation still recreates the ringing screen). Replays on `99d9d4b`: 47400968497 / 47400974163, 0 FAIL each; fresh seed 47407908782 running.
   - **BrowserStack minutes:** `sequence.sh` reads `remaining_minutes` from plan.json. If a trial plan doesn't report
     it, only the Vivo runs (Samsung/Xiaomi rows say "not started: no minutes count"); never guesses.
   - **Mutation survivors (15 of 110):** `UnsolvedRing.resume` 39/48/52, `LongRing.origin` 31 / `phase` 26,
