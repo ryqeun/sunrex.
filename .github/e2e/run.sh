@@ -495,7 +495,54 @@ scenario_idle() { # I4, manual only: standby cost with alarms armed and no ring,
   adb shell dumpsys battery reset; hook CLEAR
 }
 
+# PERMS-2/3/4: everything allowed -> no banner anywhere; revoke one -> exactly that banner; fix -> gone; a runtime
+# permission revoked -> the next launch asks for it in the setup flow and moves on by itself once granted.
+BANNERS='needs notifications to ring|show the alarm over your lock screen|so the mission shows even when|Battery optimization is still on|Exact alarms are off|switch is off for Sunrex|Set up Sunrex for your|battery mode. Alarms may not ring|hid the alarm screen|force-closed Sunrex'
+banner_count() { ui | grep -oE "text=\"[^\"]*($BANNERS)" | wc -l | tr -d ' '; }
+banners_are() { local n; n=$(banner_count); log "  banners on screen: $n (want $1)"; [ "$n" = "$1" ]; }
+grant_all() {
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  [ "$API" -ge 34 ] && adb shell appops set $P USE_FULL_SCREEN_INTENT allow
+  adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+  adb shell dumpsys deviceidle whitelist +$P >/dev/null
+}
+no_fix_buttons() { ! ui | grep -qE 'text="(Fix it|Turn it off)"'; }
+front() { home; adb shell am start -W -n $P/$C.MainActivity >/dev/null; wait_for 20 app_ready; sleep 2; }
+scenario_perms() {
+  log "== PERMS: grant all -> no banners; revoke one -> one banner; fix -> none; revoked runtime permission -> flow =="
+  hook CLEAR; grant_all
+  open_app
+  check "PERMS: all allowed -> no banner on the main screen" wait_for 10 banners_are 0
+  shot "perms-all-allowed"
+  check "PERMS: settings opens" tap_desc "Settings"; sleep 2
+  check "PERMS: all allowed -> nothing to fix in settings" no_fix_buttons
+  adb shell input keyevent KEYCODE_BACK; sleep 1
+  check "PERMS: state logged as all allowed" evlog_has "): all allowed"
+  adb shell appops set $P SYSTEM_ALERT_WINDOW deny; front
+  check "PERMS: overlay revoked -> exactly one banner" banners_are 1
+  check "PERMS: ... and it is the overlay banner" has_text "so the mission shows even when"
+  shot "perms-one-revoked"
+  adb shell appops set $P SYSTEM_ALERT_WINDOW allow; front
+  check "PERMS: overlay fixed -> banner gone on return" wait_for 10 banners_are 0
+  adb shell dumpsys deviceidle whitelist -$P >/dev/null; front
+  check "PERMS: battery optimisation on -> exactly its banner" banners_are 1
+  adb shell dumpsys deviceidle whitelist +$P >/dev/null; front
+  check "PERMS: battery fixed -> banner gone" wait_for 10 banners_are 0
+  if [ "$API" -ge 33 ]; then
+    adb shell pm revoke $P android.permission.POST_NOTIFICATIONS; sleep 2 # Android kills the app on a revoke
+    adb shell am start -W -n $P/$C.MainActivity >/dev/null
+    check "PERMS: revoked notifications -> setup flow asks for them" wait_for 20 has_text "Let me make noise"
+    shot "perms-flow-notifications"
+    tap_text "Allow"; sleep 2
+    adb shell input tap $(bounds resource-id "com.android.permissioncontroller:id/permission_allow_button" | awk '{print int(($1+$3)/2), int(($2+$4)/2)}') 2>/dev/null
+    check "PERMS: granted -> flow moves on by itself to the alarm list" wait_for 20 has_text "Test alarm in 1 minute"
+    check "PERMS: ... with no banner" banners_are 0
+  fi
+  adb shell dumpsys deviceidle whitelist -$P >/dev/null # the doze scenarios need Sunrex optimised, like a fresh install
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
+want perms && scenario_perms
 want flow && scenario_flow
 want overlay && scenario_overlay
 want two && scenario_two_alarms
