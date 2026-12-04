@@ -48,8 +48,14 @@ log "API $API, $VARIANT APK"
 harden() {
   [ -n "${AUDIO_HARDENING:-}" ] || return 0
   [ "$API" -ge 37 ] || { log "  audio hardening: needs API 37+, skipped on $API"; return 0; }
+  # API 37 emulator (2026-12-04, runs 47217980003/47219670465/47221251376): the audio service has no shell commands (`cmd -l` omits it, even
+  # as root; `dumpsys audio` works), so set-enable-hardening is a no-op there and mHardeningOverride stays 0. Rows 49-50 need a real phone.
+  log "  cmd -l has audio: $(adb shell cmd -l 2>&1 | tr -d '\r' | grep -xE 'audio' || echo no)"
   log "  audio hardening $AUDIO_HARDENING: $(adb shell cmd audio set-enable-hardening "$AUDIO_HARDENING" 2>&1 | tr -d '\r' | head -c 200)"
   log "  dumpsys audio hardening lines: $(adb shell dumpsys audio 2>/dev/null | grep -iE 'harden' | tr -d '\r' | head -5 | tr '\n' '|')"
+  # Android only counts the mode as on if the override changes; say so plainly instead of passing silently.
+  adb shell dumpsys audio 2>/dev/null | grep -q 'mHardeningOverride=0' &&
+    log "  WARNING: hardening override still 0 after set-enable-hardening: test mode NOT active, checks below do not prove rows 49-50"
 }
 alarm_player() { adb shell dumpsys audio 2>/dev/null | grep 'state:started' | grep -E 'USAGE_ALARM|usage=4 ' | head -1 | tr -d '\r'; }
 not_muted() { # the started alarm player must not carry a mute reason (hardening mutes the player, it may stay "started")
