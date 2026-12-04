@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # full history
+          fetch-depth: 0 # full history, all branches and tags
       - name: Install gitleaks
         run: |
           base="https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION"
@@ -41,8 +41,8 @@ jobs:
           grep " $f\$" sums.txt | sha256sum -c -
           echo "$GITLEAKS_SHA256  $f" | sha256sum -c - # pinned: a re-published release can't slip in
           tar xzf "$f" gitleaks && ./gitleaks version
-      - name: gitleaks (full history)
-        run: ./gitleaks git --redact --no-banner --verbose --report-format json --report-path gitleaks.json .
+      - name: gitleaks (full history, every branch and tag)
+        run: ./gitleaks git --log-opts="--all" --redact --no-banner --verbose --report-format json --report-path gitleaks.json .
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: gitleaks-report, path: gitleaks.json, if-no-files-found: ignore }
