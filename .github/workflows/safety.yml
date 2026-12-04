@@ -42,7 +42,10 @@ jobs:
           echo "$GITLEAKS_SHA256  $f" | sha256sum -c - # pinned: a re-published release can't slip in
           tar xzf "$f" gitleaks && ./gitleaks version
       - name: gitleaks (full history, every branch and tag)
-        run: ./gitleaks git --log-opts="--all" --redact --no-banner --verbose --report-format json --report-path gitleaks.json .
+        run: |
+          git fetch -q origin '+refs/heads/*:refs/remotes/origin/*' # every branch, whatever checkout fetched
+          echo "branches: $(git branch -r | wc -l), non-merge commits: $(git rev-list --count --all --no-merges)"
+          ./gitleaks git --log-opts="--all" --redact --no-banner --verbose --report-format json --report-path gitleaks.json .
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: gitleaks-report, path: gitleaks.json, if-no-files-found: ignore }
