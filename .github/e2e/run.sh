@@ -459,6 +459,10 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
       adb shell settings put global auto_time 0; set_dt "${day}05012027.00"; screen_off
       log "  clock after reboot: $(adb shell date | tr -d '\r')"
       check "day 3: re-armed after reboot" wait_for 60 armed
+      # CORE-17: the emulator comes back from the reboot in UTC (run 47350803897), so day 5 never crossed New York's
+      # DST gap. Put the zone back like a phone would keep it; the app re-arms on TIMEZONE_CHANGED.
+      set_tz America/New_York
+      check "day 3: zone back to New York after the reboot" sh -c "adb shell date +%Z | grep -qE 'EST|EDT'"
       if ! quiet_for 20; then
         # The boot re-arm ran on the host's December clock; the jump to 2027 then fires those times at once (the newest
         # latency line is days long). That is the test's clock, not a boot bug: stop it and go on. Anything else fails.
@@ -482,6 +486,7 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
     if [ $d = 5 ]; then # live across the DST gap: 01:59 -> 03:00
       set_dt "${day}01592027.00"; sleep 70
       log "  after the DST gap: $(adb shell date | tr -d '\r')"
+      check "day 5: phone clock crossed the DST gap (03:xx EDT)" sh -c "adb shell date +%H%Z | grep -q '^03EDT'"
     fi
     soak_ring "$day" 0630 "day $d 06:30"
     soak_ring "$day" 1315 "day $d 13:15"
