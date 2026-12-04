@@ -389,7 +389,32 @@ set_tz() { # G2: change the time zone like Settings does (alarm service), fall b
   fi
   log "  time zone now $(adb shell getprop persist.sys.timezone | tr -d '\r')"
 }
-set_dt() { adb shell "date $1" >/dev/null; sleep 2; } # set_dt MMDDhhmmYYYY.ss (local time)
+# set_dt MMDDhhmmYYYY.ss in the phone's zone (CORE-17: converted on the host with that zone's rules and set as UTC,
+# so it's right even where the shell's `date` ignores the zone and prints UTC).
+set_dt() {
+  local z u; z=$(adb shell getprop persist.sys.timezone | tr -d '\r')
+  u=$(python3 -c 'import sys,datetime as d,zoneinfo as zi; s=sys.argv[1]; t=d.datetime(int(s[8:12]),int(s[0:2]),int(s[2:4]),int(s[4:6]),int(s[6:8]),int(s[13:15]),tzinfo=zi.ZoneInfo(sys.argv[2] or "UTC")); print(t.astimezone(d.timezone.utc).strftime("%m%d%H%M%Y.%S"))' "$1" "$z")
+  adb shell "date -u $u" >/dev/null; sleep 2
+}
+set_utc() { adb shell "date -u $(python3 -c 'import sys,datetime as d; print(d.datetime.fromisoformat(sys.argv[1]).strftime("%m%d%H%M%Y.%S"))' "$1")" >/dev/null; sleep 2; } # set_utc 2027-03-14T06:59:30
+utc_ms() { python3 -c 'import sys,datetime as d; print(int(d.datetime.fromisoformat(sys.argv[1]).replace(tzinfo=d.timezone.utc).timestamp()) * 1000)' "$1"; }
+next_at() { # earliest armed ring time (ms) of a real alarm, from the scheduler's device-protected prefs
+  adb shell cat /data/user_de/0/$P/shared_prefs/scheduler.xml 2>/dev/null | grep -oE 'name="at_[0-9]+" value="[0-9]+"' |
+    grep -oE 'value="[0-9]+"' | grep -oE '[0-9]+' | sort -n | head -1
+}
+armed_for() { # armed_for 2027-03-14T07:30 : the next ring is exactly that UTC instant
+  local want got; want=$(utc_ms "$1"); got=$(next_at)
+  log "  next ring $(python3 -c 'import sys,datetime as d; print(d.datetime.fromtimestamp(int(sys.argv[1] or 0)/1000, d.timezone.utc).isoformat())' "${got:-0}") UTC, want $1"
+  [ "$got" = "$want" ]
+}
+tz_ring() { # tz_ring NAME: rings now, solved, quiet
+  check "$1: rings" wait_for 90 ringing || { ring_diag; return 1; }
+  screen_on; check "$1: solved" solve 3; check "$1: quiet" wait_for 10 quiet
+  screen_off; clock_plus 200 # answer "Still up?", or its re-ring fires at the test's next clock jump (as in soak_ring)
+  check "$1: Still up? shown" wait_for 40 has_text "Still up?"
+  check "$1: confirmed awake" tap_text "I'm up"
+  screen_off
+}
 stats() { # G2: sums of the G1 counters (DUE ON_TIME LATE MISSED SHOWN BLOCKED) from device-protected prefs
   adb shell cat /data/user_de/0/$P/shared_prefs/ring_stats.xml 2>/dev/null | grep -o '>[0-9,]*<' | tr -d '<>' |
     awk -F, '{for (i = 1; i <= 6; i++) s[i] += $i} END {printf "%d %d %d %d %d %d", s[1], s[2], s[3], s[4], s[5], s[6]}'
@@ -635,8 +660,56 @@ scenario_instr() { # CORE-15, manual only: the real-phone instrumentation tests 
   adb uninstall $P >/dev/null 2>&1; adb install -r "$APK" >/dev/null # back to the e2e build for anything after
 }
 
+scenario_tz() { # CORE-17: DST gap/overlap, travel across zones (incl. +5:45 and Lord Howe's 30-min DST), zone change mid-ring
+  log "== CORE-17: time zones and DST =="
+  local orig; orig=$(adb shell getprop persist.sys.timezone | tr -d '\r')
+  open_app; hook CLEAR; home
+  # Rule (RELIABILITY): a wall time that doesn't exist that day rings moved forward by the gap; a repeated one rings once (the first).
+  set_tz America/New_York; set_utc 2027-03-14T06:00:00 # Sun 14 Mar 2027 01:00 EST; at 02:00 clocks go to 03:00
+  log "  phone: date=$(adb shell date | tr -d '\r'); alarm service: $(adb shell dumpsys alarm | grep -m1 -oE 'nowRTC=[0-9]+=[^ ]+ [^ ]+' | tr -d '\r')"
+  hook ADD --ei hour 2 --ei minute 30 --es label gap
+  check "tz: 02:30 in the spring gap armed for 03:30 EDT" armed_for 2027-03-14T07:30:00
+  screen_off; set_utc 2027-03-14T06:59:30
+  check "tz: nothing rings across the gap (01:59 EST -> 03:00 EDT)" quiet_for 50
+  set_utc 2027-03-14T07:29:40; tz_ring "tz: spring gap"
+  check "tz: rang once (no backup ring)" quiet_for 70
+  hook CLEAR
+  set_utc 2027-11-07T04:00:00 # Sun 7 Nov 2027 00:00 EDT; at 02:00 EDT clocks go back to 01:00 EST
+  hook ADD --ei hour 1 --ei minute 30 --ei days 127 --es label overlap
+  check "tz: daily 01:30 armed for the first 01:30 (EDT)" armed_for 2027-11-07T05:30:00
+  screen_off; set_utc 2027-11-07T05:29:40; tz_ring "tz: first 01:30"
+  check "tz: next ring is tomorrow 01:30 EST, not the repeated hour" armed_for 2027-11-08T06:30:00
+  screen_off; set_utc 2027-11-07T06:29:40
+  check "tz: the repeated 01:30 (EST) stays quiet" quiet_for 70
+  hook CLEAR
+  # Travel with a daily 07:00 alarm armed: the next ring follows the new local 07:00.
+  set_tz Asia/Dhaka; set_utc 2027-06-01T00:00:00 # 06:00 in Dhaka
+  hook ADD --ei hour 7 --ei minute 0 --ei days 127 --es label travel
+  check "tz: Dhaka 07:00 (+6)" armed_for 2027-06-01T01:00:00
+  set_tz Europe/London; check "tz: London 07:00 BST (+1)" wait_for 20 armed_for 2027-06-01T06:00:00
+  set_tz Asia/Kathmandu; check "tz: Kathmandu 07:00 (+5:45)" wait_for 20 armed_for 2027-06-01T01:15:00
+  screen_off; set_utc 2027-06-01T01:14:40; tz_ring "tz: Kathmandu 07:00"
+  set_tz Australia/Lord_Howe; check "tz: Lord Howe 07:00 (+10:30 in June)" wait_for 20 armed_for 2027-06-01T20:30:00
+  hook CLEAR
+  # Lord Howe's 30-min DST gap: Sun 3 Oct 2027 02:00 -> 02:30. 02:15 rings at 02:45 (+11).
+  set_utc 2027-10-02T14:00:00 # 00:30 +10:30
+  hook ADD --ei hour 2 --ei minute 15 --es label lordhowe
+  check "tz: Lord Howe 02:15 in its 30-min gap armed for 02:45" armed_for 2027-10-02T15:45:00
+  # Zone change while ringing: the ring goes on (its 3 h cycle counts from the alarm instant, not the wall clock).
+  screen_off; set_utc 2027-10-02T15:44:40
+  check "tz: rings (Lord Howe gap)" wait_for 90 ringing
+  set_tz Asia/Kathmandu; sleep 30
+  check "tz: still ringing after a zone change mid-ring" ringing
+  check "tz: sound still on" sound_on
+  check "tz: no ring end logged" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | tail -20 | grep -q 'ring ended unsolved'"
+  screen_on; check "tz: solved after the zone change" solve 3; check "tz: quiet" wait_for 10 quiet
+  hook CLEAR
+  set_tz "${orig:-UTC}"; adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want perms && scenario_perms
+want tz && scenario_tz
 want flow && scenario_flow
 want overlay && scenario_overlay
 want two && scenario_two_alarms

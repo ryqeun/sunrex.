@@ -11,7 +11,7 @@ on:
         description: "APK: release (R8, what the owner runs), debug (LeakCanary + StrictMode) or both"
         default: release
       scenarios:
-        description: "Scenarios: all, or any of upgrade perms flow overlay two doze monkey screenoff resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only) instr (real-phone instrumentation tests, manual only)"
+        description: "Scenarios: all, or any of upgrade perms tz flow overlay two doze monkey screenoff resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only) instr (real-phone instrumentation tests, manual only)"
         default: all
       idle_min:
         description: "Minutes for the idle scenario (I4)"
