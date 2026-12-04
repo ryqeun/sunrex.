@@ -6,6 +6,15 @@ instrumentation test (`app/src/androidTest`, run on the emulator by e2e `instr`,
 **CI** = build gate. "Real phone only" names the place a human or `realphones.yml` proves it.
 Rows marked **→ CORE-xx** are emulator-provable gaps handed to that overnight item; **CORE-32a** was done here.
 
+**Open questions from the first `escape` run (47411826771), checks left exactly as written (never loosened):**
+(1) *volume keys after Home*: outside the ring screen the keys move the media stream, so the alarm volume never drops and
+"volume put back logged" fails on every API; an added check lowers the alarm stream itself. (2) *Recents → mission back*:
+on API 34/37 the overview only pauses the ring screen (no "ring screen left" in the log), so it stays behind the overview
+until the user leaves it; an added check leaves it for another app. (3) *force-stop erased the alarms (Android)*: `dumpsys
+alarm` keeps delivered RING alarms in its history sections, so the grep can't tell pending from past (the e2e `armed()`
+helper has the same weakness). Each needs a decision (rewrite the check or change the app) by chat/owner; they keep `escape`
+red until then.
+
 ## RELIABILITY.md rows
 
 | # | Promise | Proven by | Gap |
@@ -14,7 +23,7 @@ Rows marked **→ CORE-xx** are emulator-provable gaps handed to that overnight 
 | 2 | Doze, saver, low battery | E `doze` (all 11 checks); E `chaos` (Doze steps, saver toggles) | — |
 | 3 | Ring service blocked from starting | Code path only | Real phone only (OEM block). Emulator can't refuse `startForegroundService` for an exact-alarm app without new permissions; **→ CORE-34** tries `appops RUN_ANY_IN_BACKGROUND ignore` |
 | 4 | Backup ring 60 s later | U `RingServiceTest`, `SchedulerPathsTest`; E `two`: no extra rings from backups | Backup actually *ringing* when the main ring never started: **→ CORE-33** (ring activity/service fault) |
-| 5 | Force-stop erases alarms → re-arm, banner, missed notice | U `MissedAlarmTest`, `SpaceLockTest`; E `resume` (ringing case); **E `escape` (CORE-32a): force-stop erased the alarms, re-armed on app start, ERASED logged, missed logged once with the force-close reason, missed notification posted, force-closed banner shown** | Vivo swipe-away: VIVO-TEST step 6 / `realphones.yml` Appium force-stop |
+| 5 | Force-stop erases alarms → re-arm, banner, missed notice | U `MissedAlarmTest` (incl. CORE-33: Android 8 keeps the PendingIntents → `getNextAlarmClock` check; concurrent re-arms report once), `SpaceLockTest`; E `resume` (ringing case); **E `escape` (CORE-32a): force-stop erased the alarms, re-armed on app start, ERASED logged, missed logged once with the force-close reason, missed notification posted, force-closed banner shown** | Vivo swipe-away: VIVO-TEST step 6 / `realphones.yml` Appium force-stop |
 | 6 | Reboot re-arms | E `reboot` (26/34/37), `soak` day 3 | — |
 | 7 | Direct boot ring before unlock | E `reboot`: re-armed while locked, mission before first unlock (API 34+) | — |
 | 8 | FDE secure startup (≤ 9) | None possible (Android waits for PIN) | Known limit |
@@ -27,9 +36,9 @@ Rows marked **→ CORE-xx** are emulator-provable gaps handed to that overnight 
 | 15 | Ring screen closed / lost focus | E `flow` (process death), **E `escape`: Home / Recents → mission back by itself** | — |
 | 16 | Crash / process death mid-ring | U `RingServiceTest` (ring guard); E `flow`: ringing comes back, mission back, progress kept; E `chaos` kill -9 | Ring *activity's* process killed while the service lives: **→ CORE-33** |
 | 17 | Rotation / dark mode | E `flow`: progress kept after rotation / dark mode; `chaos` rotate | — |
-| 18 | Volume raised | U `VolumeGuardTest`, `RingServiceTest` | Volume 0 at ring time on the emulator: **→ CORE-33** |
-| 19 | Silent / vibrate / DND | E `doze`: log: phone mode recorded | DND priority + total silence on the emulator: **→ CORE-33** |
-| 20 | Ringtone gone → built-in | U `SoundPlanTest` | File deleted / unreadable at ring time: **→ CORE-33** |
+| 18 | Volume raised | U `VolumeGuardTest`, `RingServiceTest`; E `faults` volume (API 26 green; 34/37 re-run with the e2e volume hook) | — |
+| 19 | Silent / vibrate / DND | E `doze`: log: phone mode recorded; E `faults`: DND priority rings with sound, total silence rings + logged (34/37 green; 26 re-run with the `zen_mode` fallback) | — |
+| 20 | Ringtone gone → built-in | U `SoundPlanTest`; E `faults`: gone + unreadable ringtone → built-in beeps, logged (26/34/37 green, run 47412592675) | — |
 | 21 | Vivo default alarm silent | Built-in sound is the default | Real phone only (VIVO-TEST step 7 hears it) |
 | 22 | Ring > 30 min keeps its wake lock | E `longring` (manual, 60 min: run 47190450435) | — |
 | 23 | Still up? | E `flow`: Still up? shown, confirm, no re-ring; `tz`, `soak` | — |
@@ -40,11 +49,11 @@ Rows marked **→ CORE-xx** are emulator-provable gaps handed to that overnight 
 | 28 | Exported receiver poked | CI: 2 exported components | Garbage intents from `am` / a second APK: **→ CORE-36** |
 | 29 | INTERNET permission sneaks in | CI `check-apk.sh` | — |
 | 30 | Uncaught crash logged | U `CrashLogTest`; E `chaos`: no crash line | — |
-| 31 | Disk full / DB broken while ringing | U `DiskFailureTest`; E `chaos` (/data filled to ~45 MB) | DB file corrupted / locked on the emulator: **→ CORE-33** |
-| 32 | Notifications / channel off | U `NotifyCheckTest`, `SchedulerPathsTest`; E `perms` (notifications revoked) | Channel deleted / silenced just before a ring: **→ CORE-33** |
+| 31 | Disk full / DB broken while ringing | U `DiskFailureTest`; E `chaos` (/data filled to ~45 MB); E `faults`: `scheduler.xml` garbled and `sunrex.db` overwritten while armed → rings, sound, solved (26/34/37 green) | DB *locked* by another process: not reproducible from the shell |
+| 32 | Notifications / channel off | U `NotifyCheckTest`, `SchedulerPathsTest`; E `perms` (notifications revoked); E `faults` channel deleted → re-created, mission by itself (added `764a83c`) | Channel *silenced* by the user: no shell command sets a channel's importance; unit only |
 | 33 | Exact alarm granted later (API 31–32) | U `RescheduleReceiverTest` | Emulator set is 26/34/37: no API 31–32 image; unit only |
 | 34 | Locale changed | U `RescheduleReceiverTest` | `LOCALE_CHANGED` is protected; `cmd locale` isn't on every image: unit only (no ring-path effect) |
-| 35 | Call during a ring | U `RingServiceTest` | Emulator incoming call (`adb emu gsm call`) during a ring: **→ CORE-33** (audio focus held by a call) |
+| 35 | Call during a ring | U `RingServiceTest`; E `faults` call: rings during an emulator call, quiet mode logged, full sound after it (26/34/37 green) | — |
 | 36 | Restricted bucket / background-restricted | U `BackgroundStatusTest` | **→ CORE-34** |
 | 37 | Ring latency | E `flow`/`doze`/`overlay`: latency checks (5 s sound, 10 s screen); `soak`, `chaos` | Gate over time (p95): **→ CORE-38** |
 | 38 | Monkey | E `monkey` (20k + 5k) | — |

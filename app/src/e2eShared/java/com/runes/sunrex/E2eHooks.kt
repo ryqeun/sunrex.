@@ -58,13 +58,8 @@ class E2eHooks : BroadcastReceiver() {
                         E2eLeaks.dumpHeap()
                     }
 
-                    // CORE-33 faults: the ringing channel deleted (the next ring must re-create it), and an uncaught
-                    // exception on the main thread while the mission is up (what a crash in the mission screen does).
-                    "com.runes.sunrex.e2e.DELETE_CHANNEL" ->
-                        c.getSystemService(android.app.NotificationManager::class.java).deleteNotificationChannel(RingService.CHANNEL_ID)
-
-                    "com.runes.sunrex.e2e.CRASH_MAIN" ->
-                        android.os.Handler(android.os.Looper.getMainLooper()).post { throw IllegalStateException("e2e: injected crash on the main thread") }
+                    // CORE-33 faults (see [fault])
+                    "com.runes.sunrex.e2e.DELETE_CHANNEL", "com.runes.sunrex.e2e.SET_VOLUME", "com.runes.sunrex.e2e.CRASH_MAIN" -> fault(c, i)
 
                     // Stops whatever rings without touching the alarms (soak: a ring caused by the test's own clock jump).
                     "com.runes.sunrex.e2e.STOP" -> stopRinging(c)
@@ -87,6 +82,29 @@ class E2eHooks : BroadcastReceiver() {
                 result.finish()
             }
         }
+    }
+}
+
+/**
+ * CORE-33 e2e faults: the ringing channel deleted (the next ring must re-create it); the alarm stream level where the
+ * shell's volume commands don't work (API 34/37, run 47412592675); an uncaught exception on the main thread while the
+ * mission is up (what a crash in the mission screen does).
+ */
+private fun fault(c: Context, i: Intent) {
+    when (i.action) {
+        "com.runes.sunrex.e2e.DELETE_CHANNEL" ->
+            c.getSystemService(android.app.NotificationManager::class.java).deleteNotificationChannel(RingService.CHANNEL_ID)
+
+        "com.runes.sunrex.e2e.SET_VOLUME" -> {
+            val audio = c.getSystemService(android.media.AudioManager::class.java)
+            val level = i.getIntExtra("level", 1)
+            audio.setStreamVolume(android.media.AudioManager.STREAM_ALARM, level, 0)
+            val now = audio.getStreamVolume(android.media.AudioManager.STREAM_ALARM)
+            EventLog.add(c, "e2e: alarm volume set to $level, reads $now")
+        }
+
+        "com.runes.sunrex.e2e.CRASH_MAIN" ->
+            android.os.Handler(android.os.Looper.getMainLooper()).post { throw IllegalStateException("e2e: injected crash on the main thread") }
     }
 }
 

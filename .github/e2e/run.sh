@@ -390,7 +390,19 @@ alarm_vol() { # STREAM_ALARM index on the speaker: dumpsys audio (API 34+), else
   [ -z "$v" ] && v=$(adb shell cmd media_session volume --stream 4 --get 2>/dev/null | grep -oE 'volume is [0-9]+' | grep -oE '[0-9]+')
   echo "$v"
 }
-set_alarm_vol() { adb shell media volume --stream 4 --set "$1" >/dev/null 2>&1 || adb shell cmd media_session volume --stream 4 --set "$1" >/dev/null 2>&1; }
+set_alarm_vol() { # shell first (what a user-level change looks like); the e2e hook where the shell can't (API 34/37)
+  local out want=$1
+  out=$(adb shell media volume --stream 4 --set "$1" 2>&1 || adb shell cmd media_session volume --stream 4 --set "$1" 2>&1)
+  [ "$want" -lt 1 ] && want=1 # STREAM_ALARM's minimum is 1
+  [ "$(alarm_vol)" = "$want" ] || { log "  shell volume set didn't take ($(echo "$out" | tr -d '\r' | head -c 150)): e2e hook"; hook SET_VOLUME --ei level "$1"; }
+  log "  alarm volume now $(alarm_vol)"
+}
+set_zen() { # set_zen 0|1|2 (off, priority, total silence): the shell command, then the global setting where it didn't take (API 26)
+  local name; name=$(echo "off priority none" | cut -d' ' -f$(($1 + 1)))
+  adb shell cmd notification set_dnd "$name" >/dev/null 2>&1
+  [ "$(adb shell settings get global zen_mode | tr -d '\r')" = "$1" ] || adb shell settings put global zen_mode "$1"
+  sleep 1; log "  zen_mode now $(adb shell settings get global zen_mode | tr -d '\r') (want $1)"
+}
 vol_is() { local v; v=$(alarm_vol); log "  alarm volume $v (want $1)"; [ "$v" = "$1" ]; }
 vol_down() { for _ in 1 2 3 4 5 6 7; do adb shell input keyevent KEYCODE_VOLUME_DOWN; done; sleep 1; }
 missed_posted() { adb shell dumpsys notification --noredact | grep "pkg=$P" -A3 | grep -q 'channel=missed'; }
@@ -481,7 +493,7 @@ scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with t
   check "faults unreadable: log says built-in plays" log_since_has "added #.* at 12:00" "sound playing: builtin:beeps"
   fault_solve unreadable
   # Row 18: alarm volume at its minimum -> raised to max while ringing, restored after
-  adb shell media volume --stream 4 --set 0 >/dev/null 2>&1 || adb shell cmd media_session volume --stream 4 --set 0 >/dev/null 2>&1
+  set_alarm_vol 0
   local vmin; vmin=$(alarm_vol); log "  alarm volume before the ring: $vmin"
   fault_ring volume 13
   check "faults volume: rings" wait_for 60 ringing
@@ -494,17 +506,18 @@ scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with t
   if adb shell cmd notification set_dnd priority 2>&1 | grep -qiE 'unknown|error|usage'; then
     note "faults dnd: 'cmd notification set_dnd' exists on API $API" false
   else
+    set_zen 1
     fault_ring dndpriority 14
     check "faults dnd priority: rings" wait_for 60 ringing
     check "faults dnd priority: sound playing" wait_for 10 sound_on
     check "faults dnd priority: mode logged" log_since_has "added #.* at 14:00" "Do Not Disturb priority"
     fault_solve "dnd priority"
-    adb shell cmd notification set_dnd none >/dev/null 2>&1 # "none" = total silence (filter NONE)
+    set_zen 2 # total silence (filter NONE)
     fault_ring dndnone 15
     check "faults dnd total silence: rings (service, vibration, screen)" wait_for 60 ringing
     check "faults dnd total silence: logged as a warning" log_since_has "added #.* at 15:00" "TOTAL SILENCE"
     fault_solve "dnd total silence"
-    adb shell cmd notification set_dnd off >/dev/null 2>&1
+    set_zen 0
   fi
   # Row 35: a phone call when the alarm fires -> quiet with vibration during the call, full sound after it
   if adb emu gsm call 5551234 >/dev/null 2>&1; then
