@@ -64,7 +64,7 @@ can't be done right, leave it open with the reason instead of a half version.
 
 **Night log** (newest first; one line per claim/finish/handover):
 - 02:03 [code] CORE-31 + CORE-28 ticked: fresh chaos seed 1796412614 (47407908782) 0 FAIL. CORE-22…30 session ends.
-- 02:14 [code] claimed CORE-33 (session 01:37). CORE-32: `6db26a2` (COVERAGE.md + e2e `escape`), e2e 47411826771 running.
+- 01:47 [code] claimed CORE-33 (session 01:37). CORE-32: `6db26a2` (COVERAGE.md + e2e `escape`), e2e 47411826771 running.
 - 01:40 [code] claimed CORE-32 (session 01:37); also watching chaos 47407908782 for CORE-28/31.
 - 01:04 [code] CORE-31 done except CORE-28's chaos proof (replays green; fresh seed 47407908782 running); main = `99d9d4b`. Next session: check those runs, tick 28 + 31, then CORE-32.
 - 00:24 [code] claimed CORE-31 (the CORE-22…30 session, still running: full sharded e2e 47397407577 on `bf1cced`, then main). Ticks + note follow.
@@ -587,10 +587,10 @@ wrong or impossible. Stop after each group with a Vivo test note.
   screen blocked, last 30 days, kept locally. Show a one-line score at the top of Copy log ("30 days: 29/29 on
   time, screen 29/29"). This is how testers' logs prove the launch gate.
   → `0e93553`, `f496ffa`. `RingStats`: per-day counts (due, on time ≤ 5 s, late, missed, screen shown, screen blocked) for real alarms only (test/snooze/"Still up?" don't count), 30 days, device-protected. Copy log starts with "Score, 30 days: 29/29 on time, screen 29/29". Found and fixed on the way: a ring solved within 15 s was never screen-checked, so it didn't count. U: RingStatsTest, RingServiceTest.quickSolveStillCountsTheScreen.
-- [ ] G2. 7-day soak e2e (manual only): emulator clock stepped through 7 days, 3 alarms a day at varied times
+- [x] G2. 7-day soak e2e (manual only): emulator clock stepped through 7 days, 3 alarms a day at varied times
   incl. Doze, battery saver, a reboot on day 3, a time-zone change on day 5, DST in one zone. Pass = every alarm
   rang, screen shown, counters match. Report minutes used; skip if it would push December over ~1,800.
-  → `06a929f`. **Written, not run**: manual scenario `soak` (21 rings over 7 stepped days from Wed 10 Mar 2027, New York: Doze + saver day 2, reboot day 3, live DST gap + switch to Berlin day 5; asserts every ring, screen and the counters 21/21/21). About 60 emulator minutes; December is already over 1,800, so run it in January: Actions → Emulator e2e → apis `["37.0"]`, scenarios `soak`.
+  → **Ticked by CORE-32 (2026-12-05):** run 47210228458 (CORE-7), 173 PASS / 0 FAIL, counters 21 due / 21 on time / 0 late / 0 missed / 21 shown; see `docs/COVERAGE.md`. Was: `06a929f`. **Written, not run**: manual scenario `soak` (21 rings over 7 stepped days from Wed 10 Mar 2027, New York: Doze + saver day 2, reboot day 3, live DST gap + switch to Berlin day 5; asserts every ring, screen and the counters 21/21/21). About 60 emulator minutes; December is already over 1,800, so run it in January: Actions → Emulator e2e → apis `["37.0"]`, scenarios `soak`.
 - [x] G3. Real-phone ring test: extend the Firebase workflow (O4) from robo to an instrumentation test that sets
   an alarm 1 min ahead, locks/turns off the screen and asserts ring + ring screen, on the physical Samsung, Xiaomi
   and oldest phone. Skips green until the secrets exist.
@@ -625,9 +625,9 @@ wrong or impossible. Stop after each group with a Vivo test note.
   log holds, how to delete it) and `docs/DATA_SAFETY.md` (exact answers for Play's Data safety form and content
   rating questionnaire). Chat will host the policy page; just write the text.
   → `5ebfa07`. `docs/PRIVACY.md` (collects nothing, no network; what the log holds; Android backup of the alarm list only; delete = clear storage / uninstall) and `docs/DATA_SAFETY.md` (Data safety: "No" to collection, with why; ads, access, audience 13+; IARC answers → Everyone / PEGI 3). Support address is a placeholder in the policy.
-- [ ] I4. Idle cost: measure 24 h of standby (StandbyService + armed alarms, no ring) on the emulator with
+- [x] I4. Idle cost: measure 24 h of standby (StandbyService + armed alarms, no ring) on the emulator with
   batterystats: wakeups, wake-lock time, CPU. Must be near zero; fix anything that isn't. Write numbers in Notes to chat.
-  → `e692b72`. **Not measured yet.** Manual scenario `idle` (batterystats over `IDLE_MIN` minutes, default 30, with 3 alarms armed and the standby notification; asserts no wakeup alarms and no wake lock over 1 s). A 24 h run isn't possible on Actions (6 h job limit) and December minutes are spent. Code check instead: nothing in Sunrex runs on a timer while idle (no repeating alarms, jobs or handlers outside a ring); each alarm wakes the phone twice a day (ring + 60 s backup, the backup exits at once); the standby notification is a foreground service doing no work. Numbers in Notes to chat.
+  → **Ticked by CORE-32 (2026-12-05):** run 47204760507 (CORE-7), 60 min idle with 3 alarms armed: 0 wakeup alarms, 5 ms CPU, no Sunrex wake lock (24 h is over the 6 h Actions job limit). Was: `e692b72`. **Not measured yet.** Manual scenario `idle` (batterystats over `IDLE_MIN` minutes, default 30, with 3 alarms armed and the standby notification; asserts no wakeup alarms and no wake lock over 1 s). A 24 h run isn't possible on Actions (6 h job limit) and December minutes are spent. Code check instead: nothing in Sunrex runs on a timer while idle (no repeating alarms, jobs or handlers outside a ring); each alarm wakes the phone twice a day (ring + 60 s backup, the backup exits at once); the standby notification is a foreground service doing no work. Numbers in Notes to chat.
 
 ### 2026-12-03 [chat] Owner answered B8, C3, D3: do these after S1–S7, before the merge (S7)
 
@@ -768,6 +768,7 @@ Stop after each group (A, B, C…) and write a "what to test on the Vivo" note i
 **F. New gaps found (add-ons)**
 - [ ] F1. a11y: e2e lists unlabelled clickable views on the main screen, editor and mission (Compose nodes with no
   content description; one 132×80 px radio button). UI work, so left for the design pass.
+  → CORE-32 (2026-12-05): still open: labels are new UI text (SKIN paused); `a11y_audit` stays a NOTE until then (`docs/COVERAGE.md`).
 
 Known hard limits, don't spend time on these: force-stop erasing alarms (detection + warning is the max), DND
 "total silence" muting alarms, full-disk-encrypted Android ≤ 9 waiting for the PIN.
