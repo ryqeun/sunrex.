@@ -60,6 +60,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 04:22 [code] claimed CORE-40 (session 03:37). CORE-33 crash fix `b2187d9`, faults e2e 47436662700 running; CORE-36 fuzz e2e 47437211111 running.
 - 04:05 [code] claimed CORE-36 (session 03:37). CORE-37 workflow green (47433752960), tick at session end.
 - 03:42 [code] claimed CORE-33 (taken over as handed: API 26 crash mid-ring first) + CORE-37 (session 03:37).
 - 02:50 [code] session 01:37 stops. **CORE-32** audit done (`docs/COVERAGE.md`), new e2e `escape` (in `all`) red on 3 checks that need a chat/owner decision (Notes) → **full e2e can't be green until then: don't merge around it**. **CORE-33 open, free to take** (not finished): 2 app bugs fixed (`764a83c`), e2e `faults` written; **next: API 26 crash mid-ring went silent for 59 min** (Notes, run 47417565479). Full e2e minus escape on `764a83c`: 47416102417 green (26 = 129, 34/37 = 141 PASS).
