@@ -62,6 +62,29 @@ Vivo V2453A (Android 16) via the event log.
 | 52 | **Checked (Android 17, target 37):** `IntentSender` background-start mode `MODE_BACKGROUND_ACTIVITY_START_ALLOWED` deprecated | — | Not used: Sunrex sets no background-start mode on any PendingIntent (grep, 2026-12-03) | — |
 | 53 | **Checked (Android 17):** large screens (≥ 600 dp) ignore orientation locks | — | Ring screen sets no orientation; it scrolls (D5) | — |
 
+## Permissions audit (PERMS-1, 2026-12-04)
+
+Every permission the manifest held on 2026-12-04, what it is for, what breaks without it, and the call. Rule: drop one
+only if nothing is lost and the full e2e (26/34/37) + `soak` + `resume` stay green without it.
+
+| Permission | Why | Without it | Call |
+|---|---|---|---|
+| `SCHEDULE_EXACT_ALARM` (maxSdk 32) | Exact `setAlarmClock()` on Android 12 (API 31–32), where `USE_EXACT_ALARM` doesn't exist | Android 12 phones can't set any alarm (`SecurityException`) | Keep |
+| `USE_EXACT_ALARM` | Exact alarms on Android 13+, granted at install for alarm clocks; also what makes `systemExempted` legal | No alarm rings on time on 13+; standby service and boot-window ring fallback lose their type | Keep |
+| `POST_NOTIFICATIONS` | Ringing notification (Stop, full-screen intent), standby notice, missed/unsolved alerts | Android 13+: no ring notification, so no full-screen alarm screen; sound still plays | Keep |
+| `USE_FULL_SCREEN_INTENT` | Ring screen over the lock screen | Locked phone: heads-up only, mission not shown | Keep |
+| `SYSTEM_ALERT_WINDOW` | Opens the ring screen itself when the phone (Vivo) drops full-screen alerts, and before first unlock on Android 14 | On those phones the mission never appears by itself (H2, row 41) | Keep (user can skip) |
+| `RECEIVE_BOOT_COMPLETED` | Re-arm after reboot, resume a ring cut by a reboot | Every alarm lost after a restart | Keep |
+| `FOREGROUND_SERVICE` | Base permission for both foreground services | Ring service and standby service can't start | Keep |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Ring service type: plays the alarm until solved | Ring service can't start as media; `systemExempted` alone would misdescribe a playing service to Play and to Android 17 audio hardening (rows 49–50) | Keep |
+| `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` | Standby "next alarm" service (keeps the process eligible on Vivo/Xiaomi) and the ring service when Android 15+ refuses media playback right after boot (row 48, a real crash on API 37) | Alarm right after a reboot crashes the ring service; aggressive phones freeze Sunrex between alarms | Keep |
+| `VIBRATE` | Vibration while ringing, quiet-in-a-call ring | No vibration; on silent/DND-alarms-only setups the phone only rings | Keep |
+| `WAKE_LOCK` | Partial wake lock while ringing, `MediaPlayer.setWakeMode`, screen wake lock to light the display | CPU can sleep mid-ring (sound stops on some phones), display stays dark | Keep |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Only lets the app show the one-tap "Let app always run in background?" dialog | Nothing the alarm needs: `setAlarmClock()` alarms already wake the phone out of Doze, and the same "Unrestricted" setting is reachable without the permission (Android 12+: App info → App battery usage → Unrestricted; older: the battery optimisation list, `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`). Play restricts the permission to listed use cases and alarm clocks aren't on that list. Cost: one more tap for the user | **Drop** (PERMS-1); the setup step opens App info / the list instead |
+
+Not a permission but read by the app with none: Vivo's lock-screen / background pop-up switches (`<queries>` for the
+Vivo permission provider), MIUI's private app ops.
+
 ## Escape routes while ringing (H1 audit, 2026-12-03)
 
 | Route | Result |

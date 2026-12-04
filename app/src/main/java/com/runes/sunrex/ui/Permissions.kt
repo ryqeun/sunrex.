@@ -1,7 +1,6 @@
 package com.runes.sunrex.ui
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
@@ -52,11 +51,13 @@ object Permissions {
 
     fun openNotificationSetting(c: Context) = open(c, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName))
 
-    @SuppressLint("BatteryLife") // An alarm clock is an allowed use of this request.
+    /**
+     * PERMS-1: no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (Play restricts it). Android 12+: App info, where
+     * "App battery usage → Unrestricted" sets the same exemption; older: the battery optimisation list.
+     */
     fun openBatterySetting(c: Context) {
-        if (!open(c, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg(c)))) {
-            open(c, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-        }
+        val opened = Build.VERSION.SDK_INT >= 31 && open(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg(c)))
+        if (!opened && !open(c, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) openAppInfo(c)
     }
 
     // shortcut: known OEM autostart screens only, add more brands in the battery-help milestone.

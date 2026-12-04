@@ -42,9 +42,10 @@ Some phones (for example Vivo) block full-screen alarm notifications while the s
 never appears. With this permission Sunrex opens its own ringing screen when an alarm goes off. It draws no overlay
 windows. Optional: the user is asked in setup with a one-line explanation and can skip it.
 
-### `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`
-Alarm clocks are an accepted use case: battery optimization can stop the app from ringing on time. The user is asked
-once in setup, with a plain explanation, and can decline.
+### Battery optimisation (no permission since PERMS-1)
+Sunrex no longer requests the restricted "ignore battery optimizations" permission. Setup opens the phone's own
+App info page (Android 12+: App battery usage → Unrestricted) or the battery optimisation list, where the user
+chooses. Nothing to declare. (CI fails if the permission comes back without a declaration here.)
 
 ## Other checks CI runs on every push
 

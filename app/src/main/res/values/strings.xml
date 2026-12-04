@@ -95,7 +95,7 @@
     <string name="setup_exact_title">Ring on the exact minute</string>
     <string name="setup_exact_body">Android lets alarms drift unless you allow exact alarms.</string>
     <string name="setup_battery_title">Don\'t let the battery saver win</string>
-    <string name="setup_battery_body">Battery optimization can put Sunrex to sleep. Choose \"Allow\" or \"Don\'t optimize\".</string>
+    <string name="setup_battery_body">Battery optimization can put Sunrex to sleep. Tap below, then App battery usage → \"Unrestricted\" (or \"Don\'t optimize\").</string>
     <string name="setup_brand_done">I did these</string>
     <string name="setup_test_title">Now prove it</string>
     <string name="setup_test_body">Tap the button, lock your phone and wait a minute. If Sunrex rings, you\'re golden.</string>
@@ -157,7 +157,6 @@
         <item>Vibration: shake the phone while the alarm rings.</item>
         <item>Keep awake: stop the phone sleeping mid-alarm.</item>
         <item>Display over other apps: open the alarm screen when your phone blocks full-screen alarms.</item>
-        <item>Battery optimization request: ask to skip the battery saver so the alarm is not killed.</item>
     </string-array>
 
     <!-- Notifications -->
