@@ -765,6 +765,7 @@ scenario_chaos() { # CORE-19, manual + weekly (API 34): CHAOS_MIN minutes (30) o
   check "chaos: no Sunrex crash in logcat" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
 }
 
+u_missed() { u_evlog "$1" | grep -q 'MISSED'; }
 u_evlog() { adb shell cat /data/user_de/$1/$P/files/events.log 2>/dev/null; }
 scenario_user2() { # CORE-21, manual only (API 35+): Sunrex in a private space (or a second user); lock/stop it while armed
   log "== CORE-21: private space / second user =="
@@ -797,9 +798,15 @@ scenario_user2() { # CORE-21, manual only (API 35+): Sunrex in a private space (
   if ringing; then note "user2: alarm rang although the $kind user was stopped" true; else
     note "user2: stopped $kind user: alarm did NOT ring (Android stops its apps and alarms)" false; fi
   # 3) unlock/start the space again: does the existing missed-alarm path tell the user?
-  adb shell am start-user -w "$u" >/dev/null 2>&1; sleep 25
+  adb shell am start-user -w "$u" >/dev/null 2>&1; adb shell am unlock-user "$u" >/dev/null 2>&1
+  if wait_for 120 u_missed "$u"; then log "  missed reported by the boot broadcast of the space"
+  else
+    log "  nothing after 2 min of the space running (boot broadcast late or not sent): opening Sunrex in it"
+    adb shell am start --user "$u" -W -n $P/$C.MainActivity >/dev/null 2>&1
+    wait_for 30 u_missed "$u"
+  fi
   log "  user $u log tail: $(u_evlog "$u" | tail -6 | tr '\n' '|')"
-  check "user2: missed alarm reported when the space starts again" sh -c "adb shell cat /data/user_de/$u/$P/files/events.log | grep -q 'MISSED'"
+  check "user2: missed alarm reported once the space runs again (boot broadcast or app start)" u_missed "$u"
   log "  missed notification in user $u: $(adb shell dumpsys notification --noredact 2>/dev/null | grep -A2 "pkg=$P" | grep -iE 'userId=$u|missed' | head -3 | tr -d '\r' | tr '\n' '|')"
   adb shell pm remove-user "$u" >/dev/null 2>&1
 }
