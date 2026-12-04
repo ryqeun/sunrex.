@@ -63,6 +63,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 02:14 [code] claimed CORE-33 (session 01:37). CORE-32: `6db26a2` (COVERAGE.md + e2e `escape`), e2e 47411826771 running.
 - 01:40 [code] claimed CORE-32 (session 01:37); also watching chaos 47407908782 for CORE-28/31.
 - 01:04 [code] CORE-31 done except CORE-28's chaos proof (replays green; fresh seed 47407908782 running); main = `99d9d4b`. Next session: check those runs, tick 28 + 31, then CORE-32.
 - 00:24 [code] claimed CORE-31 (the CORE-22…30 session, still running: full sharded e2e 47397407577 on `bf1cced`, then main). Ticks + note follow.
