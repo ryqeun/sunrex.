@@ -34,7 +34,7 @@ red until then.
 | 13 | Two alarms same minute | U `RingServiceTest`; E `two`: same-minute alarms merged | — |
 | 14 | Alarm due while ringing | U `RingServiceTest`; E `two`: queued alarm rings next … second mission solved | — |
 | 15 | Ring screen closed / lost focus | E `flow` (process death), **E `escape`: Home / Recents → mission back by itself** | — |
-| 16 | Crash / process death mid-ring | U `RingServiceTest` (ring guard); E `flow`: ringing comes back, mission back, progress kept; E `chaos` kill -9; E `faults` crash (main-thread exception): green on 34/37 | **API 26: silent 59 min after the injected crash (run 47417565479) → CORE-33, open.** Activity and service share one process, so "activity killed while the service lives" can't happen |
+| 16 | Crash / process death mid-ring | U `RingServiceTest` (ring guard), `CrashLogTest` (crash mid-ring → ring re-armed, process ends, no crash dialog); E `flow`: ringing comes back, mission back, progress kept; E `chaos` kill -9; E `faults` crash (main-thread exception) + "ring re-armed by the crash handler" | API 26 froze behind the crash dialog (runs 47417565479, 47432019937): **fixed in CORE-33 `b2187d9`**, e2e proof: faults run 47436662700. Activity and service share one process, so "activity killed while the service lives" can't happen |
 | 17 | Rotation / dark mode | E `flow`: progress kept after rotation / dark mode; `chaos` rotate | — |
 | 18 | Volume raised | U `VolumeGuardTest`, `RingServiceTest`; E `faults` volume (26 + 34 green, run 47417565479; on 37 a background app can't lower the alarm volume, so the fault can't be injected) | — |
 | 19 | Silent / vibrate / DND | E `doze`: log: phone mode recorded; E `faults`: DND priority rings with sound, total silence rings + logged (34/37 green, run 47417565479; DND can't be set from the shell on API 26) | — |
@@ -46,9 +46,9 @@ red until then.
 | 25 | Destructive migration | CI `checks.sh` grep | — |
 | 26 | Restore / new phone | U `BackupTest` | `bmgr` backup → wipe → restore on the emulator: **→ CORE-35** |
 | 27 | Log rotates at 64 KB | U `RotatingLogTest` | — |
-| 28 | Exported receiver poked | CI: 2 exported components | Garbage intents from `am` / a second APK: **→ CORE-36** |
+| 28 | Exported receiver poked | CI: 2 exported components; E `fuzz` (CORE-36, in `all`): no action / garbage / our private RING and RESUME actions / wrong-typed and 30 KB extras at the receiver, garbage action/data/extras/flags at the launcher: no crash or ANR, each logged as ignored, nothing else happens, the armed alarm still rings; CI `check-apk.sh`: no E2eHooks receiver or actions in a shipped APK | From `am` (shell uid) only: a second test APK (another app's uid) is still open in CORE-36 |
 | 29 | INTERNET permission sneaks in | CI `check-apk.sh` | — |
-| 30 | Uncaught crash logged | U `CrashLogTest`; E `chaos`: no crash line | — |
+| 30 | Uncaught crash logged | U `CrashLogTest` (incl. mid-ring path); E `chaos`: no crash line; E `faults` crash | — |
 | 31 | Disk full / DB broken while ringing | U `DiskFailureTest`; E `chaos` (/data filled to ~45 MB); E `faults`: `scheduler.xml` garbled and `sunrex.db` overwritten while armed → rings, sound, solved (26/34/37 green) | DB *locked* by another process: not reproducible from the shell |
 | 32 | Notifications / channel off | U `NotifyCheckTest`, `SchedulerPathsTest`; E `perms` (notifications revoked); E `faults` channel deleted → re-created, mission by itself (added `764a83c`) | Channel *silenced* by the user: no shell command sets a channel's importance; unit only |
 | 33 | Exact alarm granted later (API 31–32) | U `RescheduleReceiverTest` | Emulator set is 26/34/37: no API 31–32 image; unit only |
