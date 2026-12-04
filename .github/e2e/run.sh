@@ -1029,6 +1029,44 @@ scenario_user2() { # CORE-21, manual only (API 35+): Sunrex in a private space (
   adb shell pm remove-user "$u" >/dev/null 2>&1
 }
 
+scenario_fuzz() { # CORE-36: garbage intents at the two exported components (from adb, as another app would): no crash, no alarm change
+  log "== CORE-36: exported surface fuzz (RescheduleReceiver + launcher activity) =="
+  open_app; hook CLEAR; home
+  hook ADD --ei hour 11 --ei minute 0 --es label fuzz; sleep 1
+  local pid0 n0 big r=$P/$C.alarm.RescheduleReceiver a=$P/$C.MainActivity
+  pid0=$(adb shell pidof $P | tr -d '\r'); n0=$(evlog | wc -l); adb logcat -c
+  big=$(head -c 30000 /dev/zero | tr '\0' 'x') # ~30 KB extra
+  # Receiver: no action, garbage action, our own private RING/RESUME actions (must not ring), wrong-typed and huge extras.
+  adb shell am broadcast -n $r >/dev/null
+  adb shell am broadcast -n $r -a fuzz.GARBAGE --es id notanumber --ei at -1 >/dev/null
+  adb shell am broadcast -n $r -a com.runes.sunrex.RING --el id 1 --el at 0 >/dev/null
+  adb shell am broadcast -n $r -a com.runes.sunrex.RESUME --ez test true --el at 9223372036854775807 >/dev/null
+  adb shell am broadcast -n $r -a fuzz.BIG --es label "$big" >/dev/null
+  adb shell am broadcast -n $r -d 'content://fuzz/../../x' -t 'x/y' -c fuzz.CAT -f 0x10000000 >/dev/null
+  adb shell am broadcast -a com.runes.sunrex.RING >/dev/null # implicit: must reach nothing of ours (receiver not exported)
+  # Launcher activity: garbage action/data/extras, huge extra, odd flags; it reads no intent data.
+  adb shell am start -n $a -a fuzz.GARBAGE -d 'sunrex://x?y=%00' --es alarm drop --ei id -5 >/dev/null
+  adb shell am start -n $a --es big "$big" >/dev/null
+  adb shell am start -n $a -a android.intent.action.VIEW -t image/png -f 0x00008000 >/dev/null # clear task
+  adb shell am start -n $a -a android.intent.action.SEND --eu android.intent.extra.STREAM content://fuzz/x >/dev/null
+  sleep 3; home
+  check "fuzz: process never died" sh -c "[ \"\$(adb shell pidof $P | tr -d '\r')\" = '$pid0' ]"
+  check "fuzz: no crash in logcat" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
+  check "fuzz: no ANR" sh -c "! adb logcat -d | grep -q 'ANR in $P'"
+  evlog | tail -n +"$((n0 + 1))" > fuzz-new.txt; cp fuzz-new.txt shots/ 2>/dev/null || true
+  check "fuzz: 6 receiver intents logged as ignored" sh -c "[ \$(grep -c 'ignored unexpected broadcast' fuzz-new.txt) -eq 6 ]"
+  check "fuzz: nothing else happened (no ring, no reschedule, no alarm change)" sh -c "! grep -v 'ignored unexpected broadcast' fuzz-new.txt | grep -q ."
+  check "fuzz: not ringing" quiet
+  # The alarm itself still rings on time, untouched.
+  set_clock 1059 40; screen_off
+  check "fuzz: the armed alarm still rings" wait_for 60 ringing
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+  check "fuzz: mission screen on top" wait_for 20 ring_screen_top
+  check "fuzz: mission solved" solve_rest
+  check "fuzz: quiet after the mission" wait_for 10 quiet
+  hook CLEAR
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want perms && scenario_perms
 want tz && scenario_tz
@@ -1039,6 +1077,7 @@ want doze && scenario_doze
 want monkey && scenario_monkey
 want screenoff && scenario_screenoff
 want escape && scenario_escape
+want fuzz && scenario_fuzz
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs

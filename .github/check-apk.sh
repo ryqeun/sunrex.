@@ -25,4 +25,12 @@ fi
 for p in $perms; do
   echo "$allowed" | grep -qx "$p" || { echo "::error::Unapproved permission: $p"; fail=1; }
 done
+# CORE-36: the adb test hooks (E2eHooks: add/clear alarms, inject crashes) exist only in the CI e2e builds, never in
+# an APK a person installs: neither the receiver in the manifest nor its action strings in the code.
+if "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q 'E2eHooks'; then
+  echo "::error::E2eHooks receiver found in the manifest of $APK"; fail=1
+fi
+if unzip -p "$APK" 'classes*.dex' | grep -aq 'com\.runes\.sunrex\.e2e\.'; then
+  echo "::error::e2e hook actions found in the code of $APK"; fail=1
+fi
 exit $fail
