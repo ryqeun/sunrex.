@@ -58,6 +58,14 @@ class E2eHooks : BroadcastReceiver() {
                         E2eLeaks.dumpHeap()
                     }
 
+                    // CORE-33 faults: the ringing channel deleted (the next ring must re-create it), and an uncaught
+                    // exception on the main thread while the mission is up (what a crash in the mission screen does).
+                    "com.runes.sunrex.e2e.DELETE_CHANNEL" ->
+                        c.getSystemService(android.app.NotificationManager::class.java).deleteNotificationChannel(RingService.CHANNEL_ID)
+
+                    "com.runes.sunrex.e2e.CRASH_MAIN" ->
+                        android.os.Handler(android.os.Looper.getMainLooper()).post { throw IllegalStateException("e2e: injected crash on the main thread") }
+
                     // Stops whatever rings without touching the alarms (soak: a ring caused by the test's own clock jump).
                     "com.runes.sunrex.e2e.STOP" -> stopRinging(c)
 

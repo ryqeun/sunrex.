@@ -383,9 +383,14 @@ scenario_longring() { # manual only (B8): one unsolved 60-min ring; CPU, wake lo
 }
 
 # SCENARIOS (space-separated) runs a subset for quick checks; default "all".
-alarm_vol() { # STREAM_ALARM index on the speaker (dumpsys audio; same format on API 26-37)
-  adb shell dumpsys audio | sed -n '/- STREAM_ALARM:/,/- STREAM_/p' | grep -m1 -oE '\(speaker\): [0-9]+' | grep -oE '[0-9]+$'
+alarm_vol() { # STREAM_ALARM index on the speaker: dumpsys audio (API 34+), else the media / media_session shell command
+  local v
+  v=$(adb shell dumpsys audio | sed -n '/- STREAM_ALARM:/,/- STREAM_/p' | grep -m1 -oE '\(speaker\): [0-9]+' | grep -oE '[0-9]+$')
+  [ -z "$v" ] && v=$(adb shell media volume --stream 4 --get 2>/dev/null | grep -oE 'volume is [0-9]+' | grep -oE '[0-9]+')
+  [ -z "$v" ] && v=$(adb shell cmd media_session volume --stream 4 --get 2>/dev/null | grep -oE 'volume is [0-9]+' | grep -oE '[0-9]+')
+  echo "$v"
 }
+set_alarm_vol() { adb shell media volume --stream 4 --set "$1" >/dev/null 2>&1 || adb shell cmd media_session volume --stream 4 --set "$1" >/dev/null 2>&1; }
 vol_is() { local v; v=$(alarm_vol); log "  alarm volume $v (want $1)"; [ "$v" = "$1" ]; }
 vol_down() { for _ in 1 2 3 4 5 6 7; do adb shell input keyevent KEYCODE_VOLUME_DOWN; done; sleep 1; }
 missed_posted() { adb shell dumpsys notification --noredact | grep "pkg=$P" -A3 | grep -q 'channel=missed'; }
@@ -407,11 +412,17 @@ scenario_escape() { # CORE-32: escape routes + force-stop that only unit tests o
   home; vol_down # row 44: from another screen the alarm volume is put back at once
   check "escape: volume keys after Home -> alarm volume put back" wait_for 6 vol_is "$v0"
   check "escape: volume put back logged" evlog_has "alarm volume lowered to .* while ringing: put back to"
+  set_alarm_vol 1 # also the alarm stream itself, as the volume panel's alarm slider moves it
+  check "escape: alarm stream lowered from Home -> put back" wait_for 6 vol_is "$v0"
+  check "escape: alarm stream put back logged" evlog_has "alarm volume lowered to .* while ringing: put back to"
   check "escape: Home -> still ringing with sound" sound_on
   check "escape: Home -> mission back by itself" wait_for 20 ring_screen_top
   adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3
   check "escape: Recents -> still ringing with sound" sound_on
   check "escape: Recents -> mission back by itself" wait_for 20 ring_screen_top
+  adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 2 # from Recents into another app
+  check "escape: another app -> still ringing with sound" sound_on
+  check "escape: another app -> mission back by itself" wait_for 20 ring_screen_top || ring_diag
   clock_plus 11100 # row 45: +3 h 5 min on the wall clock must not end the 3 h ring cycle (monotonic)
   sleep 25 # the ring cycle is checked every 10 s
   check "escape: clock +3 h mid-ring -> still ringing with sound" sound_on
@@ -507,21 +518,42 @@ scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with t
   else
     note "faults call: emulator console takes 'gsm call'" false
   fi
+  # Row 32: the ringing channel deleted -> re-created at the ring, full-screen alert and mission still come
+  hook DELETE_CHANNEL
+  check "faults channel: ringing channel deleted" sh -c "! adb shell dumpsys notification --noredact | grep \"mId='ringing'\" | grep -q 'mDeleted=false'"
+  fault_ring channel 17
+  check "faults channel: rings" wait_for 60 ringing
+  check "faults channel: sound playing" wait_for 10 sound_on
+  check "faults channel: channel re-created" sh -c "adb shell dumpsys notification --noredact | grep \"mId='ringing'\" | grep -q 'mDeleted=false'"
+  check "faults channel: mission screen by itself (screen off)" wait_for 20 ring_screen_top
+  fault_solve channel
+  # Row 30/16: an uncaught exception on the main thread mid-mission -> crash logged, ring and mission come back
+  fault_ring crash 18
+  check "faults crash: rings" wait_for 60 ringing
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; wait_for 20 ring_screen_top
+  check "faults crash: first sum solved" solve 1
+  hook CRASH_MAIN; sleep 3
+  check "faults crash: crash logged" evlog_has "e2e: injected crash on the main thread"
+  check "faults crash: sound back by itself" wait_for 60 sound_on
+  screen_off
+  check "faults crash: mission back by itself" wait_for 90 ring_screen_top
+  check "faults crash: progress kept" has_text "2/3"
+  fault_solve crash
   # Row 31: prefs file corrupted while armed (process dies, file garbled, alarm comes due) -> still rings
-  fault_ring prefs 17; adb shell "kill -9 \$(pidof $P)" 2>/dev/null; sleep 1
+  fault_ring prefs 19; adb shell "kill -9 \$(pidof $P)" 2>/dev/null; sleep 1
   adb shell "echo '<map><garbage' > /data/user_de/0/$P/shared_prefs/scheduler.xml"
   check "faults prefs: rings with scheduler.xml garbled" wait_for 60 ringing
   check "faults prefs: sound playing" wait_for 10 sound_on
   fault_solve prefs
   # Row 31: database file corrupted while armed -> still rings from the alarm intent; the log says what happened
-  fault_ring db 18; adb shell "kill -9 \$(pidof $P)" 2>/dev/null; sleep 1
+  fault_ring db 20; adb shell "kill -9 \$(pidof $P)" 2>/dev/null; sleep 1
   adb shell "dd if=/dev/urandom of=/data/data/$P/databases/sunrex.db bs=1024 count=4 conv=notrunc" 2>/dev/null
   check "faults db: rings with sunrex.db corrupted" wait_for 60 ringing
   check "faults db: sound playing" wait_for 10 sound_on
-  log "  log after the corruption: $(evlog | awk 'index($0, "at 18:00") {f = 1} f' | head -12 | tr '\n' '|')"
+  log "  log after the corruption: $(evlog | awk 'index($0, "at 20:00") {f = 1} f' | head -12 | tr '\n' '|')"
   fault_solve db
-  check "faults: no crash line in the event log" no_crash_line
-  check "faults: no Sunrex crash in logcat" sh -c "! adb logcat -d -b crash | grep -q '$P'"
+  check "faults: no crash line in the event log but the injected one" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | grep 'CRASH' | grep -qv 'e2e: injected crash'"
+  check "faults: no Sunrex crash in logcat but the injected one" sh -c "! adb logcat -d -b crash | grep -A3 'Process: $P' | grep -E 'Exception|Error' | grep -qv 'e2e: injected crash'"
   hook CLEAR
 }
 

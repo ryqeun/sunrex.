@@ -11,6 +11,8 @@ import com.runes.sunrex.R
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
 import java.time.ZonedDateTime
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Schedules each alarm with setAlarmClock(), plus a backup ring 60 s later. */
 class AlarmScheduler(private val context: Context) {
@@ -163,7 +165,11 @@ class AlarmScheduler(private val context: Context) {
     private var alarmsErasedFlag = false
 
     /** [detectKill] is false after an app update, which may drop alarms legitimately. */
-    suspend fun rescheduleAll(detectKill: Boolean = true, cause: String? = null) {
+    suspend fun rescheduleAll(detectKill: Boolean = true, cause: String? = null) = RESCHEDULE.withLock { rescheduleLocked(detectKill, cause) }
+
+    // CORE-33: app start and a broadcast can re-arm at the same moment (e2e API 37: same ms after a force-stop).
+    // Run one at a time, so a missed alarm is reported and counted once and a force-close is flagged once.
+    private suspend fun rescheduleLocked(detectKill: Boolean, cause: String?) {
         UnsolvedRing.resume(context, cause ?: "app start") // H2: a ring cut off by a reboot or force-stop
         if (!DeviceStorage.isUnlocked(context)) return rearmFromSnapshot()
         applyPendingDisables()
@@ -224,7 +230,21 @@ class AlarmScheduler(private val context: Context) {
     private suspend fun alarmsErased(): Boolean {
         val ids = AppDatabase.get(context).alarmDao().getAll().filter { it.enabled }.map { it.id } +
             listOfNotNull(TEST_ID.takeIf { pendingTest(context) > System.currentTimeMillis() })
-        return ids.any { pending(it, AlarmReceiver.ACTION_RING, 0, "", PendingIntent.FLAG_NO_CREATE) == null }
+        return ids.any { pending(it, AlarmReceiver.ACTION_RING, 0, "", PendingIntent.FLAG_NO_CREATE) == null } ||
+            alarmClockGone()
+    }
+
+    /**
+     * CORE-33 (e2e `escape`, API 26): Android 8 drops a force-stopped app's alarms but keeps its PendingIntents, so
+     * the check above says "armed". Also ask Android what alarm clock it will ring next: if our earliest future
+     * alarm is earlier than that (or there is none), ours is gone. Another app's earlier alarm hides nothing of ours.
+     */
+    private fun alarmClockGone(): Boolean {
+        val now = System.currentTimeMillis()
+        val ours = prefs().all.filterKeys { it.startsWith(AT) }.values.mapNotNull { it as? Long }
+            .filter { it > now + CLOCK_SLACK_MS }.minOrNull() ?: return false
+        val next = alarmManager.nextAlarmClock ?: return true
+        return next.triggerTime > ours
     }
 
     private fun pending(
@@ -253,6 +273,7 @@ class AlarmScheduler(private val context: Context) {
     }
 
     companion object {
+        private val RESCHEDULE = Mutex()
         const val TEST_ID = -1L
         private const val SNOOZE_ID_BASE = -1_000_000L // far below the real (positive) and special (-1, -2) ids
         fun snoozeId(alarmId: Long) = SNOOZE_ID_BASE - alarmId
@@ -272,6 +293,7 @@ class AlarmScheduler(private val context: Context) {
         private const val BOOT_COUNT = "boot_count"
         private const val ARMED_AT = "armed_at" // CORE-27: exit reasons after this belong to the armed alarms
         private const val AT = "at_"
+        private const val CLOCK_SLACK_MS = 5_000L // an alarm this close may be firing right now
         private const val LABEL = "label_"
         private const val SOUND = "sound_"
         private const val SNZ = "snz_"
