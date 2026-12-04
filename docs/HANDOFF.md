@@ -28,13 +28,52 @@ _Last updated 2026-12-04 01:55 UTC (fourth overnight CORE session) by [code]_
   (`gradle/local-sdk.gradle`); it skips lint-vital locally (CI runs it).
 - **Untested:** row 51 (memory limiter); rows 49–50 test mode (`enable`/`throw`) **can't be switched on on the emulator** (no `cmd audio` there), only default Android 17 enforcement is proven: needs a real Android 17 phone;
   G2 soak's time-zone/DST legs (shell `date` prints UTC; the time-zone switch is read from a prop, not proven real).
-- **Owner to do:** delete the artifact `sunrex-upload-key-ENCRYPTED` (run 47174858231) now; merge both branches; Vivo
+- **Owner to do:** ~~delete the key artifact~~ (done by chat 2026-12-04); merge both branches (CORE-10); Vivo
   check below is unchanged from the last note (nothing new in the ring path); I2 Play service account; Firebase
   secrets; delete the two `dependabot/...` branches.
 
 ## Requests to Claude Code (from chat)
 
 _Open:_
+
+### 2026-12-04 [chat] PERMS opened by the owner + CORE-10/11/12 (do in this order)
+
+**Done by chat 2026-12-04 05:43 UTC:** artifact `sunrex-upload-key-ENCRYPTED` (run 47174858231) **deleted**; the run now
+has 0 artifacts. The owner keeps his own encrypted copy. Stop flagging it. `claude/core-night` is not merged to main
+yet (chat merges it). Work on a new branch `claude/perms` from `claude/core-night`.
+
+New chunk **PERMS** (owner's request, active now next to CORE): the app asks for everything itself, knows what's
+allowed, and stops nagging once all is allowed. This is the only UI work allowed; SKIN, MOVES, SHELF stay paused.
+Rules: **no new permissions**; the ring path only *reads* permission state, never changes behaviour; each change
+gets unit tests + an e2e check; run `bash .github/local-ci.sh` before every push.
+
+- [ ] PERMS-1. **Fewer permissions, nothing lost.** For each of the 12 in the manifest write in RELIABILITY.md: why,
+  what breaks without it, and keep/drop. Check at least: `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (Play restricts it;
+  can the settings list `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` do the job without the permission?),
+  `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` vs only `MEDIA_PLAYBACK`, `WAKE_LOCK`, `VIBRATE`, `SCHEDULE_EXACT_ALARM`
+  (maxSdk 32). Drop one only if the full e2e (26/34/37) + `soak` + `resume` stay green without it; update the CI
+  permission allowlist and `docs/PLAY_POLICY.md` / `DATA_SAFETY.md` to match.
+- [ ] PERMS-2. **Ask for everything right after opening.** First launch (and any launch where something is missing)
+  runs one guided flow, one step per missing item, in order of importance: notifications (runtime dialog),
+  full-screen alerts (API 34+), display over other apps, battery optimisation, exact alarms (API 31–32), then the
+  brand steps you can detect (Vivo/Xiaomi/Oppo lock-screen / pop-up / autostart). Each step: one short line why +
+  one button that opens the exact settings page; when the user comes back, re-check and move to the next step by
+  itself. Skippable, but the skip is remembered and the item stays in the missing list. Reuse FirstRun/SetupGuide.
+- [ ] PERMS-3. **The app knows what's allowed.** One `PermissionState` (single source of truth) that reads the real
+  state of every item above, incl. the Vivo/Xiaomi switches you already read, on every resume and before arming an
+  alarm. Copy log shows one line per item (allowed/missing). Unit tests for each reader.
+- [ ] PERMS-4. **No flags when all is allowed.** Every red banner / "Fix" / warning comes only from `PermissionState`
+  and updates live on return from Settings. All allowed → zero banners anywhere. Unit test the state → banner mapping;
+  e2e: grant all → no banner on any screen; revoke one → exactly that one banner, fix it → gone.
+
+CORE (after PERMS, or while PERMS e2e runs):
+- [ ] CORE-10. **AGP 9.** Merge `claude/core-night` into `core-agp9`, one lean build + full e2e; if green say so in
+  Notes and chat merges both. Then merge it into `claude/perms` so PERMS ships on AGP 9.
+- [ ] CORE-11. Row 51 (Android 17 memory limiter): test what you can on API 37; write the result in RELIABILITY.
+- [ ] CORE-12. Dependabot PRs: build + e2e each group, list the green ones in Notes for chat to merge.
+
+**Before you stop:** tick items with commits and run IDs, update Current state, add a dated [code] note with a
+**Vivo test list** for PERMS (fresh install → the flow → all allowed → no banners; revoke one → banner).
 
 ### 2026-12-04 [chat] REPO IS PUBLIC: CI minutes are free now (CORE only)
 
@@ -80,6 +119,7 @@ Standard `ubuntu-latest` runners only (larger runners are billed even on public 
   `create-key` still refuses when `UPLOAD_KEYSTORE_B64` exists and now also refuses on a public repo. **Found:** the
   encrypted key zip from run 47174858231 (made 18:32 UTC Dec 3, before the flip) **is still downloadable by anyone until
   2026-12-04 18:32 UTC**; I wasn't allowed to delete it from here. Owner was pinged to delete it (Notes).
+  → **Deleted by chat 2026-12-04 05:43 UTC.**
 - Paused chunks stay paused (SKIN, MOVES, SHELF). Same stop rules: no new permissions, no secrets in commits.
 
 ### 2026-12-03 [chat] CHUNKS: every task now belongs to one named chunk (owner's rule)
@@ -701,6 +741,8 @@ _Open:_
 
 ## Decisions log
 
+- 2026-12-04 [chat] Owner opened chunk PERMS: ask for all permissions in one flow at first open, know what's allowed,
+  no flags when all allowed, fewer permissions if nothing is lost. Key artifact deleted.
 - 2026-12-04 [chat] Repo made public (free CI); upload key created while private. Run all the waiting tests now.
 - 2026-12-03 [chat] Owner: work is split into named chunks: CORE (technical), SKIN (UI/design), MOVES (features/missions),
   SHELF (store/launch). Only CORE for now; the rest is paused.
@@ -718,4 +760,5 @@ _Open:_
 
 ## Done
 
+- 2026-12-04 [chat] Deleted the public upload-key artifact (run 47174858231).
 - 2026-12-03 [chat] Created this file.
