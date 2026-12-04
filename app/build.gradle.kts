@@ -2,7 +2,6 @@ import java.time.Duration
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
@@ -69,9 +68,13 @@ android {
         }
     }
 
+    // CORE-8: AGP 9's built-in Kotlin compiles .kt only from the kotlin source dirs; an extra java.srcDir no longer
+    // reaches the Kotlin compiler (E2eHooks went missing from both e2e APKs, run 47190465626). Declare both.
     sourceSets {
         getByName("e2e").java.srcDir("src/e2eShared/java")
+        getByName("e2e").kotlin.srcDir("src/e2eShared/java")
         getByName("e2eRelease").java.srcDir("src/e2eShared/java")
+        getByName("e2eRelease").kotlin.srcDir("src/e2eShared/java")
     }
 
     buildFeatures { compose = true }
@@ -91,8 +94,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
 }
+
+// C5: AGP 9 built-in Kotlin (no kotlin-android plugin).
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 // D2: line coverage of the alarm and data code from the unit tests. CI fails below the floor; raise it, never lower it.
 kover {
