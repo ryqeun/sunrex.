@@ -60,6 +60,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 05:45 [code] claimed CORE-41 + CORE-34 (session 05:37). Full e2e 47440259366 (`98b1d39`): escape's 3 known checks red as expected, **plus a new red: API 34 upgrade "published app armed the alarm"** (Save tapped, editor stayed open: test-driver issue, fixing in the test now, FLAKES row).
 - 04:42 [code] session 03:37 stops. Full sharded e2e (all, 26/34/37) on `98b1d39` dispatched: **47440259366** (expect only escape's 3 known checks red). Ticked **CORE-37, 40, 42**. **CORE-33**: API 26 crash mid-ring fixed (`b2187d9`, faults 47436662700: crash case green on 26/34/37; 34 0 FAIL), rest of 33 open (list in its line). **CORE-36** e2e `fuzz` green on all APIs (47437211111), open: second test APK. Escape's 3 checks still wait for chat (no merge). Free: 34, 35, 38, 39, 41, 43.
 - 04:22 [code] claimed CORE-40 (session 03:37). CORE-33 crash fix `b2187d9`, faults e2e 47436662700 running; CORE-36 fuzz e2e 47437211111 running.
 - 04:05 [code] claimed CORE-36 (session 03:37). CORE-37 workflow green (47433752960), tick at session end.
