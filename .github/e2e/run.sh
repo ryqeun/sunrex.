@@ -474,7 +474,10 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
   check "counters: 21 due, 21 on time, 0 late, 0 missed" sh -c "echo '$s' | grep -q '^21 21 0 0 '"
   check "counters: 21 screens shown, 0 blocked" sh -c "echo '$s' | grep -q ' 21 0$'"
   adb shell cat /data/user_de/0/$P/files/events.log | grep -n -B4 -A1 MISSED | head -30 # shown when the check below fails
-  check "no MISSED in the log" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | tail -n +$((${skip_log:-0} + 1)) | grep -q MISSED"
+  # Day 3's reboot runs on the host's December clock; putting 2027 back makes the app report those December times as
+  # missed "because the clock changed" (right for a real clock jump; run 47301631815). Only those lines are excused.
+  local boot_jump='^03-12 05:0[0-2]:[0-9]{2} MISSED #[0-9]+ at [^:]+:[0-9]{2}( [AP]M)?: the clock or time zone changed'
+  check "no MISSED in the log (day 3 boot-clock lines excused)" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | tail -n +$((${skip_log:-0} + 1)) | grep MISSED | grep -qvE '$boot_jump'"
   [ "$FAILS" -gt 0 ] && { log "  event log tail:"; adb shell cat /data/user_de/0/$P/files/events.log | tail -80 | sed 's/^/    /'; }
   set_tz UTC; hook CLEAR
 }
