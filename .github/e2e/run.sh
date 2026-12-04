@@ -439,6 +439,92 @@ scenario_escape() { # CORE-32: escape routes + force-stop that only unit tests o
   hook CLEAR
 }
 
+fault_ring() { # fault_ring NAME HOUR [hook args]: alarm at HOUR:00, clock to 20 s before, screen off
+  hook ADD --ei hour "$2" --ei minute 0 --es label "$1" "${@:3}"; set_clock "$(printf %02d $(($2 - 1)))59" 40; screen_off
+}
+fault_solve() { # fault_solve NAME: mission up, solved, quiet, nothing left armed
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+  check "faults $1: mission screen on top" wait_for 20 ring_screen_top
+  check "faults $1: mission solved" solve_rest
+  check "faults $1: quiet" wait_for 10 quiet
+  hook CLEAR
+}
+since() { evlog | awk -v k="$1" '$0 ~ k {b = ""; f = 1} f {b = b $0 "\n"} END {printf "%s", b}'; } # log from the LAST line matching $1
+log_since_has() { since "$1" | grep -q "$2"; } # log_since_has MARK REGEX: REGEX logged since the last MARK line
+scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with the documented fallback, mission solvable, log explains it
+  log "== CORE-33: faults: sound gone/unreadable, volume at minimum, DND, incoming call, prefs and database corrupted =="
+  open_app; hook CLEAR; home
+  # Row 20: the chosen ringtone is gone (MediaStore entry deleted) -> built-in beeps, logged
+  local gone=content://media/external/audio/media/987654321
+  fault_ring gone 11 --es sound "$gone"
+  check "faults gone: rings" wait_for 60 ringing
+  check "faults gone: sound playing (built-in fallback)" wait_for 10 sound_on
+  check "faults gone: log names the failed sound" log_since_has "added #.* at 11:00" "sound '$gone' failed"
+  check "faults gone: log says built-in plays" log_since_has "added #.* at 11:00" "sound playing: builtin:beeps"
+  fault_solve gone
+  # Row 20: unreadable file (no permission to it) -> built-in beeps
+  adb shell "echo junk > /data/local/tmp/sunrex-unreadable.mp3; chmod 600 /data/local/tmp/sunrex-unreadable.mp3"
+  fault_ring unreadable 12 --es sound file:///data/local/tmp/sunrex-unreadable.mp3
+  check "faults unreadable: rings" wait_for 60 ringing
+  check "faults unreadable: sound playing (built-in fallback)" wait_for 10 sound_on
+  check "faults unreadable: log says built-in plays" log_since_has "added #.* at 12:00" "sound playing: builtin:beeps"
+  fault_solve unreadable
+  # Row 18: alarm volume at its minimum -> raised to max while ringing, restored after
+  adb shell media volume --stream 4 --set 0 >/dev/null 2>&1 || adb shell cmd media_session volume --stream 4 --set 0 >/dev/null 2>&1
+  local vmin; vmin=$(alarm_vol); log "  alarm volume before the ring: $vmin"
+  fault_ring volume 13
+  check "faults volume: rings" wait_for 60 ringing
+  check "faults volume: sound playing" wait_for 10 sound_on
+  check "faults volume: raise logged" log_since_has "added #.* at 13:00" "alarm volume was .*, raised to"
+  check "faults volume: alarm volume above the minimum while ringing" sh -c "[ \"\$(adb shell dumpsys audio | sed -n '/- STREAM_ALARM:/,/- STREAM_/p' | grep -m1 -oE '\(speaker\): [0-9]+' | grep -oE '[0-9]+\$')\" -gt '${vmin:-99}' ]"
+  fault_solve volume
+  check "faults volume: restored after the ring" wait_for 6 vol_is "$vmin"
+  # Row 19: DND priority (alarms allowed by default) rings with sound; total silence still rings (screen, mission) and is logged
+  if adb shell cmd notification set_dnd priority 2>&1 | grep -qiE 'unknown|error|usage'; then
+    note "faults dnd: 'cmd notification set_dnd' exists on API $API" false
+  else
+    fault_ring dndpriority 14
+    check "faults dnd priority: rings" wait_for 60 ringing
+    check "faults dnd priority: sound playing" wait_for 10 sound_on
+    check "faults dnd priority: mode logged" log_since_has "added #.* at 14:00" "Do Not Disturb priority"
+    fault_solve "dnd priority"
+    adb shell cmd notification set_dnd none >/dev/null 2>&1 # "none" = total silence (filter NONE)
+    fault_ring dndnone 15
+    check "faults dnd total silence: rings (service, vibration, screen)" wait_for 60 ringing
+    check "faults dnd total silence: logged as a warning" log_since_has "added #.* at 15:00" "TOTAL SILENCE"
+    fault_solve "dnd total silence"
+    adb shell cmd notification set_dnd off >/dev/null 2>&1
+  fi
+  # Row 35: a phone call when the alarm fires -> quiet with vibration during the call, full sound after it
+  if adb emu gsm call 5551234 >/dev/null 2>&1; then
+    sleep 5
+    fault_ring call 16
+    check "faults call: rings during the call" wait_for 60 ringing
+    check "faults call: quiet mode logged" wait_for 10 log_since_has "added #.* at 16:00" "in a call: alarm plays quietly"
+    adb emu gsm cancel 5551234 >/dev/null 2>&1; sleep 5
+    check "faults call: sound playing after the call" wait_for 15 sound_on
+    fault_solve call
+  else
+    note "faults call: emulator console takes 'gsm call'" false
+  fi
+  # Row 31: prefs file corrupted while armed (process dies, file garbled, alarm comes due) -> still rings
+  fault_ring prefs 17; adb shell "kill -9 \$(pidof $P)" 2>/dev/null; sleep 1
+  adb shell "echo '<map><garbage' > /data/user_de/0/$P/shared_prefs/scheduler.xml"
+  check "faults prefs: rings with scheduler.xml garbled" wait_for 60 ringing
+  check "faults prefs: sound playing" wait_for 10 sound_on
+  fault_solve prefs
+  # Row 31: database file corrupted while armed -> still rings from the alarm intent; the log says what happened
+  fault_ring db 18; adb shell "kill -9 \$(pidof $P)" 2>/dev/null; sleep 1
+  adb shell "dd if=/dev/urandom of=/data/data/$P/databases/sunrex.db bs=1024 count=4 conv=notrunc" 2>/dev/null
+  check "faults db: rings with sunrex.db corrupted" wait_for 60 ringing
+  check "faults db: sound playing" wait_for 10 sound_on
+  log "  log after the corruption: $(evlog | awk 'index($0, "at 18:00") {f = 1} f' | head -12 | tr '\n' '|')"
+  fault_solve db
+  check "faults: no crash line in the event log" no_crash_line
+  check "faults: no Sunrex crash in logcat" sh -c "! adb logcat -d -b crash | grep -q '$P'"
+  hook CLEAR
+}
+
 set_tz() { # G2: change the time zone like Settings does (alarm service), fall back to prop + broadcast
   adb shell service call alarm 3 s16 "$1" >/dev/null 2>&1; sleep 2
   if [ "$(adb shell getprop persist.sys.timezone | tr -d '\r')" != "$1" ]; then
@@ -904,6 +990,7 @@ want escape && scenario_escape
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+[[ " ${SCENARIOS:-} " == *" faults "* ]] && scenario_faults     # not yet in "all": CORE-33 (~12 min)
 [[ " ${SCENARIOS:-} " == *" user2 "* ]] && scenario_user2       # never part of "all": CORE-21 probe
 [[ " ${SCENARIOS:-} " == *" chaos "* ]] && scenario_chaos       # never part of "all": 30 min (CORE-19)
 [[ " ${SCENARIOS:-} " == *" instr "* ]] && scenario_instr       # never part of "all": CORE-15 real-phone tests

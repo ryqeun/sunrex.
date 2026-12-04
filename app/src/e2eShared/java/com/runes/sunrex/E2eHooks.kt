@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
  * CI-only adb hook (e2e and e2eRelease build types, never in the shipped APKs). Examples:
  *   am broadcast -n com.runes.sunrex/.E2eHooks -a com.runes.sunrex.e2e.ADD --ei inMinutes 2
  *   am broadcast -n com.runes.sunrex/.E2eHooks -a com.runes.sunrex.e2e.ADD --ei hour 7 --ei minute 10 --ei days 127 --ei snooze 1
+ *   am broadcast -n com.runes.sunrex/.E2eHooks -a com.runes.sunrex.e2e.ADD --ei inMinutes 2 --es sound content://media/external/audio/media/999999
  */
 class E2eHooks : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
@@ -44,6 +45,7 @@ class E2eHooks : BroadcastReceiver() {
                             minute = minute,
                             days = i.getIntExtra("days", 0),
                             label = i.getStringExtra("label") ?: "e2e",
+                            sound = i.getStringExtra("sound") ?: Alarm(hour = 0, minute = 0).sound, // CORE-33: a gone/unreadable ringtone URI
                             snoozeCount = i.getIntExtra("snooze", 0),
                             snoozeMinutes = i.getIntExtra("snoozeMin", 5)
                         )

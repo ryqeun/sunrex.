@@ -18,7 +18,7 @@ ALL = ["upgrade", "perms", "tz", "flow", "overlay", "two", "doze", "monkey", "sc
 WEIGHT = {"upgrade": 1.1, "perms": 1.4, "tz": 10.0, "flow": 2.8, "overlay": 0.9, "two": 3.7, "doze": 2.4,
           "monkey": 6.7, "screenoff": 4.2, "escape": 3.5, "resume": 4.3, "reboot": 4.5, "extras": 2.7}
 # Long manual/weekly scenarios: never share an emulator (each is its own measurement).
-SOLO = {"chaos", "soak", "longring", "idle", "user2", "instr", "memlimit"}
+SOLO = {"chaos", "soak", "longring", "idle", "user2", "instr", "memlimit", "faults"}
 TARGET = 10.0  # minutes of scenarios per shard (plus ~2 min emulator start)
 
 
