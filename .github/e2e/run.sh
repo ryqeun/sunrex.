@@ -473,6 +473,7 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
   fi
   check "counters: 21 due, 21 on time, 0 late, 0 missed" sh -c "echo '$s' | grep -q '^21 21 0 0 '"
   check "counters: 21 screens shown, 0 blocked" sh -c "echo '$s' | grep -q ' 21 0$'"
+  adb shell cat /data/user_de/0/$P/files/events.log | grep -n -B4 -A1 MISSED | head -30 # shown when the check below fails
   check "no MISSED in the log" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | tail -n +$((${skip_log:-0} + 1)) | grep -q MISSED"
   [ "$FAILS" -gt 0 ] && { log "  event log tail:"; adb shell cat /data/user_de/0/$P/files/events.log | tail -80 | sed 's/^/    /'; }
   set_tz UTC; hook CLEAR
