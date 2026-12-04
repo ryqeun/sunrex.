@@ -813,6 +813,12 @@ scenario_user2() { # CORE-21, manual only (API 35+): Sunrex in a private space (
   fi
   log "  user $u log tail: $(u_evlog "$u" | tail -6 | tr '\n' '|')"
   check "user2: missed alarm reported once the space runs again (boot broadcast or app start)" u_missed "$u"
+  # CORE-27: a locked space is not a force-close: logged as such, no force-closed flag/banner, the missed notice stays
+  check "user2: locked space logged ('exit: space locked')" sh -c "adb shell cat /data/user_de/$u/$P/files/events.log | grep -q 'exit: space locked'"
+  check "user2: no force-closed flag for a locked space" sh -c "! adb shell cat /data/user_de/$u/$P/files/events.log | grep -q 'ERASED'"
+  adb shell am start --user "$u" -W -n $P/$C.MainActivity >/dev/null 2>&1; sleep 4
+  check "user2: no force-closed banner on screen" no_text "force-closed Sunrex"
+  shot "user2-after-lock"
   log "  missed notification in user $u: $(adb shell dumpsys notification --noredact 2>/dev/null | grep -A2 "pkg=$P" | grep -iE 'userId=$u|missed' | head -3 | tr -d '\r' | tr '\n' '|')"
   adb shell pm remove-user "$u" >/dev/null 2>&1
 }

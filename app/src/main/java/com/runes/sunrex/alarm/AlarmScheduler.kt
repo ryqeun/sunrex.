@@ -167,8 +167,12 @@ class AlarmScheduler(private val context: Context) {
         UnsolvedRing.resume(context, cause ?: "app start") // H2: a ring cut off by a reboot or force-stop
         if (!DeviceStorage.isUnlocked(context)) return rearmFromSnapshot()
         applyPendingDisables()
-        // Alarms gone without a reboot since we set them = the phone force-stopped Sunrex.
-        alarmsErasedFlag = detectKill && alarmsErased() && bootCount() == prefs().getInt(BOOT_COUNT, -1)
+        // Alarms gone without a reboot since we set them = the phone force-stopped Sunrex,
+        // unless Android stopped our private space / profile (CORE-27: no force-closed banner then).
+        val erased = detectKill && alarmsErased() && bootCount() == prefs().getInt(BOOT_COUNT, -1)
+        val spaceLocked = erased && SpaceLock.detect(context, prefs().getLong(ARMED_AT, 0))
+        alarmsErasedFlag = erased && !spaceLocked
+        if (spaceLocked) EventLog.add(context, "exit: space locked")
         reportMissed(cause)
         if (alarmsErasedFlag) {
             EventLog.add(context, "alarms were ERASED without a reboot: the phone force-stopped Sunrex")
@@ -203,7 +207,7 @@ class AlarmScheduler(private val context: Context) {
             EventLog.add(context, "scheduled #$id for $time")
             prefs().edit().putLong("$AT$id", at).putString("$LABEL$id", label).putString("$SOUND$id", sound)
                 .putString("$SNZ$id", snooze.encode()).apply()
-            if (rememberBoot) prefs().edit().putInt(BOOT_COUNT, bootCount()).apply()
+            if (rememberBoot) prefs().edit().putInt(BOOT_COUNT, bootCount()).putLong(ARMED_AT, System.currentTimeMillis()).apply()
         } catch (e: SecurityException) {
             // Exact-alarm permission revoked (Android 12). Settings screen shows the fix.
             Log.e("Sunrex", "Cannot schedule exact alarm", e)
@@ -266,6 +270,7 @@ class AlarmScheduler(private val context: Context) {
         private const val PREFS = "scheduler"
         private const val TEST_AT = "test_at"
         private const val BOOT_COUNT = "boot_count"
+        private const val ARMED_AT = "armed_at" // CORE-27: exit reasons after this belong to the armed alarms
         private const val AT = "at_"
         private const val LABEL = "label_"
         private const val SOUND = "sound_"
