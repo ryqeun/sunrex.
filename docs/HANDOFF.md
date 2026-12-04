@@ -15,31 +15,74 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-03 (overnight CORE run) by [code]_
+_Last updated 2026-12-04 01:55 UTC (fourth overnight CORE session) by [code]_
 
-- **Main** = Milestones 1–5 + Z + D (chat merged D). Nothing new on main from this session (it may not push to main).
-- **Branch `claude/overnight-run-core-sgb91k`** = main + CORE-1, CORE-2, CORE-4, CORE-5 docs. Green: local CI (lint,
-  checks, 97 unit tests, R8 release APK, check-apk, play-check) and e2e `resume` on API 34 (run 47165512374, 12/12).
-  **Not built by `android.yml`** (minutes): its app change is one log line (CORE-2), covered by local CI + that e2e.
-  Merge it to main when convenient; the main build then publishes a new `sunrex.apk`.
-- **Branch `core-agp9`** = CORE-3 (AGP 9.5.3 / Gradle 9.6.0 / Kotlin 2.4.21 / KSP2 / Room 2.8.5). Green **locally
-  only** (all lean + `full` targets). **CI pending; never merge without a full e2e** (all scenarios, API 26/34/37).
-- **Actions ledger, December 2026: 1,994 min** (`python3 .github/minutes.py`). ~6 left: **no more runs in December**
-  until the repo is public (then free). Use the local loop: `bash .github/local-ci.sh setup` once, then
-  `bash .github/local-ci.sh` (~1.5 min).
-- **Untested:** Android 17 background-audio hardening on the ring after boot (RELIABILITY rows 49–51: e2e with
-  `cmd audio set-enable-hardening enable` on API 37); AGP 9 in CI and e2e.
-- **Ready to go public** (P1–P3 below). Before flipping: run Play `create-key` while still private (P2 note).
-- **On 1 January 2027 / once public:** uncomment the schedules in `e2e.yml` and `testlab.yml`; delete the two
-  `open-pull-requests-limit` lines in `dependabot.yml`; run G2 (`soak`), I4 (`idle`), the 60-min long ring, a full
-  e2e (incl. `extras`) on main, a full e2e on `core-agp9`, and rows 49–51; one `full=true` build.
-- **Owner to do:** merge `claude/overnight-run-core-sgb91k`; Vivo test below; O3 key (while private); I2 Play service
-  account; Firebase secrets; delete the two `dependabot/...` branches; optional: add `bash .github/local-ci.sh setup`
-  to the cloud environment's setup script so each session starts with the SDK ready.
+- **Main** = Milestones 1–5 + Z + D + CORE-1…5. Repo is public: standard runners free, minutes no longer tracked.
+- **Branch `claude/core-night`** = main + CORE-6 (schedules, Dependabot), CORE-7 e2e fixes and the Android 17
+  `hardening` input, CORE-9 (`create-key` refuses on a public repo), docs. **No app code change.** Merge it first:
+  schedules only run from main. Full e2e, soak, idle, longring and hardening all green on it (run IDs in CORE-7).
+- **Branch `core-agp9`** = AGP 9.5.3 stack + `claude/core-night` (merged again 2026-12-04, `d0d4835`) + the e2e
+  source-set fix. Full e2e same as main on 26/34/37, `full=true` build green, lean build 47233965676 green after the
+  re-merge. **Ready to merge** after `claude/core-night`.
+- **Local CI** (`bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`) works again after a fix
+  (`gradle/local-sdk.gradle`); it skips lint-vital locally (CI runs it).
+- **Untested:** row 51 (memory limiter); rows 49–50 test mode (`enable`/`throw`) **can't be switched on on the emulator** (no `cmd audio` there), only default Android 17 enforcement is proven: needs a real Android 17 phone;
+  G2 soak's time-zone/DST legs (shell `date` prints UTC; the time-zone switch is read from a prop, not proven real).
+- **Owner to do:** ~~delete the key artifact~~ (done by chat 2026-12-04); merge both branches (CORE-10); Vivo
+  check below is unchanged from the last note (nothing new in the ring path); I2 Play service account; Firebase
+  secrets; delete the two `dependabot/...` branches.
 
 ## Requests to Claude Code (from chat)
 
 _Open:_
+
+### 2026-12-04 [chat] PERMS opened by the owner + CORE-10…13 (do in this order)
+
+**Done by chat 2026-12-04 05:43 UTC:** artifact `sunrex-upload-key-ENCRYPTED` (run 47174858231) **deleted**; the run now
+has 0 artifacts. The owner keeps his own encrypted copy. Stop flagging it. `claude/core-night` is not merged to main
+yet (chat merges it). Work on a new branch `claude/perms` from `claude/core-night`.
+
+New chunk **PERMS** (owner's request, active now next to CORE): the app asks for everything itself, knows what's
+allowed, and stops nagging once all is allowed. This is the only UI work allowed; SKIN, MOVES, SHELF stay paused.
+Rules: **no new permissions**; the ring path only *reads* permission state, never changes behaviour; each change
+gets unit tests + an e2e check; run `bash .github/local-ci.sh` before every push.
+
+- [ ] PERMS-1. **Fewer permissions, nothing lost.** For each of the 12 in the manifest write in RELIABILITY.md: why,
+  what breaks without it, and keep/drop. Check at least: `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (Play restricts it;
+  can the settings list `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` do the job without the permission?),
+  `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` vs only `MEDIA_PLAYBACK`, `WAKE_LOCK`, `VIBRATE`, `SCHEDULE_EXACT_ALARM`
+  (maxSdk 32). Drop one only if the full e2e (26/34/37) + `soak` + `resume` stay green without it; update the CI
+  permission allowlist and `docs/PLAY_POLICY.md` / `DATA_SAFETY.md` to match.
+- [ ] PERMS-2. **Ask for everything right after opening.** First launch (and any launch where something is missing)
+  runs one guided flow, one step per missing item, in order of importance: notifications (runtime dialog),
+  full-screen alerts (API 34+), display over other apps, battery optimisation, exact alarms (API 31–32), then the
+  brand steps you can detect (Vivo/Xiaomi/Oppo lock-screen / pop-up / autostart). Each step: one short line why +
+  one button that opens the exact settings page; when the user comes back, re-check and move to the next step by
+  itself. Skippable, but the skip is remembered and the item stays in the missing list. Reuse FirstRun/SetupGuide.
+- [ ] PERMS-3. **The app knows what's allowed.** One `PermissionState` (single source of truth) that reads the real
+  state of every item above, incl. the Vivo/Xiaomi switches you already read, on every resume and before arming an
+  alarm. Copy log shows one line per item (allowed/missing). Unit tests for each reader.
+- [ ] PERMS-4. **No flags when all is allowed.** Every red banner / "Fix" / warning comes only from `PermissionState`
+  and updates live on return from Settings. All allowed → zero banners anywhere. Unit test the state → banner mapping;
+  e2e: grant all → no banner on any screen; revoke one → exactly that one banner, fix it → gone.
+
+CORE (after PERMS, or while PERMS e2e runs):
+- [ ] CORE-10. **AGP 9.** Merge `claude/core-night` into `core-agp9`, one lean build + full e2e; if green say so in
+  Notes and chat merges both. Then merge it into `claude/perms` so PERMS ships on AGP 9.
+- [ ] CORE-11. Row 51 (Android 17 memory limiter): test what you can on API 37; write the result in RELIABILITY.
+- [ ] CORE-12. Dependabot PRs: build + e2e each group, list the green ones in Notes for chat to merge.
+- [ ] CORE-13. **Real phones via BrowserStack** (owner connected the BrowserStack connector on 2026-12-04). If your
+  session has `mcp__BrowserStack__*` tools, use App Automate / App Live: run the ring-path checks (screen-off ring →
+  mission shows by itself, reboot mid-ring, force-stop mid-ring) on a **real Vivo** (newest Android on offer), a
+  Samsung and a Xiaomi, and the rows 49–50 audio-hardening test on any real **Android 17** phone if they have one.
+  Build the Espresso app + test APKs as a CI artifact (`sunrex-browserstack-*`) so chat can also start runs.
+  If the tools aren't in your session, say so in Notes; chat will run them from chat with the same APKs.
+  **Limit rule:** BrowserStack is a free trial with few minutes. Spend them only on these checks, smallest set first
+  (Vivo screen-off ring first). The moment a call says minutes/trial/quota/plan limit, **stop using it**, write
+  "**BROWSERSTACK LIMIT HIT**" + what was left untested at the top of your Notes entry, and carry on with the rest.
+
+**Before you stop:** tick items with commits and run IDs, update Current state, add a dated [code] note with a
+**Vivo test list** for PERMS (fresh install → the flow → all allowed → no banners; revoke one → banner).
 
 ### 2026-12-04 [chat] REPO IS PUBLIC: CI minutes are free now (CORE only)
 
@@ -47,17 +90,45 @@ The owner made the repo public on 2026-12-04 01:07 (Dhaka). Upload key done: bot
 `sunrex-play.aab` built at 00:53. Chat merged `claude/overnight-run-core-sgb91k` into main (main build publishes it).
 Standard `ubuntu-latest` runners only (larger runners are billed even on public repos). Stop tracking minutes.
 
-- [ ] CORE-6. **Turn the January list on now:** uncomment the schedules in `e2e.yml` and `testlab.yml`; delete the
+- [x] CORE-6. **Turn the January list on now:** uncomment the schedules in `e2e.yml` and `testlab.yml`; delete the
   `open-pull-requests-limit` lines in `dependabot.yml`; mark the minutes ledger as no longer needed (keep the script).
   Branch pushes may build again if that's simpler for you (it's free), but keep `concurrency` cancel-in-progress.
-- [ ] CORE-7. **Run everything that waited:** full e2e on main (all scenarios incl. `extras`, API 26/34/37), G2
+  → `4f2f40c`. e2e nightly + weekly and Test Lab weekly schedules back on (December skip line removed; schedules only
+  fire from main, so they start after the merge). Both Dependabot limit lines gone. `minutes.py` kept, marked not needed
+  while public. Branch pushes still don't build (dispatch is enough; nothing changed there).
+- [x] CORE-7. **Run everything that waited:** full e2e on main (all scenarios incl. `extras`, API 26/34/37), G2
   `soak`, I4 `idle` (write the numbers here), the 60-min `longring`, and rows 49–51 (Android 17 background-audio
   hardening with `cmd audio set-enable-hardening enable` then `throw`, scenarios `resume`, `reboot`, `flow` on API 37).
   Fix anything red, with tests. One `full=true` build on main.
-- [ ] CORE-8. **`core-agp9`:** full e2e on it (all scenarios, API 26/34/37) + one `full=true` build. If all green,
+  → All green; every red was in the e2e scripts, no app change. Runs on `claude/core-night` (= main's app code +
+  e2e/workflow fixes). **Full e2e** 47190436860: API 26 86/0, 34 95/0, 37 95/0 (only the usual NOTEs: deep Doze, S4
+  display woke, a11y). **G2 `soak`** 47210228458: 173 PASS 0 FAIL, counters 21 due / 21 on time / 0 late / 0 missed /
+  21 shown / 0 blocked (two test fixes first: `6e767bb` answer "Still up?" with the screen off like flow, `5379b63`
+  put the 2027 clock back right after the day-3 reboot, the emulator boots on real time). **I4 `idle`** 47204760507
+  (60 min, Doze stepped, 3 alarms armed, standby notification): **0 wakeup alarms, CPU 5 ms total (u 4 ms, s 1 ms), no
+  Sunrex wake lock**, FGS running all hour (fix `b1cedb6`: the check read the uid wrong on API 37 and judged Android's
+  own `deviceidle_maint` wake lock). **`longring`** 47190450435: dim at 2 min, sound to minute 29, pause 32, re-ring 37,
+  pause 42, re-ring 47, pause 62, solved after 60 min; app CPU 1 s over the hour, battery/skin 30 °C. **Rows 49–50**
+  (new `hardening` input, `70aa19b`/`f83b182`): `enable` 47194290302 and `throw` 47194294950, flow + resume + reboot
+  on API 37: 44/0 each, sound on after kill -9, after the boot resume and before first unlock, player `mutedState:none`,
+  no `AudioHardening` line for Sunrex, no crash in `throw`. Caveat: `dumpsys audio` showed `mHardeningOverride=0`
+  after the command, so it's not proven the emulator applied the test mode → checked: it was **not** applied (see the 2026-12-04 second [code] note). Row 51 (memory limiter) **not tested**. **`full=true` on main** 47190470715: green (it republished
+  "latest" from the same main commit, now with `sunrex-debug.apk` too).
+- [x] CORE-8. **`core-agp9`:** full e2e on it (all scenarios, API 26/34/37) + one `full=true` build. If all green,
   say so in Notes; chat merges it. If anything differs from main's results, find out why before merging.
-- [ ] CORE-9. Public-repo hygiene: confirm no workflow uploads anything secret as an artifact; the `create-key`
+  → **Green and same as main.** First e2e (47190465626) was all red: AGP 9's built-in Kotlin no longer compiles .kt
+  from an extra `java.srcDir`, so `E2eHooks` was missing from both e2e APKs (release APK unaffected). Fix `278fe77`
+  (also `kotlin.srcDir`). Then 47202893938: 26 86/0, 34 95/0, 37 one FAIL (monkey: "System appears to have crashed" at
+  event 15603 = the emulator's system, not Sunrex: "no Sunrex crash or ANR in logcat" passed); API 37 re-run
+  47210893643: 95/0. Same PASS counts as main on all three. `full=true` build 47190476216 green. Merge after
+  `claude/core-night`.
+- [x] CORE-9. Public-repo hygiene: confirm no workflow uploads anything secret as an artifact; the `create-key`
   job must keep refusing to run now that `UPLOAD_KEYSTORE_B64` exists.
+  → `9fdc970`. Artifacts: only APKs, e2e screenshots, the Play `.aab` (signed app, not a key) and the create-key zip.
+  `create-key` still refuses when `UPLOAD_KEYSTORE_B64` exists and now also refuses on a public repo. **Found:** the
+  encrypted key zip from run 47174858231 (made 18:32 UTC Dec 3, before the flip) **is still downloadable by anyone until
+  2026-12-04 18:32 UTC**; I wasn't allowed to delete it from here. Owner was pinged to delete it (Notes).
+  → **Deleted by chat 2026-12-04 05:43 UTC.**
 - Paused chunks stay paused (SKIN, MOVES, SHELF). Same stop rules: no new permissions, no secrets in commits.
 
 ### 2026-12-03 [chat] CHUNKS: every task now belongs to one named chunk (owner's rule)
@@ -450,6 +521,51 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 
 _Open:_
 
+- 2026-12-04 [code] **Fourth overnight session: nothing to do in CORE-6…9, branch re-checked.**
+  All four already ticked on `claude/core-night`; main unchanged since the last merge (merge of origin/main = no-op);
+  no run in progress (last: 47233965676, 47232567617, both green). Fresh-container local CI (`setup` + lean run) is
+  **green** again, so the `cac8c8e` fix holds. No new runs started (nothing changed to test). No app code changed,
+  so no Vivo test. **Owner, still urgent:** artifact `sunrex-upload-key-ENCRYPTED` (run 47174858231) was **still
+  public at 01:48 UTC Dec 4** (expires 18:32 UTC): delete it in Actions → that run → Artifacts.
+
+- 2026-12-04 [code] **Third overnight session: nothing left in CORE-6…9; local test loop repaired.**
+  All four were already ticked; nothing was running. `bash .github/local-ci.sh` was broken in a fresh container
+  ("Failed to find target with hash string 'android-37'"): the SDK only ships `platforms;android-37.0`, sdklib names
+  every API 37 platform `android-37.0` (the old copy-to-`android-37` trick no longer registers a target), AGP 8.11
+  asks for `android-37`. Fix `cac8c8e` on `claude/core-night`: `gradle/local-sdk.gradle` sets
+  `compileSdkMinor = 0` for local runs only (CI untouched). With AGP 8.11 + platform 37.0 lint-vital gives a false
+  "MainActivity must extend android.app.Activity" locally, so local CI skips lint-vital (CI runs it; on `core-agp9`
+  local lint-vital is clean). Results: local CI green on both branches (97/97 unit tests), CI lean build on
+  `claude/core-night` 47232567617 green (lint-vital included). `core-agp9` re-merged with `claude/core-night` and
+  pushed; its lean build 47233965676 is green. Tip for sessions: two Gradle versions at once OOM the 8 GB container; kill
+  leftover Kotlin daemons. No app code changed, so no Vivo test. **Owner, still urgent:** the encrypted upload-key
+  artifact (run 47174858231) was still downloadable at 23:48 UTC Dec 3 (expires 18:32 UTC Dec 4): delete it.
+
+- 2026-12-04 [code] **Second overnight session: rows 49–50 test mode is not testable on the emulator.**
+  Three API 37 `flow` + `hardening=enable` runs with probes (47217980003, 47219670465, 47221251376, all 0 FAIL): the
+  emulator's audio service has **no shell commands** (`cmd -l` doesn't list it, even as root; `cmd audio -h` prints
+  nothing), so `set-enable-hardening` did nothing and `mHardeningOverride` stayed 0 in every hardening run, including
+  47194290302/47194294950. Proven: rings unmuted under Android 17's **default** enforcement (flags on). Not proven:
+  the strict test mode. The e2e now prints a WARNING when the mode didn't turn on (no silent pass). RELIABILITY 49–50
+  updated. Next step: a real Android 17 phone (Test Lab, or the owner's Vivo once it gets 17) with
+  `adb shell cmd audio set-enable-hardening enable`. Also: e2e keeps `monkey1/2.txt` in the shots artifact now
+  (`3bb00a7`), and the agp9 API 37 re-run 47210893643 was mine (95/0). Nothing still running. No app code changed,
+  so no Vivo test.
+
+- 2026-12-04 [code] **OVERNIGHT: CORE-6…9 done** (ticks above). No app code changed on `claude/core-night`; every
+  red run was the e2e itself. Highlights:
+  - **Urgent, owner:** the encrypted upload-key zip artifact (run 47174858231) is publicly downloadable until
+    2026-12-04 18:32 UTC. Delete it in Actions → that run → Artifacts (keep your own copy). The zip is AES-256, so
+    exposure only matters if `UPLOAD_KEY_PASSWORD` is weak; if it is weak, ask Play for an upload-key reset.
+  - **I4 numbers:** 60 min idle, 3 alarms armed: 0 wakeups, 5 ms CPU, no wake lock. **G2:** 21/21 on time, screen 21/21.
+    **Long ring:** 1 s app CPU per hour.
+  - **AGP 9:** found and fixed a real break (e2e hook missing from e2e APKs; release APK was fine). Now matches main.
+  - Another overnight session pushed to the same branches at the same time (`3bb00a7`, `37723f6`, merge `27b3fac`);
+    its notes may follow this one.
+  - Still running: none from this session. Failed and fixed: soak 47190441776 + 47200698617, idle 47190446375,
+    agp9 47190465626 + 47202893938 (API 37 monkey, emulator crash).
+  **Vivo test:** nothing in the ring path changed, so no new test. After merging, the main build publishes the same app.
+
 - 2026-12-03 [code] **OVERNIGHT RUN: CORE done (CORE-1…5)**, ticks above. Highlights:
   - **CORE-1:** full lean CI now runs locally in a cloud session in ~1.5 min (unit tests included). CI is only the
     final check from now on.
@@ -634,6 +750,8 @@ _Open:_
 
 ## Decisions log
 
+- 2026-12-04 [chat] Owner opened chunk PERMS: ask for all permissions in one flow at first open, know what's allowed,
+  no flags when all allowed, fewer permissions if nothing is lost. Key artifact deleted.
 - 2026-12-04 [chat] Repo made public (free CI); upload key created while private. Run all the waiting tests now.
 - 2026-12-03 [chat] Owner: work is split into named chunks: CORE (technical), SKIN (UI/design), MOVES (features/missions),
   SHELF (store/launch). Only CORE for now; the rest is paused.
@@ -651,4 +769,5 @@ _Open:_
 
 ## Done
 
+- 2026-12-04 [chat] Deleted the public upload-key artifact (run 47174858231).
 - 2026-12-03 [chat] Created this file.

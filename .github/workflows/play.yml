@@ -4,7 +4,8 @@ name: Google Play upload key and bundle
 # 1. "create-key" (run once by hand): needs secret UPLOAD_KEY_PASSWORD (chosen by the owner, 12+ characters).
 #    Makes upload.jks, and hands it over ONCE as an AES-256 encrypted zip artifact (same password, deleted after
 #    1 day) holding upload.jks + upload.jks.base64.txt. The owner pastes that text as secret UPLOAD_KEYSTORE_B64.
-#    Refuses to run if UPLOAD_KEYSTORE_B64 already exists, so a key can't be replaced by accident.
+#    Refuses to run if UPLOAD_KEYSTORE_B64 already exists, so a key can't be replaced by accident, and while the repo
+#    is public (CORE-9: anyone can download a public repo's artifacts).
 # 2. "bundle" (by hand, and on every push to main once the key secret exists): the Play .aab signed with the upload
 #    key, kept 30 days as an artifact for upload in Play Console. Skips green while the secrets are missing.
 #    I2: on main, with secret PLAY_SA_JSON too, it also goes to Play's INTERNAL track, with tester notes made from the
@@ -32,10 +33,13 @@ jobs:
     env:
       PW: ${{ secrets.UPLOAD_KEY_PASSWORD }}
       EXISTING: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+      PUBLIC: ${{ !github.event.repository.private }}
     steps:
       - name: Checks
         run: |
           [ -n "$EXISTING" ] && { echo "::error::UPLOAD_KEYSTORE_B64 already exists. Not making a second key."; exit 1; }
+          # CORE-9: artifacts of a public repo can be downloaded by anyone; never hand a key out there.
+          [ "$PUBLIC" = true ] && { echo "::error::Repo is public: anyone could download the key artifact. Make it private first."; exit 1; }
           [ "${#PW}" -ge 12 ] || { echo "::error::Set secret UPLOAD_KEY_PASSWORD (12+ characters) first."; exit 1; }
       - name: Make the key (password via env only, never printed)
         run: |

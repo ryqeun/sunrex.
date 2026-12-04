@@ -1,0 +1,13 @@
+// Local cloud-session test loop only (bash .github/local-ci.sh). CI never uses this file.
+// The SDK repository only ships "platforms;android-37.0", and sdklib names that target "android-37.0", but
+// AGP 8.11 asks for "android-37" when compileSdk = 37 ("Failed to find target with hash string 'android-37'").
+// compileSdkMinor = 0 makes AGP ask for "android-37.0", the same API level. CI's runner image has its own
+// android-37 platform and doesn't need this. Skipped on AGP versions without the property.
+allprojects {
+    plugins.withId('com.android.application') {
+        def android = project.extensions.getByName('android')
+        if (android.hasProperty('compileSdkMinor')) {
+            android.compileSdkMinor = 0
+        }
+    }
+}
