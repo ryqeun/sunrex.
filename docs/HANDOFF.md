@@ -42,6 +42,77 @@ _Last updated 2026-12-04 (CORE-14…21 session) by [code]_
 
 _Open:_
 
+### 2026-12-05 [chat] OVERNIGHT 2 (01:37 → ~11:00 Dhaka): CORE-31…44, most of the remaining technical work
+
+Owner is asleep until ~11:00 and wants **most of the technical side done tonight, with no drop in quality**. Five
+scheduled sessions start at 01:37, 03:37, 05:37, 07:37, 09:37 (Dhaka), each fresh, all on branch `claude/perms`.
+CORE only (no new UI text, no new features, no new permissions; SKIN/MOVES/SHELF paused). Same quality bar as
+always: every app change gets a unit test + an e2e check, `bash .github/local-ci.sh` before every push, full sharded
+e2e (all APIs) green before anything goes to main. **Quality gates may only get stricter, never looser**: never
+delete, skip, weaken or `note`-ify a failing check to get green; never raise a timeout or budget to pass. If an item
+can't be done right, leave it open with the reason instead of a half version.
+
+**Coordination (several sessions, one branch):**
+- Start: `git pull`, read the "Night log" below and `gh run list -R ryqeun/sunrex. -L 20`. Don't start a run that
+  duplicates one still in progress; work on another item while it runs.
+- **Claim before work:** add `- HH:MM [code] claimed CORE-xx` to the Night log, commit `[skip ci]`, push. If the push
+  is rejected, pull and pick again. Skip items claimed in the last 2 h that aren't ticked (another session has them);
+  older claims with no commits since are abandoned: take them over and say so.
+- Small commits, push after each green step, so the next session can continue.
+- Stop starting new items ~25 min before the next session's start (and by 10:45 for the last one); finish/push what
+  you have, tick, write the log line.
+
+**Night log** (newest first; one line per claim/finish/handover):
+- 00:20 [chat] overnight 2 scheduled.
+
+**Items, top-down (skip what's ticked):**
+- [ ] CORE-31. **Finish CORE-22…30** first: anything still unticked above (22 landing on main after 22b's full
+  sharded e2e is green and matches the old PASS counts; 30's two Dependabot merges; tick 23–29 with commits + runs).
+- [ ] CORE-32. **Gap audit → `docs/COVERAGE.md`.** One row per `RELIABILITY.md` row and per open/old backlog item
+  (Milestones 4–6 groups A–I, G2, I4, F1 still shown open above: tick them if done, with evidence): which automated
+  check proves it (unit test class, e2e scenario + check name, instr test, realphones step) or "real phone only →
+  VIVO-TEST step N / realphones.yml step". Every row the emulator **can** prove but nothing proves yet becomes a
+  sub-item here; do them in this batch, most ring-critical first.
+- [ ] CORE-33. **Fault injection** (`faults` e2e scenario + unit tests): during or just before a ring: the chosen
+  sound file deleted / unreadable, the notification channel deleted or set to silent by the user, alarm volume 0,
+  DND (priority only / total silence), audio focus held by another app (call, music), Bluetooth/wired output routing
+  (emulator: the audio-route equivalents), Room DB file corrupted or locked, prefs file corrupted, a thrown exception
+  in the mission screen, the ring activity's process killed while the service lives. Each: still rings audibly with
+  the documented fallback, mission solvable, event log explains it. Fix any red in the app with tests.
+- [ ] CORE-34. **Standby and restrictions:** `am set-standby-bucket` rare/restricted, background-restricted
+  (`appops RUN_ANY_IN_BACKGROUND ignore`), exact-alarm permission revoked while armed (API 33+: re-arm path + banner),
+  battery saver "extreme" where available. Rings or reports exactly as RELIABILITY says. Add to e2e `all` if ≤ 5 min.
+- [ ] CORE-35. **Backup / restore and device transfer:** `bmgr` backup → wipe → restore (and the D2D rules on API
+  31+): alarms come back **armed** without opening the app, or the documented behaviour; nothing sensitive in backup.
+  Room migration chain test from every published schema version to now, with data.
+- [ ] CORE-36. **Exported surface fuzz:** the exported receiver and launcher get garbage/oversized/missing extras and
+  intents from `am` and from a second test APK: no crash, no alarm change. E2e hooks verified absent from the
+  release APK (assert in `check-apk.sh`).
+- [ ] CORE-37. **Public-repo safety in CI:** gitleaks (full history once, then every push; fail on a finding, the
+  owner rotates anything real: list it in Notes), OSV-Scanner on Gradle + pip deps (fail on high/critical with a fix
+  available, otherwise note), and SHA-pinned actions check stays green.
+- [ ] CORE-38. **Regression gates so quality can't slide:** release APK size budget (fail if > baseline + 5 %),
+  cold-start median from e2e (fail if > baseline + 20 %), ring latency p95 from the e2e/soak counters, PSS while
+  ringing. Baselines measured tonight on main, stored in `docs/BUDGETS.md`, checked in CI. Only ratchet down.
+- [ ] CORE-39. **Startup speed without behaviour change:** a Baseline Profile (+ Startup Profile) for app start and
+  the ring path, generated on the emulator in CI (Macrobenchmark module, `BaselineProfileRule`), shipped in the
+  release APK. Measure cold start before/after (median of ≥ 10) and ring-screen time-to-display; keep it only if it
+  is faster and every e2e stays green.
+- [ ] CORE-40. **Reproducible release:** build the release APK twice from clean (different paths/times) and compare;
+  fix non-determinism; archive the R8 `mapping.txt` with every published release (asset) so Play crash stacks can
+  be decoded.
+- [ ] CORE-41. **Long tests on every API, in parallel (no longer than one):** soak (G2) on 26, 34, 37 and chaos with
+  3 fresh seeds on 34 and 37, all dispatched at once. Every red is either an app bug (fix + test) or a test bug
+  (fix the test, never loosen it). Record seeds + counters.
+- [ ] CORE-42. **Flake ledger:** for every e2e check that failed tonight and passed on re-run, a row in
+  `docs/FLAKES.md` (check, API, seed/run, cause). Fix the cause of each; a flaky check is a bug, never auto-retried
+  to green.
+- [ ] CORE-43. **Mutation ≥ 90 %** on the ring/scheduling classes (and add `AlarmScheduler` instance methods,
+  `BootReceiver`/re-arm logic, `PermissionState` to the pitest set); survivors left must be shown equivalent in Notes.
+- [ ] CORE-44. **Final for the morning:** merge to main only when the full sharded e2e on the exact commit is green
+  (publishes "latest"); Current state rewritten; one [code] note for chat: done / still running (run IDs) / failed
+  and why / VIVO-TEST.md updated if the ring path changed / owner list = only what no Claude can do.
+
 ### 2026-12-04 [chat] CORE-22…30: make every manual step plug-and-play (~2–3 h, in this order)
 
 Owner read the CORE-14…21 notes. He'll add the secrets, do the Vivo test and decide the two UI questions **later**.
