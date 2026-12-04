@@ -15,22 +15,27 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-04 01:55 UTC (fourth overnight CORE session) by [code]_
+_Last updated 2026-12-04 10:05 UTC (PERMS + CORE-10…12 session) by [code]_
 
 - **Main** = Milestones 1–5 + Z + D + CORE-1…5. Repo is public: standard runners free, minutes no longer tracked.
-- **Branch `claude/core-night`** = main + CORE-6 (schedules, Dependabot), CORE-7 e2e fixes and the Android 17
-  `hardening` input, CORE-9 (`create-key` refuses on a public repo), docs. **No app code change.** Merge it first:
-  schedules only run from main. Full e2e, soak, idle, longring and hardening all green on it (run IDs in CORE-7).
-- **Branch `core-agp9`** = AGP 9.5.3 stack + `claude/core-night` (merged again 2026-12-04, `d0d4835`) + the e2e
-  source-set fix. Full e2e same as main on 26/34/37, `full=true` build green, lean build 47233965676 green after the
-  re-merge. **Ready to merge** after `claude/core-night`.
-- **Local CI** (`bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`) works again after a fix
-  (`gradle/local-sdk.gradle`); it skips lint-vital locally (CI runs it).
-- **Untested:** row 51 (memory limiter); rows 49–50 test mode (`enable`/`throw`) **can't be switched on on the emulator** (no `cmd audio` there), only default Android 17 enforcement is proven: needs a real Android 17 phone;
-  G2 soak's time-zone/DST legs (shell `date` prints UTC; the time-zone switch is read from a prop, not proven real).
-- **Owner to do:** ~~delete the key artifact~~ (done by chat 2026-12-04); merge both branches (CORE-10); Vivo
-  check below is unchanged from the last note (nothing new in the ring path); I2 Play service account; Firebase
-  secrets; delete the two `dependabot/...` branches.
+- **Branch `claude/core-night`** = main + CORE-6…9 + docs, no app code change. Unchanged this session. Merge first.
+- **Branch `core-agp9`** = AGP 9 stack + `claude/core-night` (re-merged `d2d3063`, docs only). Lean build 47278421056
+  green (1st try hit a log-read race in two unit tests, fixed on `claude/perms` in `1466a47`), full e2e 47278424173
+  **0 FAIL** (26: 86, 34: 95, 37: 95 PASS). **Ready to merge** after `claude/core-night` (CORE-10).
+- **Branch `claude/perms`** = `claude/core-night` + PERMS-1…4 + CORE-11 probe + soak/e2e fixes + `core-agp9` merged in
+  (`076cdd2`), so PERMS ships on AGP 9. `full=true` build 47285028106 green. Full e2e on the merge 47285031341: every
+  scenario green on 26/34/37 except the two PERMS banner-count checks (a broken counter in the test, fixed `86ff837`;
+  perms-only re-run 47289123493 **0 FAIL** on all three) and one API 37 monkey stop where the emulator's own launcher
+  crashed (no Sunrex crash; same as CORE-8; re-run 47290492956 0 FAIL). Soak 47307045393 0 FAIL. Merge after `core-agp9`.
+- **App now holds 11 permissions** (no `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). Setup flow re-asks for missing items at
+  launch; banners come only from `PermissionState`.
+- **Local CI** works (`bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`); skips lint-vital (CI runs it).
+  e2e build type compiles locally too: `./gradlew --init-script gradle/local-mirror.gradle --init-script gradle/local-sdk.gradle assembleE2e`.
+- **Untested:** row 51 limiter kill (limiter is **disabled on the emulator**, needs a real Android 17 phone); rows 49–50
+  test mode (same); G2 soak's time-zone/DST legs (shell `date` prints UTC).
+- **Owner to do:** merge `claude/core-night` → `core-agp9` → `claude/perms` (in that order); Vivo test below; I2 Play
+  service account; Firebase secrets; delete branch `dependabot/github_actions/actions-92883c449b` once its bump lands
+  (see CORE-12).
 
 ## Requests to Claude Code (from chat)
 
@@ -47,30 +52,63 @@ allowed, and stops nagging once all is allowed. This is the only UI work allowed
 Rules: **no new permissions**; the ring path only *reads* permission state, never changes behaviour; each change
 gets unit tests + an e2e check; run `bash .github/local-ci.sh` before every push.
 
-- [ ] PERMS-1. **Fewer permissions, nothing lost.** For each of the 12 in the manifest write in RELIABILITY.md: why,
+- [x] PERMS-1. **Fewer permissions, nothing lost.** For each of the 12 in the manifest write in RELIABILITY.md: why,
   what breaks without it, and keep/drop. Check at least: `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (Play restricts it;
   can the settings list `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` do the job without the permission?),
   `FOREGROUND_SERVICE_SYSTEM_EXEMPTED` vs only `MEDIA_PLAYBACK`, `WAKE_LOCK`, `VIBRATE`, `SCHEDULE_EXACT_ALARM`
   (maxSdk 32). Drop one only if the full e2e (26/34/37) + `soak` + `resume` stay green without it; update the CI
   permission allowlist and `docs/PLAY_POLICY.md` / `DATA_SAFETY.md` to match.
-- [ ] PERMS-2. **Ask for everything right after opening.** First launch (and any launch where something is missing)
+  → `ffcfe9f`. Table in RELIABILITY.md ("Permissions audit"). **Dropped `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`**: it only
+  enabled the one-tap dialog; `setAlarmClock()` already leaves Doze and the same "Unrestricted" setting is one tap
+  further (Android 12+: App info → App battery usage; older: the optimisation list). Kept the other 11, each with its
+  reason (SYSTEM_EXEMPTED: standby service + the Android 15+ boot-window ring, a real crash; WAKE_LOCK/VIBRATE: the ring;
+  SCHEDULE_EXACT_ALARM maxSdk 32: Android 12 has nothing else). CI allowlist, PLAY_POLICY, DATA_SAFETY, in-app list
+  updated. Without it: full e2e green on AGP 8 (47283603972) and AGP 9 (47285031341) apart from the test-only counter
+  checks, perms 47289123493 green; `resume` green inside both; soak 47307045393 0 FAIL (see Notes).
+- [x] PERMS-2. **Ask for everything right after opening.** First launch (and any launch where something is missing)
   runs one guided flow, one step per missing item, in order of importance: notifications (runtime dialog),
   full-screen alerts (API 34+), display over other apps, battery optimisation, exact alarms (API 31–32), then the
   brand steps you can detect (Vivo/Xiaomi/Oppo lock-screen / pop-up / autostart). Each step: one short line why +
   one button that opens the exact settings page; when the user comes back, re-check and move to the next step by
   itself. Skippable, but the skip is remembered and the item stays in the missing list. Reuse FirstRun/SetupGuide.
-- [ ] PERMS-3. **The app knows what's allowed.** One `PermissionState` (single source of truth) that reads the real
+  → `d92e3c9`, `6dc01bf`. FirstRun is now the flow: first launch, and any launch with a missing item not skipped. Order:
+  notifications, full-screen, overlay, battery, exact, maker lock-screen, maker pop-ups, brand guide (Vivo/Xiaomi/
+  Samsung/Oppo/Realme/OnePlus/Tecno/Huawei; not shown on brands without steps); test alarm on first launch only. Re-check
+  on return moves on by itself. Skips remembered (`SetupFlow`) until the item is allowed (a later revoke asks again).
+  Fix found by e2e: the app-open safety net (re-arm, resume a cut-off ring) now runs even while the flow is showing.
+- [x] PERMS-3. **The app knows what's allowed.** One `PermissionState` (single source of truth) that reads the real
   state of every item above, incl. the Vivo/Xiaomi switches you already read, on every resume and before arming an
   alarm. Copy log shows one line per item (allowed/missing). Unit tests for each reader.
-- [ ] PERMS-4. **No flags when all is allowed.** Every red banner / "Fix" / warning comes only from `PermissionState`
+  → `2e5c895`. `alarm/PermissionState`: 11 items (the 8 setup items + restricted mode, last screen check, force-stop),
+  each ALLOWED / MISSING / NOT_NEEDED / UNKNOWN, read fresh on every call; read on resume and before arming (logged only
+  when it changes: "permissions (arming #3): missing: …"); Copy log starts with one "Allowed? <item>: <state>" line per
+  item. 15 Robolectric tests (`PermissionStateTest`). Ring path only reads it.
+- [x] PERMS-4. **No flags when all is allowed.** Every red banner / "Fix" / warning comes only from `PermissionState`
   and updates live on return from Settings. All allowed → zero banners anywhere. Unit test the state → banner mapping;
   e2e: grant all → no banner on any screen; revoke one → exactly that one banner, fix it → gone.
+  → `d92e3c9`, `4d0ed8e`, `86ff837`. One banner per missing item (`bannerSpec`), list and Settings both read the
+  snapshot, refreshed on resume. 8 tests (`PermissionUiTest`). New e2e scenario `perms` (also nightly): 47289123493 on
+  26/34/37 0 FAIL: all allowed → 0 banners and nothing to fix in Settings; overlay revoked → 1 banner, re-allowed → 0;
+  battery → 1 → 0; notifications revoked → the flow asks, grant → back to the list with 0 banners.
 
 CORE (after PERMS, or while PERMS e2e runs):
-- [ ] CORE-10. **AGP 9.** Merge `claude/core-night` into `core-agp9`, one lean build + full e2e; if green say so in
+- [x] CORE-10. **AGP 9.** Merge `claude/core-night` into `core-agp9`, one lean build + full e2e; if green say so in
   Notes and chat merges both. Then merge it into `claude/perms` so PERMS ships on AGP 9.
-- [ ] CORE-11. Row 51 (Android 17 memory limiter): test what you can on API 37; write the result in RELIABILITY.
-- [ ] CORE-12. Dependabot PRs: build + e2e each group, list the green ones in Notes for chat to merge.
+  → **Green.** `d2d3063` (only HANDOFF changed). Lean build 47278421056 green on re-run, full e2e 47278424173 0 FAIL
+  (86/95/95). Merged into `claude/perms` (`076cdd2`): `full=true` 47285028106 green, e2e as in Current state.
+- [x] CORE-11. Row 51 (Android 17 memory limiter): test what you can on API 37; write the result in RELIABILITY.
+  → `9b96962`, `f1f6d4e`, `61c3655`; new manual e2e scenario `memlimit` + `ram` input. Runs 47278703771, 47281686853,
+  47283689616 (0 FAIL). The limiter exists on API 37 (`am memory-limiter status|ignore|manual <PID> <PERCENT>`, flags on)
+  but **reports "disabled" on the emulator**: a 1% manual limit didn't kill. Proven: ringing Sunrex = 27 MB PSS, 0 swap;
+  rings through trim COMPLETE and memory factor CRITICAL; after a SIGKILL sound is back < 25 s with the mission. The
+  `ram` input doesn't shrink the API 37 image. RELIABILITY row 51 updated; real phone needed for the kill itself.
+- [x] CORE-12. Dependabot PRs: build + e2e each group, list the green ones in Notes for chat to merge.
+  → No Dependabot PR is open (#1 actions and #2 gradle were closed unmerged; the gradle branch is gone). The actions
+  group (`db2966a`: checkout v7.0.1, setup-java v6.3.0, setup-gradle v6.4.1, cache v6.1.0, upload-artifact v7.0.2,
+  download-artifact v8.0.2) re-applied on today's workflows on this session's branch `ccr-d4f62ec0-14psw9`
+  (= `claude/perms` at `4d0ed8e` + the bump): `full=true` 47278589558 green, full e2e 47278592476 same as `claude/perms`
+  itself (only the two PERMS counter checks, fixed since). **Green: chat can cherry-pick that one commit (`4345d3f`).** New PRs will
+  come on Mondays once `claude/core-night` (limit lines removed) is on main.
 
 **Before you stop:** tick items with commits and run IDs, update Current state, add a dated [code] note with a
 **Vivo test list** for PERMS (fresh install → the flow → all allowed → no banners; revoke one → banner).
@@ -512,6 +550,39 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 
 _Open:_
 
+- 2026-12-04 [code] **PERMS-1…4 and CORE-10…12 done** (ticks above), all on `claude/perms` (which now includes
+  `core-agp9`). Merge order: `claude/core-night` → `core-agp9` → `claude/perms`.
+  - **App change, owner-visible:** 11 permissions (battery-optimisation request gone; the battery step opens App info →
+    App battery usage → "Unrestricted"). Setup flow comes back at launch for anything missing that wasn't skipped.
+    New banners: overlay, battery, exact alarms, Vivo/Xiaomi lock-screen and pop-up switches; the old "Set up for your
+    phone" banner now only shows on brands that have steps (not on Pixel-like phones).
+  - **Found by the new e2e, fixed:** with the flow on screen, the app-open re-arm/resume waited for the flow to end
+    (`6dc01bf`); a log-read race in two unit tests (`1466a47`, also fixes "Copy log" missing the newest line).
+  - **Soak (G2, API 34):** every real ring was on time in every run (counters 21 due / 21 on time / 0 late / 0 missed /
+    21 shown / 0 blocked in 47291297267, 47296285943, 47301631815). The reds were all day 3's reboot: the emulator boots
+    on the host's **December 2026** clock, the app re-arms for December, and when the test puts 2027 back either those
+    times ring at once (latency ~98 days; 47277918299, 47284632043) or the app reports them as "MISSED: the clock or time
+    zone changed" (47296285943, 47301631815), both correct for a real clock jump. The soak now stops that stray ring with a
+    CI-only `STOP` hook and takes it out of the counters, and excuses only day 3's clock-jump MISSED lines; any other early
+    ring or MISSED still fails (`8439cd9`, `ccd9e3c`, `2362a7e`, `1edb9f0`). Final run 47307045393: **173 PASS, 0 FAIL** (stray ring seen and stopped as a NOTE; counters 21/21/0/0/21/0).
+  - **Monkey API 37 on the AGP 9 merge:** the one stop was the emulator launcher crashing (no Sunrex crash); re-run 47290492956 **0 FAIL**.
+  - **Row 51:** limiter can't be switched on on the emulator; ring is small (27 MB) and recovers from a kill. Real
+    Android 17 phone needed (command in RELIABILITY row 51).
+  **Vivo test (PERMS), after the merges; install `sunrex.apk`:**
+  1. Uninstall Sunrex first (fresh install), then open it: one page per missing item. Tap each button, allow it in the
+     page that opens, press Back: the next page must come up **by itself**. Vivo order: notifications, full-screen
+     alerts (Android 14+), display over other apps, battery ("App battery usage" → Unrestricted), "Display on lock
+     screen" and "Background pop-ups" (Vivo's page), then the Vivo steps card ("I did these"), then the test alarm.
+  2. After the last step: the alarm list shows **no banner at all**. Settings: every row says "Allowed", no "Fix it".
+  3. Settings → Copy log: the top has one "Allowed? …: allowed" line per item. Send it to chat if any says missing.
+  4. Android Settings → Apps → Sunrex → turn off "Display over other apps". Back to Sunrex: **exactly one** banner
+     (display over other apps). Tap "Allow", allow it, Back: the banner is gone.
+  5. Same with Vivo's "Display on lock screen" (i Manager / app permissions): one banner, fix, gone.
+  6. Close Sunrex from recents, turn notifications off for Sunrex, open it: the setup flow asks for notifications only.
+     Tap "Skip": the list shows the notifications banner. Allow them: banner gone. Then "Test alarm in 1 minute",
+     lock the phone: it rings and the mission shows. (If Vivo force-closes Sunrex when you swipe it away, a second
+     "force-closed" banner shows too: that one is right; tap Fix and lock Sunrex in recents.)
+
 - 2026-12-04 [code] **Fourth overnight session: nothing to do in CORE-6…9, branch re-checked.**
   All four already ticked on `claude/core-night`; main unchanged since the last merge (merge of origin/main = no-op);
   no run in progress (last: 47233965676, 47232567617, both green). Fresh-container local CI (`setup` + lean run) is
@@ -760,5 +831,7 @@ _Open:_
 
 ## Done
 
+- 2026-12-04 [code] PERMS-1…4 + CORE-10…12 (2026-12-04 request): 11 permissions, setup flow + `PermissionState` +
+  banners on `claude/perms` (AGP 9 merged in); e2e/soak green; Vivo test list in Notes.
 - 2026-12-04 [chat] Deleted the public upload-key artifact (run 47174858231).
 - 2026-12-03 [chat] Created this file.
