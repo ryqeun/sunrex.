@@ -76,6 +76,21 @@ submit_visible() { # the Submit key's bottom edge is on the screen
   h=$(adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' | cut -dx -f2)
   [ "$4" -le "${h:-2000}" ]
 }
+answer_is() { # the mission's answer field reads $1 (landscape: it may be scrolled above the keypad)
+  ui | grep -q "content-desc=\"Your answer: $1\"" && return 0
+  swipe_up -1; local r=1; ui | grep -q "content-desc=\"Your answer: $1\"" && r=0; swipe_up; return $r
+}
+type_answer() { # CORE-28: type, then verify; a tap during a landscape scroll can hit the wrong key (chaos seed 1796392820)
+  local a=$1 try d
+  for try in 1 2 3; do
+    for d in $(echo "$a" | grep -o .); do tap_desc "$d" || return 1; done
+    answer_is "$a" && return 0
+    log "  typed answer isn't $a (try $try): clearing and typing again"
+    submit_visible || swipe_up
+    for _ in 1 2 3 4 5; do tap_desc "Delete" >/dev/null || break; done
+  done
+  return 1
+}
 solve() { # solve N sums on the mission keypad
   local n=$1 q a d
   for _ in $(seq "$n"); do
@@ -84,7 +99,7 @@ solve() { # solve N sums on the mission keypad
     [ -z "$q" ] && { log "  no sum on screen"; return 1; }
     a=$(($(echo "$q" | sed 's/−/-/')))
     submit_visible || swipe_up # landscape: the keypad is below the fold; scroll it into view before typing
-    for d in $(echo "$a" | grep -o .); do tap_desc "$d" || return 1; done
+    type_answer "$a" || return 1
     tap_desc "Submit" || { swipe_up; tap_desc "Submit"; } || return 1
     sleep 1
   done
