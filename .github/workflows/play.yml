@@ -103,15 +103,22 @@ jobs:
           rm -f "$RUNNER_TEMP/upload.jks"
           cp app/build/outputs/bundle/release/app-release.aab sunrex-play.aab
           jarsigner -verify sunrex-play.aab >/dev/null && echo "bundle signed"
+          # CORE-40: R8 mapping kept next to the AAB (Play also reads the copy inside the AAB), to decode crash stacks.
+          cp app/build/outputs/mapping/release/mapping.txt sunrex-play-mapping.txt
       - if: steps.s.outputs.ok == '1'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: sunrex-play-aab, path: sunrex-play.aab, retention-days: 30 }
+        with:
+          name: sunrex-play-aab
+          path: |
+            sunrex-play.aab
+            sunrex-play-mapping.txt
+          retention-days: 30
       - if: steps.s.outputs.ok == '1' && github.ref == 'refs/heads/main'
         name: Attach the AAB to the "play-bundle" release (for the one upload by hand in Play Console)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete play-bundle --yes --cleanup-tag || true
-          gh release create play-bundle sunrex-play.aab --target "$GITHUB_SHA" --prerelease \
+          gh release create play-bundle sunrex-play.aab sunrex-play-mapping.txt --target "$GITHUB_SHA" --prerelease \
             --title "Sunrex Play bundle (versionCode ${{ steps.v.outputs.code }})" \
             --notes "Built from $GITHUB_SHA, signed with the upload key. First time only: upload sunrex-play.aab in Play Console (Internal testing, Create new release). After that CI uploads by itself."
       - if: steps.s.outputs.play == '1'

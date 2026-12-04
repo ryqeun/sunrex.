@@ -54,6 +54,7 @@ jobs:
           if [ "$GITHUB_REF" = refs/heads/main ] || [ "${{ inputs.full }}" = true ]; then
             ./gradlew testDebugUnitTest assembleRelease --stacktrace
             cp app/build/outputs/apk/release/app-release.apk sunrex-release.apk
+            cp app/build/outputs/mapping/release/mapping.txt sunrex-mapping.txt # CORE-40: decodes R8 crash stacks
             echo "apk=sunrex-release.apk" >> "$GITHUB_OUTPUT"
           else
             ./gradlew testDebugUnitTest assembleDebug --stacktrace
@@ -101,6 +102,7 @@ jobs:
           name: sunrex-apk
           path: |
             sunrex-release.apk
+            sunrex-mapping.txt
             sunrex-debug.apk
           if-no-files-found: warn
       # Artifacts always download as a .zip; a release gives a plain .apk you can tap to install.
@@ -113,7 +115,7 @@ jobs:
         run: |
           cp sunrex-release.apk sunrex.apk
           gh release delete latest --yes --cleanup-tag || true
-          extra=(); [ -f sunrex-debug.apk ] && extra=(sunrex-debug.apk)
+          extra=(sunrex-mapping.txt); [ -f sunrex-debug.apk ] && extra+=(sunrex-debug.apk)
           gh release create latest sunrex.apk "${extra[@]}" --target "$GITHUB_SHA" --prerelease \
             --title "Sunrex (latest main)" \
             --notes "Built from $GITHUB_SHA. Tap sunrex.apk to install (alarms kept)."

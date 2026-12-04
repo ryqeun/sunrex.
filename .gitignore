@@ -8,3 +8,4 @@ __pycache__/
 .lint-tools/
 secrets-doctor.json
 .pytest_cache/
+repro-out/
