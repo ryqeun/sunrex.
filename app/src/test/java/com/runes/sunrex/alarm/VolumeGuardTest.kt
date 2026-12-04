@@ -48,6 +48,20 @@ class VolumeGuardTest {
     }
 
     @Test
+    fun equalAndZeroLevels() { // CORE-29: the `now >= level` / `< 0` edges, one step at a time
+        set(3)
+        assertFalse("same level: nothing to put back", VolumeGuard.hold(context, 3))
+        assertEquals(3, VolumeGuard.level(context))
+        assertTrue("one step lower", VolumeGuard.hold(context, 4))
+        assertEquals(4, VolumeGuard.level(context))
+        set(0)
+        assertTrue("muted to 0 while ringing at 1: put back", VolumeGuard.hold(context, 1))
+        assertEquals(1, VolumeGuard.level(context))
+        set(0)
+        assertFalse("ring level 0, stream 0: equal", VolumeGuard.hold(context, 0))
+    }
+
+    @Test
     fun volumeBroadcastTriggersTheHold() {
         var level = max
         val watch = VolumeGuard.watch(context) { level }

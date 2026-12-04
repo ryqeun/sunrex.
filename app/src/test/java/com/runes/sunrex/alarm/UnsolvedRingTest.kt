@@ -76,6 +76,23 @@ class UnsolvedRingTest {
     }
 
     @Test
+    fun resumeWindowToTheMillisecond() { // CORE-29: `now` injected, so the 0 and 3 h edges are exact
+        val at = 1_800_000_000_000L
+        fun resumesAt(now: Long): Boolean {
+            UnsolvedRing.save(context, ring(11, at))
+            return UnsolvedRing.resume(context, "boot", now).also { UnsolvedRing.clear(context) }
+        }
+        assertTrue("at the alarm instant", resumesAt(at))
+        assertFalse("1 ms before the alarm time (clock moved back)", resumesAt(at - 1))
+        assertTrue("1 ms inside 3 h", resumesAt(at + LongRing.MAX_AFTER_ALARM_MS - 1))
+        assertFalse("exactly 3 h after", resumesAt(at + LongRing.MAX_AFTER_ALARM_MS))
+        UnsolvedRing.save(context, ring(12, at))
+        assertTrue(UnsolvedRing.resume(context, "boot", at + 125 * 60_000 + 59_999))
+        assertTrue(logHas("RESUMING unsolved ring #12 after boot (125 min after its time)"))
+        UnsolvedRing.clear(context)
+    }
+
+    @Test
     fun notResumedWhenTooLateOrAlreadyRinging() {
         UnsolvedRing.save(context, ring(4, System.currentTimeMillis() - 4 * 60 * 60_000))
         assertFalse(UnsolvedRing.resume(context, "app start"))

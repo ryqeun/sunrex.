@@ -25,13 +25,16 @@ object UnsolvedRing {
 
     fun clear(c: Context) = prefs(c).edit().clear().apply()
 
-    /** Starts the saved ring again if it's still due. [why]: "boot", "app start"… for the log. True if it rang. */
-    fun resume(c: Context, why: String): Boolean {
+    /**
+     * Starts the saved ring again if it's still due. [why]: "boot", "app start"… for the log. True if it rang.
+     * [now] is injectable (CORE-29) so tests can hit the window edges to the millisecond.
+     */
+    fun resume(c: Context, why: String, now: Long = System.currentTimeMillis()): Boolean {
         val p = prefs(c)
         if (!p.contains("at") || RingState.ringing.value) return false
         val id = p.getLong("id", 0)
         val at = p.getLong("at", 0)
-        val since = System.currentTimeMillis() - at
+        val since = now - at
         if (since !in 0 until LongRing.MAX_AFTER_ALARM_MS) {
             EventLog.add(c, "unsolved ring #$id not resumed after $why: ${since / 60_000} min after its time")
             clear(c)

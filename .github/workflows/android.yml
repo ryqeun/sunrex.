@@ -13,6 +13,10 @@ on:
         description: "Also build debug / androidTest / e2e APKs and enforce the coverage floor"
         type: boolean
         default: false
+      mutation:
+        description: "Also run pitest on the ring/scheduling classes (.github/mutation.sh, ~3 min); score in the summary"
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -56,6 +60,13 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk sunrex-debug.apk
             echo "apk=sunrex-debug.apk" >> "$GITHUB_OUTPUT"
           fi
+      # CORE-29: mutation score from CI too (local sessions may lack the Android SDK).
+      - name: Mutation testing (pitest), mutation=true only
+        if: inputs.mutation
+        run: bash .github/mutation.sh | tee mutation.txt && grep -A40 '^mutation score' mutation.txt >> "$GITHUB_STEP_SUMMARY"
+      - if: inputs.mutation && always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: pitest-report, path: build/pitest/, if-no-files-found: ignore }
       # Z2: the rest only with full=true (e2e.yml and testlab.yml build their own APKs).
       - name: Full only - debug, androidTest and e2e APKs, coverage floor
         if: inputs.full
