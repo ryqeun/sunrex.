@@ -135,7 +135,18 @@ class H(BaseHTTPRequestHandler):
         if tail.endswith("/appium/device/activate_app"):
             Fake.phone = "ringing" if Fake.get("FAKE_RING_BACK", "1") == "1" else "banner"
             return self.send(200, {"value": None})
-        if "/execute/" in tail:
+        if "/execute/" in tail:  # Appium client 5+: lock/terminate/activate/query go through "mobile: ..." scripts
+            script = json.loads(raw or b"{}").get("script", "")
+            Fake.log.append(("SCRIPT", script.split("{")[0].strip()))
+            if script == "mobile: lock":
+                Fake.phone = "ringing"
+            elif script == "mobile: terminateApp":
+                Fake.phone = "stopped"
+                return self.send(200, {"value": True})
+            elif script == "mobile: queryAppState":
+                return self.send(200, {"value": 1 if Fake.phone == "stopped" else 4})
+            elif script == "mobile: activateApp":
+                Fake.phone = "ringing" if Fake.get("FAKE_RING_BACK", "1") == "1" else "banner"
             return self.send(200, {"value": None})
         return self.send(200, {"value": None})
 

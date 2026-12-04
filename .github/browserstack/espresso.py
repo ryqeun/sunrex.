@@ -6,9 +6,15 @@ Env: BROWSERSTACK_USERNAME, BROWSERSTACK_ACCESS_KEY, DEVICES ("vivo:newest, sams
 $GITHUB_STEP_SUMMARY. Trial guard: any response that mentions minutes/trial/quota/plan limit stops everything with
 "BROWSERSTACK LIMIT HIT" (exit 3), before anything else is started.
 """
-import base64, json, os, re, sys, time, urllib.request, uuid
+import base64, json, os, re, sys, time, urllib.error, urllib.request, uuid
 
-API = "https://api-cloud.browserstack.com/app-automate"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import realphone_rows  # noqa: E402
+
+# BS_API: CORE-25 points this at the local fake server (.github/tests/fake_browserstack.py).
+API = os.environ.get("BS_API", "https://api-cloud.browserstack.com") + "/app-automate"
+POLL_SECS, MAX_POLLS = float(os.environ.get("POLL_SECS", "30")), int(os.environ.get("MAX_POLLS", "90"))  # ~45 min
+CHECK = os.environ.get("CHECK", "screen-off ring (Espresso)")
 LIMIT = re.compile(r"minute|trial|quota|plan limit|parallel limit|exceeded", re.I)
 AUTH = "Basic " + base64.b64encode(f"{os.environ['BROWSERSTACK_USERNAME']}:{os.environ['BROWSERSTACK_ACCESS_KEY']}".encode()).decode()
 
@@ -25,6 +31,7 @@ def guard(text):
         summary(f"**BROWSERSTACK LIMIT HIT**: {text[:300]}")
         summary("Nothing more was started. Left untested: everything after this call.")
         open("browserstack-limit-hit", "w").write(text[:300])  # the workflow's later steps start nothing then
+        realphone_rows.add("BrowserStack", os.environ.get("DEVICES", "-"), "", CHECK, "BROWSERSTACK LIMIT HIT", detail=text)
         sys.exit(3)
 
 
@@ -85,11 +92,17 @@ def main():
     })
     bid = build.get("build_id") or sys.exit(f"no build id: {build}")
     summary(f"Build `{bid}`: https://app-automate.browserstack.com/dashboard/v2/builds/{bid}\n")
-    for _ in range(90):  # ~45 min
+    for _ in range(MAX_POLLS):
         b = call("GET", f"/espresso/v2/builds/{bid}")
         if b.get("status") not in ("running", "queued", None):
             break
-        time.sleep(30)
+        time.sleep(POLL_SECS)
+    else:
+        summary(f"**Timed out** after {MAX_POLLS} polls: build still `{b.get('status')}` (see the dashboard link)")
+        for d in wanted:
+            realphone_rows.add("BrowserStack", *d.rsplit("-", 1), CHECK, "timeout",
+                               f"https://app-automate.browserstack.com/dashboard/v2/builds/{bid}")
+        sys.exit(1)
     ok = b.get("status") == "passed"
     summary(f"Build status: **{b.get('status')}** (duration {b.get('duration')} s)\n")
     for dev in b.get("devices", []):
@@ -99,10 +112,23 @@ def main():
             cases = d.get("testcases", {}).get("data", [])
             summary(f"- {dev.get('device')} {dev.get('os_version')}: **{s.get('status')}**, video: "
                     f"https://app-automate.browserstack.com/dashboard/v2/builds/{bid}/sessions/{sid}")
+            names = []
             for grp in cases:
                 for t in grp.get("testcases", []):
                     summary(f"  - {grp.get('class')}#{t.get('name')}: {t.get('status')}")
+                    names.append(f"{t.get('name')}: {t.get('status')}")
+            realphone_rows.add("BrowserStack", dev.get("device"), dev.get("os_version"), CHECK,
+                               "pass" if s.get("status") == "passed" else (s.get("status") or "?"),
+                               f"https://app-automate.browserstack.com/dashboard/v2/builds/{bid}/sessions/{sid}",
+                               detail="; ".join(names))
     sys.exit(0 if ok else 1)
+
+
+def plan():
+    """For realphones.yml: prints MINUTES=<App Automate minutes left, empty if plan.json doesn't say>. Spends none."""
+    import secrets_doctor  # noqa: PLC0415 - same folder as realphone_rows
+    left = secrets_doctor.minutes_left(call("GET", "/plan.json"))
+    print(f"MINUTES={'' if left is None else left}")
 
 
 def appium_prep():
@@ -114,4 +140,4 @@ def appium_prep():
 
 
 if __name__ == "__main__":
-    appium_prep() if sys.argv[1:] == ["--appium-prep"] else main()
+    {"--appium-prep": appium_prep, "--plan": plan}.get((sys.argv[1:] or [""])[0], main)()

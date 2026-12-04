@@ -59,7 +59,7 @@ jobs:
         run: |
           # A limit hit in the Espresso step (exit 3) leaves a marker file: start nothing more.
           if [ -f browserstack-limit-hit ]; then echo "BROWSERSTACK LIMIT HIT earlier: force-stop not started"; exit 1; fi
-          pip install --quiet Appium-Python-Client==4.5.1
+          pip install --quiet --only-binary=:all: Appium-Python-Client==5.3.1 # 4.5.1 is sdist-only and fails to build (CORE-25)
           python3 .github/browserstack/espresso.py --appium-prep | grep -E '^(DEVICE|APP_URL)=' > prep.env
           set -a; . ./prep.env; set +a
           python3 .github/browserstack/forcestop.py

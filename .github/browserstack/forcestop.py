@@ -7,10 +7,17 @@ force-closed banner shows. Env: BROWSERSTACK_USERNAME / BROWSERSTACK_ACCESS_KEY,
 APP_URL (bs:// of the debug app uploaded to /app-automate/upload). Trial guard as in espresso.py.
 """
 import os, re, sys, time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import realphone_rows  # noqa: E402
 from appium import webdriver
 from appium.options.android import UiAutomator2Options
 
 PKG = "spry.sunrex"
+# HUB / WAIT_SCALE: CORE-25 rehearses this script against the local fake hub, with short waits.
+HUB = os.environ.get("HUB", "https://hub.browserstack.com/wd/hub")
+SCALE = float(os.environ.get("WAIT_SCALE", "1"))
+CHECK = "force-stop mid-ring (Appium)"
 LIMIT = re.compile(r"minute|trial|quota|plan limit|parallel limit|exceeded", re.I)
 
 
@@ -25,12 +32,16 @@ def has(d, text):
     return text in d.page_source
 
 
+def nap(secs):
+    time.sleep(secs * SCALE)
+
+
 def wait(d, text, secs):
-    end = time.time() + secs
+    end = time.time() + secs * SCALE
     while time.time() < end:
         if has(d, text):
             return True
-        time.sleep(3)
+        nap(3)
     return False
 
 
@@ -46,14 +57,15 @@ def main():
         "buildName": "force-stop mid-ring", "sessionName": "force-stop mid-ring",
     })
     try:
-        d = webdriver.Remote("https://hub.browserstack.com/wd/hub", options=o)
+        d = webdriver.Remote(HUB, options=o)
     except Exception as e:  # noqa: BLE001
         if LIMIT.search(str(e)):
             summary(f"**BROWSERSTACK LIMIT HIT**: {str(e)[:300]}\nLeft untested: force-stop mid-ring.")
             open("browserstack-limit-hit", "w").write(str(e)[:300])
+            realphone_rows.add("BrowserStack", name, ver, CHECK, "BROWSERSTACK LIMIT HIT", detail=str(e))
             sys.exit(3)
         raise
-    ok = False
+    ok, recorded = False, False
     try:
         for p in ("USE_FULL_SCREEN_INTENT", "SYSTEM_ALERT_WINDOW", "SCHEDULE_EXACT_ALARM"):
             try:
@@ -63,19 +75,25 @@ def main():
         if wait(d, "Skip setup", 10):
             d.find_element("xpath", '//*[@text="Skip setup"]').click()
         d.find_element("xpath", '//*[@text="Test alarm in 1 minute"]').click()
-        time.sleep(2)
+        nap(2)
         d.lock()
         rang = wait(d, "to shut me up", 150)
         summary(f"- rang, mission shown: {rang}")
         d.terminate_app(PKG)  # UiAutomator2: am force-stop
         summary(f"- force-stopped mid-ring; app state now {d.query_app_state(PKG)}")
-        time.sleep(5)
+        nap(5)
         d.activate_app(PKG)
         back = wait(d, "to shut me up", 60)
         banner = has(d, "force-closed Sunrex")
         summary(f"- after reopening: ring back {back}, force-closed banner {banner}")
         ok = rang and (back or banner)
+        realphone_rows.add("BrowserStack", name, ver, CHECK, "pass" if ok else "fail",
+                           f"https://app-automate.browserstack.com/dashboard/v2/sessions/{d.session_id}",
+                           detail=f"rang {rang}, ring back {back}, banner {banner}")
+        recorded = True
     finally:
+        if not recorded:  # a script error mid-way still leaves a row in the report
+            realphone_rows.add("BrowserStack", name, ver, CHECK, "error", detail=repr(sys.exc_info()[1]))
         d.execute_script('browserstack_executor: {"action": "setSessionStatus", "arguments": {"status": "%s"}}'
                          % ("passed" if ok else "failed"))
         summary(f"- session: https://app-automate.browserstack.com/dashboard/v2/sessions/{d.session_id}")
