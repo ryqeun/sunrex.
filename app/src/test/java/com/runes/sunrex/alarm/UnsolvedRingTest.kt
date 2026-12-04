@@ -43,6 +43,38 @@ class UnsolvedRingTest {
         assertEquals(Snooze(3, 2, 5, 1), Snooze.from(i))
     }
 
+    private fun armed() = shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms
+
+    private fun logHas(text: String): Boolean {
+        repeat(50) {
+            if (EventLog.read(context).contains(text)) return true
+            Thread.sleep(20)
+        }
+        return false
+    }
+
+    @Test
+    fun resumeWindowEdgesSoundAndLog() { // CORE-20: mutants that survived at the 0 / 3 h edges and in the log
+        val now = System.currentTimeMillis()
+        UnsolvedRing.save(context, ring(8, now + 60_000)) // alarm time in the future (clock moved back): not resumed
+        assertFalse(UnsolvedRing.resume(context, "TIME_SET"))
+        assertTrue(logHas("unsolved ring #8 not resumed after TIME_SET"))
+        assertFalse(UnsolvedRing.resume(context, "TIME_SET")) // and forgotten
+
+        UnsolvedRing.save(context, ring(9, now - LongRing.MAX_AFTER_ALARM_MS + 60_000).putExtra(AlarmScheduler.EXTRA_SOUND, "builtin:siren"))
+        assertTrue(UnsolvedRing.resume(context, "boot")) // a minute inside the 3 h window
+        assertTrue(logHas("RESUMING unsolved ring #9 after boot (179 min after its time)"))
+        val alarm = armed().single()
+        assertTrue(alarm.triggerAtMs - now in 1_000L..5_000L) // ~1.5 s out, never "now"
+        assertEquals("builtin:siren", shadowOf(alarm.operation).savedIntent.getStringExtra(AlarmScheduler.EXTRA_SOUND))
+        UnsolvedRing.clear(context)
+
+        UnsolvedRing.save(context, ring(10, System.currentTimeMillis() - LongRing.MAX_AFTER_ALARM_MS - 1_000))
+        assertFalse(UnsolvedRing.resume(context, "boot")) // just past 3 h
+        assertTrue(logHas("unsolved ring #10 not resumed after boot: 180 min after its time"))
+        assertFalse(DeviceStorage.prefs(context, "unsolved_ring").contains("at")) // forgotten, not kept for later
+    }
+
     @Test
     fun notResumedWhenTooLateOrAlreadyRinging() {
         UnsolvedRing.save(context, ring(4, System.currentTimeMillis() - 4 * 60 * 60_000))

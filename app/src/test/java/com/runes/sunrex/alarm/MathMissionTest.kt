@@ -16,6 +16,15 @@ class MathMissionTest {
             assertTrue(p.answer >= 0)
         }
     }
+
+    @Test
+    fun plusOrMinusIsTheRandomDraw() { // CORE-20: a swapped if (plus) survived the test above
+        repeat(200) { seed ->
+            val p = MathMission.next(Random(seed))
+            assertEquals("seed $seed", Random(seed).nextBoolean(), p.plus)
+            if (!p.plus) assertTrue(p.a >= p.b)
+        }
+    }
 }
 
 class MathAnswerCheckTest {

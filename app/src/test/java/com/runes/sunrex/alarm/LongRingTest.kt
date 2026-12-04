@@ -45,4 +45,16 @@ class LongRingTest {
         assertEquals(now - min(50.0), LongRing.origin(now, now - min(50.0), restarted = true)) // app died mid-ring
         assertEquals(now, LongRing.origin(now, 0, restarted = false))
     }
+
+    @Test
+    fun originBoundaries() { // CORE-20: mutants that survived at the edges of "on time"
+        val now = min(100.0)
+        assertEquals(now, LongRing.origin(now, now, restarted = false)) // alarm time is now: counts from it (same value)
+        assertEquals(now - 1, LongRing.origin(now, now - 1, restarted = false))
+        assertEquals(now - 119_999, LongRing.origin(now, now - 119_999, restarted = false)) // just under 2 min late
+        assertEquals(now, LongRing.origin(now, now - 120_000, restarted = false)) // 2 min late: from now
+        assertEquals(now, LongRing.origin(now, now + 1, restarted = true)) // alarm time in the future: from now
+        assertEquals(1L, LongRing.origin(now, 1, restarted = true)) // smallest real alarm time
+        assertEquals(now, LongRing.origin(now, 0, restarted = true)) // no alarm time
+    }
 }

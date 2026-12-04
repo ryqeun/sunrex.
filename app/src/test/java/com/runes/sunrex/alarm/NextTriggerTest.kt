@@ -71,6 +71,11 @@ class SkipNextTest {
         assertEquals(AlarmScheduler.nextTrigger(7, 0, weekdays, now), AlarmScheduler.nextRing(7, 0, weekdays, past, now))
     }
 
+    @Test fun snoozeSlotsNeverCollide() { // CORE-20: own slot per alarm, far below real (> 0) and special (-1, -2) ids
+        assertEquals(-1_000_001L, AlarmScheduler.snoozeId(1))
+        assertEquals(-1_000_042L, AlarmScheduler.snoozeId(42))
+    }
+
     @Test fun oneTimeAlarmsCannotBeSkipped() {
         val now = at("2026-12-05T06:00")
         val t = AlarmScheduler.nextTrigger(7, 0, 0, now)

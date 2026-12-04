@@ -32,6 +32,22 @@ class VolumeGuardTest {
     }
 
     @Test
+    fun edgesAndLog() { // CORE-20
+        set(max - 1)
+        assertFalse(VolumeGuard.hold(context, max - 1)) // unchanged: nothing to do
+        assertTrue(VolumeGuard.hold(context, max)) // one step lower: put back
+        assertEquals(max, VolumeGuard.level(context))
+        assertFalse(VolumeGuard.hold(context, 0)) // ring level 0 is never "lowered"
+        var log = ""
+        repeat(50) {
+            log = EventLog.read(context)
+            if (log.contains("put back to $max")) return@repeat
+            Thread.sleep(20)
+        }
+        assertTrue(log, log.contains("alarm volume lowered to ${max - 1} while ringing: put back to $max"))
+    }
+
+    @Test
     fun volumeBroadcastTriggersTheHold() {
         var level = max
         val watch = VolumeGuard.watch(context) { level }
