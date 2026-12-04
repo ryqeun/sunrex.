@@ -309,6 +309,32 @@ scenario_screenoff() { # S6: screen off + PIN: the ring screen is up over the lo
   adb shell locksettings clear --old 1234 >/dev/null 2>&1 || adb shell cmd lock_settings clear --old 1234 >/dev/null 2>&1
 }
 
+scenario_memlimit() { # manual only (CORE-11, RELIABILITY row 51): Android 17 memory limiter vs. a ringing Sunrex
+  log "== Row 51: memory limiter (API $API, RAM $(adb shell cat /proc/meminfo | grep -m1 MemTotal | tr -s ' ' | tr -d '\r')) =="
+  log "  am help, memory lines: $(adb shell am help 2>&1 | grep -iE 'memory|limiter' | tr -d '\r' | head -8 | tr '\n' '|')"
+  log "  am memory-limiter: $(adb shell am memory-limiter 2>&1 | tr -d '\r' | head -c 300)"
+  log "  cmd activity memory-limiter: $(adb shell cmd activity memory-limiter 2>&1 | tr -d '\r' | head -c 300)"
+  log "  device_config limiter flags: $(adb shell device_config list 2>/dev/null | grep -iE 'limiter|anon_swap|memory_limit' | tr -d '\r' | head -8 | tr '\n' '|')"
+  log "  dumpsys activity limiter lines: $(adb shell dumpsys activity 2>/dev/null | grep -iE 'limiter' | tr -d '\r' | head -5 | tr '\n' '|')"
+  open_app; hook CLEAR; hook ADD --ei inMinutes 1 --es label mem; home; screen_off
+  check "memlimit: rings" wait_for 150 ringing
+  check "memlimit: sound" wait_for 10 sound_on
+  sleep 20
+  local mi; mi=$(adb shell dumpsys meminfo $P | tr -d '\r')
+  log "  ringing Sunrex meminfo: $(echo "$mi" | grep -E 'TOTAL PSS|TOTAL RSS|TOTAL SWAP|Java Heap|Native Heap|Private Other' | tr -s ' ' | head -8 | tr '\n' '|')"
+  # Memory pressure like a low-RAM phone: trim, then kill the process the way the limiter does (no clean shutdown).
+  adb shell am send-trim-memory $P COMPLETE >/dev/null 2>&1 || true; sleep 3
+  check "memlimit: still ringing after COMPLETE trim" sound_on
+  adb shell am memory-limiter 2>/dev/null | grep -qiE 'usage|limit' && log "  (limiter shell command exists: see the lines above)"
+  adb shell "kill -9 \$(pidof $P)"; sleep 2
+  check "memlimit: sound back after the process is killed" wait_for 60 sound_on
+  check "memlimit: mission back by itself" wait_for 90 ring_screen_top
+  log "  exit reasons: $(adb shell dumpsys activity exit-info $P 2>/dev/null | grep -E 'reason=|description=' | head -6 | tr -d '\r' | tr '\n' '|')"
+  check "memlimit: mission solved" solve_rest
+  check "memlimit: quiet" wait_for 10 quiet
+  hook CLEAR
+}
+
 scenario_longring() { # manual only (B8): one unsolved 60-min ring; CPU, wake locks, modelled power, still ringing?
   log "== B8: 60-minute unsolved ring =="
   open_app; hook CLEAR; hook ADD --ei inMinutes 1 --es label long; home; screen_off
@@ -552,6 +578,7 @@ want screenoff && scenario_screenoff
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+[[ " ${SCENARIOS:-} " == *" memlimit "* ]] && scenario_memlimit # never part of "all": CORE-11 probe
 [[ " ${SCENARIOS:-} " == *" longring "* ]] && scenario_longring # never part of "all": 60+ minutes
 [[ " ${SCENARIOS:-} " == *" idle "* ]] && scenario_idle         # never part of "all": IDLE_MIN minutes (I4)
 [[ " ${SCENARIOS:-} " == *" soak "* ]] && scenario_soak         # never part of "all": ~60 minutes (G2)
