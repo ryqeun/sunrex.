@@ -64,9 +64,10 @@ clock_plus() { # clock_plus SECONDS
   local now; now=$(adb shell date +%s | tr -d '\r'); adb shell "date @$((now + $1))" >/dev/null 2>&1 || \
     adb shell "date $(adb shell date -d @$((now + $1)) +%m%d%H%M%Y.%S | tr -d '\r')" >/dev/null; sleep 2
 }
-swipe_up() { # scroll the screen content up by ~60%, in the current orientation (CORE-19: landscape keypad is below the fold)
-  local w h; read -r w h < <(adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
-  adb shell input swipe $((${w:-1080} / 2)) $((${h:-2000} * 8 / 10)) $((${w:-1080} / 2)) $((${h:-2000} * 2 / 10)) 300; sleep 1
+swipe_up() { # scroll content up by ~60% (or back down with -1), in the current orientation (CORE-19: landscape mission)
+  local w h a=8 b=2; read -r w h < <(adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
+  [ "${1:-}" = -1 ] && { a=2; b=8; }
+  adb shell input swipe $((${w:-1080} / 2)) $((${h:-2000} * a / 10)) $((${w:-1080} / 2)) $((${h:-2000} * b / 10)) 300; sleep 1
 }
 submit_visible() { # the Submit key's bottom edge is on the screen
   local b h; b=$(bounds content-desc Submit); [ -z "$b" ] && return 1; set -- $b
@@ -77,6 +78,7 @@ solve() { # solve N sums on the mission keypad
   local n=$1 q a d
   for _ in $(seq "$n"); do
     q=$(ui | grep -o 'text="[0-9]* [+−] [0-9]* ="' | head -1 | sed 's/text="//; s/ ="//')
+    [ -z "$q" ] && { swipe_up -1; q=$(ui | grep -o 'text="[0-9]* [+−] [0-9]* ="' | head -1 | sed 's/text="//; s/ ="//'); } # landscape: sum scrolled off the top
     [ -z "$q" ] && { log "  no sum on screen"; return 1; }
     a=$(($(echo "$q" | sed 's/−/-/')))
     submit_visible || swipe_up # landscape: the keypad is below the fold; scroll it into view before typing
@@ -85,7 +87,7 @@ solve() { # solve N sums on the mission keypad
     sleep 1
   done
 }
-has_sum() { ui | grep -q 'text="[0-9]* [+−] [0-9]* ="'; }
+has_sum() { ui | grep -q 'text="[0-9]* [+−] [0-9]* ="' || { swipe_up -1; ui | grep -q 'text="[0-9]* [+−] [0-9]* ="'; }; }
 solve_rest() { # solve whatever is left (progress may or may not have been restored); a dump can come back empty
   for _ in 1 2 3 4; do # right after the screen is recreated, so keep going while the alarm still rings
     if wait_for 8 has_sum; then solve 1 || return 1; else quiet && return 0; fi

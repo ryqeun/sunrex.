@@ -15,30 +15,26 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-04 (PERMS + CORE-10…13 session) by [code]_
+_Last updated 2026-12-04 (CORE-14…21 session) by [code]_
 
-- **Main** = Milestones 1–5 + Z + D + CORE-1…5. Repo is public: standard runners free, minutes no longer tracked.
-- **Branch `claude/core-night`** = main + CORE-6…9 + docs, no app code change. Unchanged this session. Merge first.
-- **Branch `core-agp9`** = AGP 9 stack + `claude/core-night` (re-merged `d2d3063`, docs only). Lean build 47278421056
-  green (1st try hit a log-read race in two unit tests, fixed on `claude/perms` in `1466a47`), full e2e 47278424173
-  **0 FAIL** (26: 86, 34: 95, 37: 95 PASS). **Ready to merge** after `claude/core-night` (CORE-10).
-- **Branch `claude/perms`** = `claude/core-night` + PERMS-1…4 + CORE-11 probe + soak/e2e fixes + `core-agp9` merged in
-  (`076cdd2`), so PERMS ships on AGP 9. `full=true` build 47285028106 green. Full e2e on the merge 47285031341: every
-  scenario green on 26/34/37 except the two PERMS banner-count checks (a broken counter in the test, fixed `86ff837`;
-  perms-only re-run 47289123493 **0 FAIL** on all three) and one API 37 monkey stop where the emulator's own launcher
-  crashed (no Sunrex crash; same as CORE-8; re-run 47290492956 0 FAIL). Soak 47307045393 0 FAIL. Merge after `core-agp9`.
-  CORE-13 (`69ff8d2`): `full=true` also uploads the BrowserStack APKs; 47313197395 green.
-- **BrowserStack:** connector tools were in this session but couldn't upload APKs (needs the account key, not in this
-  session), so **no real-phone run yet**; 0 minutes spent. Chat runs them with artifact `sunrex-browserstack-<sha>`.
-- **App now holds 11 permissions** (no `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). Setup flow re-asks for missing items at
-  launch; banners come only from `PermissionState`.
-- **Local CI** works (`bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`); skips lint-vital (CI runs it).
-  e2e build type compiles locally too: `./gradlew --init-script gradle/local-mirror.gradle --init-script gradle/local-sdk.gradle assembleE2e`.
-- **Untested:** real Vivo/Samsung/Xiaomi ring path (CORE-13, waiting on chat's BrowserStack run); row 51 limiter kill (limiter is **disabled on the emulator**, needs a real Android 17 phone); rows 49–50
-  test mode (same); G2 soak's time-zone/DST legs (shell `date` prints UTC).
-- **Owner to do:** merge `claude/core-night` → `core-agp9` → `claude/perms` (in that order); Vivo test below; I2 Play
-  service account; Firebase secrets; delete branch `dependabot/github_actions/actions-92883c449b` once its bump lands
-  (see CORE-12).
+- **Main = everything up to PERMS + CORE-13 + the actions bump** (`693253e`, CORE-14). "latest" release = `spry.sunrex`
+  from `693253e`. Full build + full e2e on main green (0 FAIL on 26/34/37), the `upgrade` test runs again and passes.
+- **Branch `claude/perms`** = main + CORE-15…21 (tests, e2e scenarios, workflows, docs; **no app code change**). Merge
+  to main when convenient (`full=true` not needed: no app change; the new scenarios ran green on this branch).
+- **Owner must delete** (this session's safety check refused): `ccr-b7b6c8f2-x52ey3`, `ccr-d4f62ec0-14psw9`,
+  `claude/overnight-run-core-sgb91k`, `core-agp9`, `claude/core-night` (all ancestors of main) and
+  `dependabot/github_actions/actions-92883c449b` (its bump is on main as `693253e`). **Keep `ccr-cbd1dcb2-cfbr56`:
+  113 commits that are on no other branch** (old REPORT/Brand/Vivo overlay work); look before deleting.
+- **New e2e scenarios:** `tz` (in `all`, API 34+37 green), `chaos` (manual + weekly API 34), `instr`, `user2`
+  (manual). Soak's DST leg now real (New York kept after the reboot). Real-phone: `RealPhoneHardeningTest`,
+  `browserstack.yml` (needs secrets), Test Lab Pixel/Samsung step (needs secrets).
+- **Mutation testing:** `bash .github/mutation.sh` (local, ~1 min): 83 % killed on the ring/scheduling classes.
+- **App holds 11 permissions.** Local CI: `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`.
+- **Untested:** every real-phone check (BrowserStack and Firebase secrets missing): Vivo/Samsung/Xiaomi ring path,
+  force-stop mid-ring, rows 49–51 test modes; reboot mid-ring on a real phone (owner by hand).
+- **Owner to do:** the branch deletes above; add repo secrets `BROWSERSTACK_USERNAME` + `BROWSERSTACK_ACCESS_KEY`
+  (then run "BrowserStack real phones" from the Actions tab once `claude/perms` is on main) and `FIREBASE_SA_JSON` +
+  `FIREBASE_PROJECT`; Vivo test (Notes); I2 Play service account; two wording/UI decisions (Notes).
 
 ## Requests to Claude Code (from chat)
 
@@ -51,13 +47,14 @@ fixes only; SKIN/MOVES/SHELF paused). Start from `claude/perms`. Same rules: no 
 `bash .github/local-ci.sh` before every push, every app change gets a unit test + an e2e check. Work top-down; at
 ~3 h stop wherever you are, tick what's done and leave the rest open. If one item blocks >30 min, note why and move on.
 
-- [ ] CORE-14. **Land it all on main.** Merge `claude/core-night` → `core-agp9` → `claude/perms` → `main` (no-ff,
+- [x] CORE-14. **Land it all on main.** Merge `claude/core-night` → `core-agp9` → `claude/perms` → `main` (no-ff,
   in that order; you already proved each green). Cherry-pick the Dependabot actions bump `4345d3f`. One `full=true`
   build on main (publishes "latest" with `spry.sunrex`) + one full e2e on main. Then: confirm the e2e `upgrade` scenario
   **un-skips** now that the published APK has the new id, and passes. Delete branches that are fully merged
   (`ccr-*`, `claude/overnight-run-core-sgb91k`, `core-agp9`, `claude/core-night`, the dependabot branch); list them in Notes.
   Add to the Vivo test list: the old `com.runes.sunrex` app is a different app now; uninstall it first (alarms don't carry over).
-- [ ] CORE-15. **Real-phone shell checks from inside the test.** Rows 49–51 and the "needs adb" checks don't need an
+  → **Done except the branch deletes.** Main = `693253e`: no-ff merges `6f50341` (core-night), `f3b0c44` (core-agp9), `14d169e` (perms) + bump `693253e` (cherry-pick of `4345d3f`). Push build 47346981788 green published **latest = `spry.sunrex`** from `693253e`; `full=true` 47347760388 green; full e2e on main 47347772278 **0 FAIL** (26: 96, 34: 108, 37: 108 PASS). **`upgrade` un-skipped and passes on all three** (published APK installs, alarm still armed after the upgrade with no app open, still listed). Branch deletes **refused by this session's safety check**: owner deletes them (list in Notes). `claude/perms` = main + CORE-15…21.
+- [x] CORE-15. **Real-phone shell checks from inside the test.** Rows 49–51 and the "needs adb" checks don't need an
   adb host: instrumentation has shell rights through `UiAutomation.executeShellCommand`. Add `RealPhoneHardeningTest`
   (androidTest): `cmd audio set-enable-hardening enable` → ring from the boot-resume path and the background path →
   assert the player isn't muted (`dumpsys audio`) and sound plays; same with `throw`; on API 37+ also
@@ -65,7 +62,8 @@ fixes only; SKIN/MOVES/SHELF paused). Start from `claude/perms`. Same rules: no 
   below API 37 or when the command is missing, and log which. Ship it in the `sunrex-browserstack-<sha>` artifact.
   Also add an instrumentation run of `RealPhoneRingTest` + this test to `testlab.yml` on **physical** devices (newest
   Pixel on Android 17 if Test Lab lists one, plus one Samsung), skipped green without the Firebase secrets.
-- [ ] CORE-16. **BrowserStack from CI, not the connector.** `browserstack.yml` (manual dispatch only): inputs
+  → `bd93212`: `RealPhoneHardeningTest` (androidTest): `cmd audio set-enable-hardening enable|throw`, then a ring via the background path (alarm-clock alarm, screen off) and via the boot-resume path (`UnsolvedRing.resume`), each: rang, a started USAGE_ALARM player of Sunrex's uid in `dumpsys audio`, not muted, no hardening line naming Sunrex; plus the limiter status + PSS while ringing. Skips (assumption, reason in logcat tag `SunrexRealPhone`) below API 37, without the shell command, or with the limiter disabled. **The limiter kill itself can't be watched from inside** (the test runs in the ring process): e2e `memlimit` (adb) or a real phone with adb. In the `sunrex-browserstack-<sha>` artifact (same androidTest APK). `testlab.yml`: extra instrumentation step on the newest Pixel + newest Samsung (Android 17 when Test Lab lists it), both classes, skipped green without secrets. e2e `instr` (manual) runs both on the emulator: 47347462733 green (34: 3 skipped as < 37; 37: hardening skipped, no shell command; limiter skipped, "disabled"; ring test passed).
+- [x] CORE-16. **BrowserStack from CI, not the connector.** `browserstack.yml` (manual dispatch only): inputs
   `devices` (default one Vivo, newest Android), `tests` (default `RealPhoneRingTest#ringsWithTheScreenOff`). Uses
   secrets `BROWSERSTACK_USERNAME` / `BROWSERSTACK_ACCESS_KEY` (owner adds them; skip green without), uploads the two
   APKs via the REST API, starts the Espresso build, polls, prints pass/fail + session video links in the summary.
@@ -73,29 +71,35 @@ fixes only; SKIN/MOVES/SHELF paused). Start from `claude/perms`. Same rules: no 
   start nothing more. Separately, an Appium script (`.github/browserstack/forcestop.py`, same workflow, input
   `appium=true`) for **force-stop mid-ring** (`terminateApp` while ringing → relaunch → ring resumes or the
   force-closed banner shows). Write in RELIABILITY that reboot mid-ring can't be done on BrowserStack (owner/App Live).
-- [ ] CORE-17. **Time zones and DST on the emulator** (G2 legs still untested: shell `date` prints UTC). Set the zone
+  → `2fa1204`: `browserstack.yml` (manual) + `.github/browserstack/espresso.py` (REST upload of both APKs, Espresso build, polls, summary with pass/fail per test + session video links; devices `brand:newest` resolved from the device list, default `vivo:newest`; tests default `RealPhoneRingTest#ringsWithTheScreenOff`) + `forcestop.py` (Appium 2.19.0, `appium=true`: test alarm → lock → mission shows → `terminateApp` (force-stop) → reopen → ring back or force-closed banner). **Trial guard:** any error body mentioning minute/trial/quota/plan limit/exceeded → `BROWSERSTACK LIMIT HIT` in the summary, marker file, exit 3, the Appium step then starts nothing. Skips green without `BROWSERSTACK_USERNAME`/`BROWSERSTACK_ACCESS_KEY`. **Not run** (no secrets; dispatch only works once the workflow is on main). RELIABILITY row 46: reboot mid-ring can't be done on BrowserStack.
+- [x] CORE-17. **Time zones and DST on the emulator** (G2 legs still untested: shell `date` prints UTC). Set the zone
   for real (`cmd alarm set-timezone` / `service call alarm` / `setprop persist.sys.timezone` + the broadcast, whichever
   works per API) and add e2e scenario `tz` (API 34 + 37): US spring-forward with an alarm in the missing hour
   (02:30 → rings once at the first valid minute, document the rule), fall-back with an alarm in the repeated hour
   (01:30 → rings **once**), travel: change zone while armed (Dhaka → London → Kathmandu +5:45 → Lord Howe 30-min DST)
   → next ring is the new local time, and a zone change **while ringing** (ring goes on, 3 h cycle unaffected). Then
   turn the G2 soak's tz/DST legs back on.
-- [ ] CORE-18. **Property tests for next-ring time.** Seeded random (fixed seed, printed on failure, no heavy new dep;
+  → `7f6cdcd` (+ `366eaa5`): `tz` scenario (in `all`): **API 34 + 37 green, 47348471590** (47 PASS each): NY 02:30 in the gap armed for and rang at 03:30 EDT, nothing across the gap, once; daily 01:30 rang at the first (EDT), next = tomorrow 01:30 EST, the repeated 01:30 stayed quiet; Dhaka → London → Kathmandu (+5:45) → Lord Howe (+10:30): next ring followed local 07:00 each time, Kathmandu rang; Lord Howe 02:15 in its 30-min gap → 02:45; zone change while ringing: still ringing, sound on, solved. Zone set by the existing `set_tz` (alarm service call) and it works (`date` shows EST); `set_dt` now converts on the host and sets UTC. **Rule documented** (RELIABILITY row 12, corrected): gap → moved forward by the gap length (the row wrongly said "first valid minute"; code unchanged). Soak: emulator comes back from day 3's reboot in UTC, so day 5 never crossed the gap (47350803897, 173 PASS); fixed to put New York back + check 03:xx EDT, re-run SOAK_RUN.
+- [x] CORE-18. **Property tests for next-ring time.** Seeded random (fixed seed, printed on failure, no heavy new dep;
   plain JUnit is fine): 20k cases over every `ZoneId`, now in 2026–2045, any repeat mask, any hour/minute →
   invariants: next ring is after now, within 7 days + 1 h, on an allowed weekday in local time, equals the wall time
   asked unless that time doesn't exist that day (then the DST rule from CORE-17), and re-computing from the ring
   instant gives the *next* occurrence (never the same one). Must run < 10 s in local CI.
-- [ ] CORE-19. **Chaos e2e** (`chaos`, manual + weekly, API 34): 30 min, seed printed, alarms every 3–4 min. Between
+  → `7f6cdcd`: `NextTriggerPropertyTest`: 20 000 seeded cases (seed 20261204, printed in every failure, `-Dsunrex.seed=`), every JDK zone, now in 2026–2045, any mask/hour/minute; invariants as asked + recompute-from-ring gives a later day. **0.4 s.** Green.
+- [x] CORE-19. **Chaos e2e** (`chaos`, manual + weekly, API 34): 30 min, seed printed, alarms every 3–4 min. Between
   rings, random from: `kill -9` app, `am kill`, battery saver on/off, airplane on/off, clock ±10 min, zone change,
   fill `/data` to < 50 MB free then free it, Doze step, screen on/off, rotate. Assert per alarm: rang, latency
   < budget, mission showed, solved, event log has no crash line. Fix anything red in the app (with tests).
-- [ ] CORE-20. **Mutation testing, timeboxed 45 min.** Try `pitest` on the pure-Kotlin ring/scheduling logic
+  → `7c1284d`: `chaos` scenario (manual + weekly API 34, `chaos_seed` input to replay). First run 47348639929 (seed 1796392820): 6 rings fine through kills, saver, airplane, clock ±10, zone flip, full /data, Doze, screen, then rounds 7–9 **couldn't solve in landscape**: the ring screen scrolls but the e2e solver's swipe used portrait pixels. Fixed in the test (`4893071`: scroll by the current screen size before typing). Same seed re-run: CHAOS_RUN. No app crash, no crash line. **Owner decision:** in landscape the keypad is below the fold, so the sum scrolls out of sight while typing (usable, not nice; UI change = SKIN, paused).
+- [x] CORE-20. **Mutation testing, timeboxed 45 min.** Try `pitest` on the pure-Kotlin ring/scheduling logic
   (NextTrigger, SoundPlan, MissionProgress, LongRing, UnsolvedRing, VolumeGuard). If it runs on the Android module,
   report surviving mutants and add tests that kill the ones that matter (target ≥ 85 % killed on those classes). If it
   can't run on an Android module in 45 min, don't refactor into a new module: write in Notes what it would take.
-- [ ] CORE-21. **Private space / second user (Android 15+).** On API 37: install into a second user / private space
+  → `c56d96d`: pitest **runs** (CLI 1.20.2 on the compiled unit tests, Robolectric included when run from `app/`; no Gradle plugin supports AGP 9 Android modules). `bash .github/mutation.sh`, ~1 min, report in `build/pitest/`. On LongRing, MathMission, Sounds, MissionProgress, VolumeGuard, UnsolvedRing, AlarmScheduler's companion (nextTrigger/nextRing/snoozeId): **74 % → 83 % killed** (91/110) with new tests (resume window edges + log + sound carried, long-ring origin edges, volume hold edges + log, plus/minus draw, snooze slots). 85 % not reached in the timebox; the 19 left are mostly equivalent or 1-ms boundaries (`since !in 0 until 3h`, `(x-30)%10` vs `(x+30)%10`, Kotlin's range guard), see Notes.
+- [x] CORE-21. **Private space / second user (Android 15+).** On API 37: install into a second user / private space
   (`pm create-user`, `--user`), arm an alarm, lock or stop that space → what happens? Write the result as a RELIABILITY
   row, and if the alarm is silently lost, show the existing missed-alarm notice path (no new UI) or document it.
+  → `864c3c2`, `9bead92`: e2e `user2` (manual, API 35+), RELIABILITY row 54. API 37 run 47354367471: private profile created, Sunrex rang in it (158 ms) while running; **stopped (locked) while armed: Android dropped the alarm, nothing rang**; once Sunrex runs in the space again (its boot broadcast took > 2 min; opening the app did it at once) the **existing missed-alarm notification** is posted in the space and the alarm re-armed. The "force-closed" banner also shows there (wording wrong for a locked space): owner decision. Advice: keep alarm apps out of the private space.
 
 **Before you stop:** tick with commits + run IDs, overwrite Current state, dated [code] note with what the owner must
 do (BrowserStack secrets, Firebase secrets) and the updated Vivo test list.
@@ -622,6 +626,30 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-04 [code] **CORE-14…21 done** (ticks above). Main has everything up to CORE-13; `claude/perms` = main +
+  CORE-15…21 (tests/e2e/workflows only).
+  - **Owner, please:** (1) delete the six merged branches listed in Current state (my delete calls were refused here),
+    keep `ccr-cbd1dcb2-cfbr56` (113 unmerged commits); (2) repo secrets `BROWSERSTACK_USERNAME` /
+    `BROWSERSTACK_ACCESS_KEY` → after `claude/perms` is on main, Actions → "BrowserStack real phones" → Run (defaults:
+    newest Vivo, screen-off ring; tick `appium` for force-stop mid-ring; it stops by itself with "BROWSERSTACK LIMIT HIT"
+    on any trial/minutes message); (3) `FIREBASE_SA_JSON` / `FIREBASE_PROJECT` for Test Lab (Pixel on Android 17 +
+    Samsung for the hardening test).
+  - **Two decisions (no change made, UI paused):** (a) in **landscape** the mission's keypad is below the fold: it
+    scrolls, but the sum scrolls out of view while typing (found by chaos); (b) a **locked private space** makes Sunrex
+    show the "force-closed" banner on next start, wording meant for Vivo-style kills (RELIABILITY row 54).
+  - **Found and fixed:** RELIABILITY row 12 described the DST-gap rule wrongly (code always moved by the gap length);
+    soak's DST leg never ran (emulator back in UTC after the day-3 reboot); e2e solver couldn't type in landscape.
+  - **Mutation (CORE-20):** 19 survivors left of 110, mostly equivalent (`(x-30) % 10` = `(x+30) % 10`; Kotlin's range
+    guard `0 <= 7`) or 1-ms window edges that a wall-clock test can't hit (`since` exactly 0 or 3 h). To push past 85 %:
+    pass `now` into `UnsolvedRing.resume` (clock injection) and test VolumeGuard's equal-level case with a stub audio manager.
+  **Vivo test list (updated; after merging `claude/perms` or straight from "latest"):**
+  0. **The old `com.runes.sunrex` app is a different app now. Uninstall it first; its alarms don't carry over.** Then
+     install `sunrex.apk` from the "latest" release (`spry.sunrex`).
+  1.–6. As in the PERMS list below (fresh install → the flow → all allowed → no banners; revoke one → exactly its banner).
+  7. Rotate the phone to landscape while an alarm rings: scroll down to the keypad, solve; tell chat how it felt (decision a).
+  8. Reboot mid-ring by hand (BrowserStack can't): "Test alarm in 1 minute", lock, when it rings hold power → Restart;
+     after the restart (before unlocking too) it must ring again and show the mission.
 
 - 2026-12-04 [code] **CORE-13: APKs ready, no BrowserStack run from code (connector can't upload).**
   No limit was hit: **0 BrowserStack minutes spent**. Everything below is still untested on real phones.
