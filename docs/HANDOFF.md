@@ -18,25 +18,22 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-04 19:04 UTC (CORE-22…30 session) by [code]_
+_Last updated 2026-12-05 02:50 Dhaka (overnight 2, session 01:37) by [code]_
 
-- **Main = `99d9d4b`** = everything from CORE-22…30 (fast-forward of `claude/perms`; full sharded e2e 47400934552
-  green on that code, 0 FAIL on 26/34/37). "latest" (`sunrex.apk`, build 47404244062) and "play-bundle"
-  (`sunrex-play.aab`, run 47404244076) are published from `99d9d4b`.
-- **Branch `claude/perms`** = main (+ any later overnight commits). The overnight sessions (CORE-31…44) work here.
-- **E2e is sharded:** each API's scenarios on ~10-min shards, one emulator each; full run ~16.5 min (was ~40).
-  `split=false` = old single emulator. `apis` input is a JSON list (`[34]`, not `34`).
-- **One button for real phones:** Actions → "Real phones (one button)" (`realphones.yml`): secrets doctor → Test Lab
-  physical → BrowserStack Vivo ring → force-stop mid-ring → Samsung/Xiaomi if minutes are left → results committed to
-  `docs/REALPHONE.md` + a [ci] note here. Missing secrets skip green. `dry_run=true` rehearses it (run 47404244576 green).
-  "Secrets check" alone: `secrets-check.yml` (run 47404250226 green: all three groups 'missing', skipped green).
-- **Play:** `play.yml` validate-only by default; real upload once the owner did the first one by hand.
-- **Mutation:** 86.4 % (run 47391470617). Local CI: `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`
-  (now also actionlint, shellcheck, shard self-test, 67 pytest).
-- **App:** 11 permissions (unchanged). CORE-27 changed start-up (locked private space ≠ force-close).
-- **Untested:** every real-phone check (no secrets yet); reboot mid-ring on a real phone (owner, VIVO-TEST step 8).
-- **Owner to do:** see the newest [code] note (secrets, branch deletes, Vivo test, first Play upload, landscape
-  keypad decision).
+- **Main = `99d9d4b`** (unchanged tonight). "latest" + "play-bundle" published from it.
+- **Branch `claude/perms`** = main + CORE-32/33 work (`6db26a2` … this commit). App change: `764a83c` (AlarmScheduler:
+  re-arms one at a time; force-stop also detected via `getNextAlarmClock`). Full e2e without `escape` on `764a83c`:
+  run 47416102417 green, same PASS counts as main (26 = 129, 34 = 141, 37 = 141).
+- **Merge blocker:** e2e `escape` (now in `all`) fails 3 checks for test-spec reasons (Notes, 2026-12-05): the full
+  e2e can't be green until chat/owner decides how those checks should read. Don't merge around it.
+- **New e2e scenarios:** `escape` (in `all` + nightly, ~3.5 min) and `faults` (manual, solo, ~18 min).
+- **E2e is sharded** (~16.5 min full). `apis` input is a JSON list. Real phones: `realphones.yml` (skips green
+  without secrets). Play: `play.yml` validate-only by default.
+- **Mutation:** 86.4 % (run 47391470617). Local CI: `bash .github/local-ci.sh setup` (now installs actionlint-py on
+  its own: no wheel on Python 3.13), then `bash .github/local-ci.sh`. Unit tests: 135.
+- **App:** 11 permissions (unchanged).
+- **Untested:** every real-phone check (no secrets yet); reboot mid-ring on a real phone (VIVO-TEST step 8).
+- **Owner to do:** newest [code] note.
 
 ## Requests to Claude Code (from chat)
 
@@ -63,6 +60,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 02:50 [code] session 01:37 stops. **CORE-32** audit done (`docs/COVERAGE.md`), new e2e `escape` (in `all`) red on 3 checks that need a chat/owner decision (Notes) → **full e2e can't be green until then: don't merge around it**. **CORE-33 open, free to take** (not finished): 2 app bugs fixed (`764a83c`), e2e `faults` written; **next: API 26 crash mid-ring went silent for 59 min** (Notes, run 47417565479). Full e2e minus escape on `764a83c`: 47416102417 green (26 = 129, 34/37 = 141 PASS).
 - 02:03 [code] CORE-31 + CORE-28 ticked: fresh chaos seed 1796412614 (47407908782) 0 FAIL. CORE-22…30 session ends.
 - 01:47 [code] claimed CORE-33 (session 01:37). CORE-32: `6db26a2` (COVERAGE.md + e2e `escape`), e2e 47411826771 running.
 - 01:40 [code] claimed CORE-32 (session 01:37); also watching chaos 47407908782 for CORE-28/31.
@@ -79,12 +77,14 @@ can't be done right, leave it open with the reason instead of a half version.
   check proves it (unit test class, e2e scenario + check name, instr test, realphones step) or "real phone only →
   VIVO-TEST step N / realphones.yml step". Every row the emulator **can** prove but nothing proves yet becomes a
   sub-item here; do them in this batch, most ring-critical first.
+  → `6db26a2`, `9adee0f` (G2, I4 ticked; F1 stays open: UI text): `docs/COVERAGE.md` (every RELIABILITY row, escape route, open item; gaps handed to CORE-33…36/38). **CORE-32a** = e2e `escape` (Back, volume keys, Home, Recents, another app, clock +3 h mid-ring, force-stop with alarms armed) in `all` + nightly. Runs 47411826771, 47417560802: it found 2 app bugs (fixed in CORE-33, `764a83c`: API 26 now 0 app-side FAILs) and **3 checks that fail for test-spec reasons, left exactly as written** (Notes): open until chat/owner decides.
 - [ ] CORE-33. **Fault injection** (`faults` e2e scenario + unit tests): during or just before a ring: the chosen
   sound file deleted / unreadable, the notification channel deleted or set to silent by the user, alarm volume 0,
   DND (priority only / total silence), audio focus held by another app (call, music), Bluetooth/wired output routing
   (emulator: the audio-route equivalents), Room DB file corrupted or locked, prefs file corrupted, a thrown exception
   in the mission screen, the ring activity's process killed while the service lives. Each: still rings audibly with
   the documented fallback, mission solvable, event log explains it. Fix any red in the app with tests.
+  → `fc07eaa`, `764a83c`, `11f4db6`: e2e `faults` (manual, solo shard): ringtone gone/unreadable, volume at minimum, DND priority/total silence, incoming call, ring channel deleted, injected main-thread crash, prefs garbled, DB overwritten. App fixes from it + `escape`: re-arms one at a time (missed alarm was reported/counted twice), force-stop detection via `getNextAlarmClock` (Android 8 keeps PendingIntents), unit tests in `MissedAlarmTest`. Run 47417565479: **API 34 0 FAIL**, API 26 6 FAIL, 37 2 FAIL (Notes). **Open:** API 26 crash mid-ring → silent 59 min (top), DND not settable on API 26, volume not settable from the background on 34?/37 (row 50), audio focus held by music, output routing, DB locked.
 - [ ] CORE-34. **Standby and restrictions:** `am set-standby-bucket` rare/restricted, background-restricted
   (`appops RUN_ANY_IN_BACKGROUND ignore`), exact-alarm permission revoked while armed (API 33+: re-arm path + banner),
   battery saver "extreme" where available. Rings or reports exactly as RELIABILITY says. Add to e2e `all` if ≤ 5 min.
@@ -781,6 +781,35 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-05 [code] **Overnight 2, session 01:37: CORE-32 audit done, CORE-33 half done, 2 app bugs fixed.**
+  - **Done:** `docs/COVERAGE.md` (what proves every RELIABILITY row; gaps handed to CORE-33…38); G2 + I4 ticked.
+    New e2e `escape` (Back / volume keys / Home / Recents / another app / clock +3 h mid-ring / force-stop with alarms
+    armed) found two **app bugs, fixed with unit tests** (`764a83c`): (1) after a force-stop, app start re-armed
+    twice at once (API 37): the missed alarm was logged, notified and **counted in the score twice**; re-arms now run
+    one at a time. (2) **Android 8 (API 26) never got the force-closed banner**: it drops the alarms but keeps the
+    PendingIntents, so the check said "armed" and the missed notice said "never delivered"; now also compared with
+    `getNextAlarmClock()`. Confirmed on the emulator (run 47417560802: API 26 now shows ERASED, banner, right reason).
+    Full e2e minus escape on that code: 47416102417 green, same PASS counts as main.
+  - **Needs a decision (chat; checks left exactly as written, they keep `escape` and so the full e2e red, run
+    47417560802):** (a) "volume put back logged" after Home + volume keys: outside the ring screen the keys move the
+    *media* stream, the alarm volume never drops, nothing is put back (an added check lowers the alarm stream itself:
+    green on 34; on 26/37 only via the e2e hook). (b) "Recents → mission back by itself" (34/37): the overview only
+    *pauses* the ring screen (no "ring screen left"); it comes back once the overview is left (added check "another app
+    → mission back": green). (c) "force-stop erased the alarms (Android)" (26/37): `dumpsys alarm` keeps delivered RING
+    alarms in its history, so the grep can't tell pending from past (the e2e `armed()` helper has the same weakness).
+    Proposal: (a) keep the alarm-stream check, drop the key one; (b) keep "another app", drop the overview one;
+    (c) parse only the pending section. Chat: say yes/no per letter here and the next session applies it.
+  - **Found, not fixed yet (next session, ring-critical):** e2e `faults` API 26 (run 47417565479, events.log in its
+    artifact): an uncaught exception on the main thread mid-mission left the alarm **silent for 59 min**: no service
+    restart, no ring-guard line, nothing logged until a clock change resumed it (`RESUMING unsolved ring #8 after
+    TIME_SET`). kill -9 (flow) does come back on 26, so the crash path differs. Also on 26: DND can't be set from the
+    shell (neither `cmd notification set_dnd` nor `zen_mode`); on 37 the alarm volume can't be lowered from the
+    background (setStreamVolume ignored, like row 50), so the "volume at minimum" fault can't be injected there.
+  - **`faults` per API (run 47417565479):** **API 34: 0 FAIL** (every fault rings audibly, mission solvable, logged). API 37: only the volume fault (can't be injected, above). API 26: DND (can't be set) + the crash case (above) + the prefs case, which failed only because the crashed ring #8 resumed at that moment. Nothing is still running.
+  - **VIVO-TEST.md:** ring path unchanged (start-up detection only), no update needed.
+  - **Owner must do (no Claude can):** unchanged from the 2026-12-04 note below (secrets, branch deletes, Vivo test,
+    first Play upload, landscape keypad decision (a)).
 
 - 2026-12-04 [code] **CORE-22…30 done** (ticks above; CORE-28's fresh seed 1796412614, run 47407908782: 0 FAIL). Main = `99d9d4b`.
   - **Owner must do (no Claude can):**

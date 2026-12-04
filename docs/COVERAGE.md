@@ -34,10 +34,10 @@ red until then.
 | 13 | Two alarms same minute | U `RingServiceTest`; E `two`: same-minute alarms merged | — |
 | 14 | Alarm due while ringing | U `RingServiceTest`; E `two`: queued alarm rings next … second mission solved | — |
 | 15 | Ring screen closed / lost focus | E `flow` (process death), **E `escape`: Home / Recents → mission back by itself** | — |
-| 16 | Crash / process death mid-ring | U `RingServiceTest` (ring guard); E `flow`: ringing comes back, mission back, progress kept; E `chaos` kill -9 | Ring *activity's* process killed while the service lives: **→ CORE-33** |
+| 16 | Crash / process death mid-ring | U `RingServiceTest` (ring guard); E `flow`: ringing comes back, mission back, progress kept; E `chaos` kill -9; E `faults` crash (main-thread exception): green on 34/37 | **API 26: silent 59 min after the injected crash (run 47417565479) → CORE-33, open.** Activity and service share one process, so "activity killed while the service lives" can't happen |
 | 17 | Rotation / dark mode | E `flow`: progress kept after rotation / dark mode; `chaos` rotate | — |
-| 18 | Volume raised | U `VolumeGuardTest`, `RingServiceTest`; E `faults` volume (API 26 green; 34/37 re-run with the e2e volume hook) | — |
-| 19 | Silent / vibrate / DND | E `doze`: log: phone mode recorded; E `faults`: DND priority rings with sound, total silence rings + logged (34/37 green; 26 re-run with the `zen_mode` fallback) | — |
+| 18 | Volume raised | U `VolumeGuardTest`, `RingServiceTest`; E `faults` volume (26 + 34 green, run 47417565479; on 37 a background app can't lower the alarm volume, so the fault can't be injected) | — |
+| 19 | Silent / vibrate / DND | E `doze`: log: phone mode recorded; E `faults`: DND priority rings with sound, total silence rings + logged (34/37 green, run 47417565479; DND can't be set from the shell on API 26) | — |
 | 20 | Ringtone gone → built-in | U `SoundPlanTest`; E `faults`: gone + unreadable ringtone → built-in beeps, logged (26/34/37 green, run 47412592675) | — |
 | 21 | Vivo default alarm silent | Built-in sound is the default | Real phone only (VIVO-TEST step 7 hears it) |
 | 22 | Ring > 30 min keeps its wake lock | E `longring` (manual, 60 min: run 47190450435) | — |
