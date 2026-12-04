@@ -78,6 +78,12 @@ android {
     }
 
     buildFeatures { compose = true }
+    // CORE-40: AGP puts an encrypted dependency list (random key) into the APK signing block, so two builds of the same
+    // commit differed only there (.github/repro.sh). Play reads it from the bundle, which keeps it; the APK doesn't need it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = true
+    }
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
