@@ -15,7 +15,7 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-04 10:05 UTC (PERMS + CORE-10…12 session) by [code]_
+_Last updated 2026-12-04 (PERMS + CORE-10…13 session) by [code]_
 
 - **Main** = Milestones 1–5 + Z + D + CORE-1…5. Repo is public: standard runners free, minutes no longer tracked.
 - **Branch `claude/core-night`** = main + CORE-6…9 + docs, no app code change. Unchanged this session. Merge first.
@@ -27,11 +27,14 @@ _Last updated 2026-12-04 10:05 UTC (PERMS + CORE-10…12 session) by [code]_
   scenario green on 26/34/37 except the two PERMS banner-count checks (a broken counter in the test, fixed `86ff837`;
   perms-only re-run 47289123493 **0 FAIL** on all three) and one API 37 monkey stop where the emulator's own launcher
   crashed (no Sunrex crash; same as CORE-8; re-run 47290492956 0 FAIL). Soak 47307045393 0 FAIL. Merge after `core-agp9`.
+  CORE-13 (`69ff8d2`): `full=true` also uploads the BrowserStack APKs; 47313197395 green.
+- **BrowserStack:** connector tools were in this session but couldn't upload APKs (needs the account key, not in this
+  session), so **no real-phone run yet**; 0 minutes spent. Chat runs them with artifact `sunrex-browserstack-<sha>`.
 - **App now holds 11 permissions** (no `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). Setup flow re-asks for missing items at
   launch; banners come only from `PermissionState`.
 - **Local CI** works (`bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`); skips lint-vital (CI runs it).
   e2e build type compiles locally too: `./gradlew --init-script gradle/local-mirror.gradle --init-script gradle/local-sdk.gradle assembleE2e`.
-- **Untested:** row 51 limiter kill (limiter is **disabled on the emulator**, needs a real Android 17 phone); rows 49–50
+- **Untested:** real Vivo/Samsung/Xiaomi ring path (CORE-13, waiting on chat's BrowserStack run); row 51 limiter kill (limiter is **disabled on the emulator**, needs a real Android 17 phone); rows 49–50
   test mode (same); G2 soak's time-zone/DST legs (shell `date` prints UTC).
 - **Owner to do:** merge `claude/core-night` → `core-agp9` → `claude/perms` (in that order); Vivo test below; I2 Play
   service account; Firebase secrets; delete branch `dependabot/github_actions/actions-92883c449b` once its bump lands
@@ -110,7 +113,7 @@ CORE (after PERMS, or while PERMS e2e runs):
   itself (only the two PERMS counter checks, fixed since). **Green: chat can cherry-pick that one commit (`4345d3f`).** New PRs will
   come on Mondays once `claude/core-night` (limit lines removed) is on main.
 
-- [ ] CORE-13. **Real phones via BrowserStack** (owner connected the BrowserStack connector on 2026-12-04). If your
+- [x] CORE-13. **Real phones via BrowserStack** (owner connected the BrowserStack connector on 2026-12-04). If your
   session has `mcp__BrowserStack__*` tools, use App Automate / App Live: run the ring-path checks (screen-off ring →
   mission shows by itself, reboot mid-ring, force-stop mid-ring) on a **real Vivo** (newest Android on offer), a
   Samsung and a Xiaomi, and the rows 49–50 audio-hardening test on any real **Android 17** phone if they have one.
@@ -119,6 +122,10 @@ CORE (after PERMS, or while PERMS e2e runs):
   **Limit rule:** BrowserStack is a free trial with few minutes. Spend them only on these checks, smallest set first
   (Vivo screen-off ring first). The moment a call says minutes/trial/quota/plan limit, **stop using it**, write
   "**BROWSERSTACK LIMIT HIT**" + what was left untested at the top of your Notes entry, and carry on with the rest.
+  → **APKs done, phone runs not done from code** (see Notes 2026-12-04, CORE-13 entry). `69ff8d2`: `android.yml`
+  `full=true` now also uploads artifact **`sunrex-browserstack-<sha>`** (`sunrex-app.apk` = debug app,
+  `sunrex-test.apk` = androidTest with `RealPhoneRingTest`). First one: run 47313197395 (green),
+  `sunrex-browserstack-69ff8d27249f73b5fe288d613c3584385aeb1411`. No BrowserStack minutes spent.
 
 **Before you stop:** tick items with commits and run IDs, update Current state, add a dated [code] note with a
 **Vivo test list** for PERMS (fresh install → the flow → all allowed → no banners; revoke one → banner).
@@ -559,6 +566,25 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-04 [code] **CORE-13: APKs ready, no BrowserStack run from code (connector can't upload).**
+  No limit was hit: **0 BrowserStack minutes spent**. Everything below is still untested on real phones.
+  - **What blocked it:** `mcp__BrowserStack__*` tools were loaded. `runAppTestsOnBrowserStack` (Espresso) needs `bs://`
+    URLs for the app and the test suite. The only way to get them is `help-asset-upload`, which returns a `curl` that
+    needs `BROWSERSTACK_USERNAME:BROWSERSTACK_ACCESS_KEY`; this session doesn't have those. The connector's "mobile device
+    control" product can upload from a public link, but its search was refused by product routing ("ask the user
+    which product"). Reported to BrowserStack with `submitFeedback`. I didn't put a key in the repo or the env.
+  - **For chat:** download artifact `sunrex-browserstack-69ff8d27249f73b5fe288d613c3584385aeb1411` (run 47313197395)
+    → upload `sunrex-app.apk` as the Espresso app and `sunrex-test.apk` as the test suite → run on **Vivo (newest
+    Android) first**, then Samsung + Xiaomi. Test: `com.runes.sunrex.RealPhoneRingTest#ringsWithTheScreenOff`: grants the
+    permissions through the shell, sets an alarm 2 min ahead, turns the screen off, then checks that it rings, the ring
+    screen is in front and the screen check isn't blocked (≈3 min per phone). The build is from `claude/perms`, so it has PERMS.
+  - **Not coverable by Espresso:** reboot mid-ring and force-stop mid-ring kill the test's own process (the
+    instrumentation runs inside the app). Those two need App Live (by hand: start "Test alarm in 1 minute", lock, then
+    restart / force-stop from Settings when it rings, and check that the alarm comes back or the "force-closed" banner shows) or
+    an Appium session. Rows 49–50 (Android 17 audio hardening) need `adb shell` commands from RELIABILITY 49–50 on a
+    real Android 17 phone; App Automate Espresso can't run them, so it stays an owner/App Live check.
+  - **Vivo test list (PERMS)** is unchanged: see the entry below (steps 1–6).
 
 - 2026-12-04 [code] **PERMS-1…4 and CORE-10…12 done** (ticks above), all on `claude/perms` (which now includes
   `core-agp9`). Merge order: `claude/core-night` → `core-agp9` → `claude/perms`.
