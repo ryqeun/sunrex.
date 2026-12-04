@@ -558,10 +558,11 @@ scenario_idle() { # I4, manual only: standby cost with alarms armed and no ring,
 # PERMS-2/3/4: everything allowed -> no banner anywhere; revoke one -> exactly that banner; fix -> gone; a runtime
 # permission revoked -> the next launch asks for it in the setup flow and moves on by itself once granted.
 BANNERS='needs notifications to ring|show the alarm over your lock screen|so the mission shows even when|Battery optimization is still on|Exact alarms are off|switch is off for Sunrex|Set up Sunrex for your|battery mode. Alarms may not ring|hid the alarm screen|force-closed Sunrex'
-banner_count() { ui | grep -oE "text=\"[^\"]*($BANNERS)" | wc -l | tr -d ' '; }
+# Nodes (not text= attributes: the dump showed a banner's text elsewhere in its node, run 47283603972) with a banner phrase.
+banner_count() { ui | grep -oE '<node [^>]*>' | grep -cE "($BANNERS)"; }
 banners_are() {
   local n; n=$(banner_count); log "  banners on screen: $n (want $1)"
-  [ "$n" = "$1" ] || log "  texts: $(ui | grep -oE 'text="[^"]{1,50}' | head -8 | tr '\n' '|')"
+  [ "$n" = "$1" ] || log "  banner nodes: $(ui | grep -oE '<node [^>]*>' | grep -E "($BANNERS)" | cut -c1-300 | tr '\n' '|')"
   [ "$n" = "$1" ]
 }
 grant_all() {
