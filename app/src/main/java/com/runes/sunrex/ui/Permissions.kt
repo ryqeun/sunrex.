@@ -1,43 +1,38 @@
 package com.runes.sunrex.ui
 
-import android.Manifest
-import android.app.AlarmManager
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
 import android.provider.Settings
-import androidx.core.content.ContextCompat
-import com.runes.sunrex.alarm.NotifyCheck
+import com.runes.sunrex.alarm.PermissionState
 
-/** Status checks and system-setting shortcuts for what the alarm needs. */
+/**
+ * System-setting shortcuts for what the alarm needs. What is allowed is read only by [PermissionState] (PERMS-3).
+ */
 object Permissions {
-    fun notificationPermissionGranted(c: Context) = Build.VERSION.SDK_INT < 33 ||
-        ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-
-    /** Permission granted AND notifications / the "Ringing alarms" channel not switched off in system settings. */
-    fun notificationsAllowed(c: Context) = notificationPermissionGranted(c) && NotifyCheck.problem(c) == null
+    fun notificationPermissionGranted(c: Context) = PermissionState.notificationPermissionGranted(c)
 
     /** Ask for the permission if that can still help; otherwise open the system page where it was switched off. */
     fun fixNotifications(c: Context, request: () -> Unit) {
         if (!notificationPermissionGranted(c)) request() else openNotificationSetting(c)
     }
 
-    fun fullScreenAllowed(c: Context) = Build.VERSION.SDK_INT < 34 ||
-        c.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
-
-    fun exactAlarmsAllowed(c: Context) = Build.VERSION.SDK_INT < 31 ||
-        c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
-
-    fun batteryOptimized(c: Context) = !c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
+    /** PERMS-2/4: the one page that fixes [item] (notifications: the caller asks first via [fixNotifications]). */
+    fun openFor(c: Context, item: PermissionState.Item) {
+        when (item) {
+            PermissionState.Item.NOTIFICATIONS -> openNotificationSetting(c)
+            PermissionState.Item.FULL_SCREEN -> openFullScreenSetting(c)
+            PermissionState.Item.OVERLAY -> openOverlaySetting(c)
+            PermissionState.Item.BATTERY -> openBatterySetting(c)
+            PermissionState.Item.EXACT -> openExactAlarmSetting(c)
+            PermissionState.Item.MAKER_LOCK, PermissionState.Item.MAKER_POPUPS -> openAppPermissions(c)
+            PermissionState.Item.BACKGROUND -> openAppInfo(c)
+            PermissionState.Item.BRAND_GUIDE, PermissionState.Item.SCREEN, PermissionState.Item.NOT_KILLED -> openAutostartSetting(c)
+        }
+    }
 
     private fun pkg(c: Context) = Uri.parse("package:${c.packageName}")
-
-    /** "Display over other apps": lets the ring service open the alarm screen itself when full-screen alerts are blocked. */
-    fun overlayAllowed(c: Context) = Settings.canDrawOverlays(c)
 
     fun openOverlaySetting(c: Context) = open(c, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg(c)))
 

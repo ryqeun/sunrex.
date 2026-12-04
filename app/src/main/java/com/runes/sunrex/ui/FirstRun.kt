@@ -2,7 +2,6 @@ package com.runes.sunrex.ui
 
 import android.Manifest
 import android.content.Context
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,107 +32,57 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.EventLog
+import com.runes.sunrex.alarm.PermissionState
 
-private enum class Page { NOTIFICATIONS, FULL_SCREEN, OVERLAY, EXACT, BATTERY, BRAND, TEST }
-
-/** One-time setup: each needed permission on its own screen, then the brand guide, then a test alarm. */
+/**
+ * PERMS-2: the setup flow. Runs at first launch and at any launch where an item is missing and not skipped: one page
+ * per missing item, most important first, then (first launch only) the brand guide's test alarm. A page's button opens
+ * the exact settings page; on return the state is read again and the flow moves on by itself once the item is allowed.
+ * Skips are remembered ([SetupFlow]); the item stays missing and keeps its banner.
+ */
 @Composable
-fun FirstRun(onTest: () -> Unit, onFinish: () -> Unit) {
+fun FirstRun(firstRun: Boolean = true, onTest: () -> Unit, onFinish: () -> Unit) {
     val context = LocalContext.current
-    // Only the screens this phone actually needs, decided once.
-    val pages = remember {
-        buildList {
-            if (!Permissions.notificationsAllowed(context)) add(Page.NOTIFICATIONS)
-            if (!Permissions.fullScreenAllowed(context)) add(Page.FULL_SCREEN)
-            if (!Permissions.overlayAllowed(context)) add(Page.OVERLAY)
-            if (!Permissions.exactAlarmsAllowed(context)) add(Page.EXACT)
-            if (Permissions.batteryOptimized(context)) add(Page.BATTERY)
-            add(Page.BRAND)
-            add(Page.TEST)
-        }
+    var pending by remember { mutableStateOf(SetupFlow.pendingNow(context)) }
+    var testDone by remember { mutableStateOf(!firstRun) }
+    val total = remember { pending.size + if (firstRun) 1 else 0 }
+    fun refresh() {
+        pending = SetupFlow.pendingNow(context, PermissionState.logIfChanged(context, "setup"))
+        if (pending.isEmpty() && testDone) onFinish()
     }
-    var index by remember { mutableIntStateOf(0) }
-    fun next() {
-        if (index < pages.lastIndex) index++ else onFinish()
+    LifecycleResumeEffect(Unit) {
+        refresh()
+        onPauseOrDispose {}
     }
-    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { next() }
-    BackHandler(enabled = index > 0) { index-- }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // Denied for good (or switched off in settings): the settings page is the only fix left.
+        if (!granted && !Permissions.notificationPermissionGranted(context)) Permissions.openNotificationSetting(context)
+        refresh()
+    }
+    fun skip(item: PermissionState.Item) {
+        SetupFlow.skip(context, listOf(item))
+        EventLog.add(context, "setup: skipped ${item.label}")
+        refresh()
+    }
+    val current = pending.firstOrNull()
+    if (current == null && testDone) return
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row2(step = "${index + 1}/${pages.size}") {
-                EventLog.add(context, "setup skipped")
+            val step = (total - pending.size - if (testDone) 0 else 1).coerceIn(0, total - 1) + 1
+            Row2(step = "$step/$total") {
+                SetupFlow.skip(context, pending)
+                EventLog.add(context, "setup skipped: ${pending.joinToString { it.label }.ifEmpty { "test only" }}")
                 onFinish()
             }
-            when (pages[index]) {
-                Page.NOTIFICATIONS -> Ask(
-                    stringResource(R.string.setup_notif_title),
-                    stringResource(R.string.setup_notif_body),
-                    stringResource(R.string.allow),
-                    onSkip = ::next
-                ) {
-                    if (!Permissions.notificationPermissionGranted(context)) {
-                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        Permissions.openNotificationSetting(context) // switched off in system settings
-                        next()
-                    }
-                }
-
-                Page.OVERLAY -> Ask(
-                    stringResource(R.string.setup_overlay_title),
-                    stringResource(R.string.setup_overlay_body),
-                    stringResource(R.string.open_setting),
-                    onSkip = ::next
-                ) {
-                    Permissions.openOverlaySetting(context)
-                    next()
-                }
-
-                Page.FULL_SCREEN -> Ask(
-                    stringResource(R.string.setup_fsi_title),
-                    stringResource(R.string.setup_fsi_body),
-                    stringResource(R.string.open_setting),
-                    onSkip = ::next
-                ) {
-                    Permissions.openFullScreenSetting(context)
-                    next()
-                }
-
-                Page.EXACT -> Ask(
-                    stringResource(R.string.setup_exact_title),
-                    stringResource(R.string.setup_exact_body),
-                    stringResource(R.string.open_setting),
-                    onSkip = ::next
-                ) {
-                    Permissions.openExactAlarmSetting(context)
-                    next()
-                }
-
-                Page.BATTERY -> Ask(
-                    stringResource(R.string.setup_battery_title),
-                    stringResource(R.string.setup_battery_body),
-                    stringResource(R.string.turn_it_off),
-                    onSkip = ::next
-                ) {
-                    Permissions.openBatterySetting(context)
-                    next()
-                }
-
-                Page.BRAND -> {
-                    SetupGuide(doneLabel = stringResource(R.string.setup_brand_done)) {
-                        markSetupDone(context)
-                        next()
-                    }
-                    TextButton(onClick = ::next) { Text(stringResource(R.string.later)) }
-                }
-
-                Page.TEST -> Ask(
+            when (current) {
+                null -> Ask(
                     stringResource(R.string.setup_test_title),
                     stringResource(R.string.setup_test_body),
                     stringResource(R.string.test_alarm_button),
@@ -141,6 +90,25 @@ fun FirstRun(onTest: () -> Unit, onFinish: () -> Unit) {
                 ) {
                     onTest()
                     onFinish()
+                }
+
+                PermissionState.Item.BRAND_GUIDE -> {
+                    SetupGuide(doneLabel = stringResource(R.string.setup_brand_done)) {
+                        PermissionState.markBrandGuideDone(context)
+                        refresh()
+                    }
+                    TextButton(onClick = { skip(current) }) { Text(stringResource(R.string.later)) }
+                }
+
+                else -> {
+                    val spec = stepSpec(current)
+                    Ask(stringResource(spec.title), stringResource(spec.body), stringResource(spec.action), onSkip = { skip(current) }) {
+                        if (current == PermissionState.Item.NOTIFICATIONS) {
+                            Permissions.fixNotifications(context) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                        } else {
+                            Permissions.openFor(context, current)
+                        }
+                    }
                 }
             }
         }

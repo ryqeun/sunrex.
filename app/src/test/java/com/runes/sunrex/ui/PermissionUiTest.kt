@@ -1,0 +1,79 @@
+package com.runes.sunrex.ui
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.runes.sunrex.R
+import com.runes.sunrex.alarm.PermissionState.Item
+import com.runes.sunrex.alarm.PermissionState.Snapshot
+import com.runes.sunrex.alarm.PermissionState.Status
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** PERMS-2 (which steps to ask) and PERMS-4 (state -> banners). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class PermissionUiTest {
+    private fun state(vararg missing: Item, other: Status = Status.ALLOWED) =
+        Snapshot(Item.entries.associateWith { if (it in missing) Status.MISSING else other })
+
+    @Test
+    fun allAllowedMeansNoBannersAndNoSteps() {
+        assertEquals(emptyList<Item>(), banners(state()))
+        assertEquals(emptyList<Item>(), SetupFlow.pending(state(), emptySet()))
+    }
+
+    @Test
+    fun notNeededOrUnknownRaisesNothing() {
+        assertEquals(emptyList<Item>(), banners(state(other = Status.NOT_NEEDED)))
+        assertEquals(emptyList<Item>(), banners(state(other = Status.UNKNOWN)))
+    }
+
+    @Test
+    fun eachMissingItemGivesExactlyItsOwnBanner() {
+        Item.entries.forEach { item -> assertEquals(listOf(item), banners(state(item))) }
+    }
+
+    @Test
+    fun everyItemHasItsOwnBannerText() {
+        val texts = Item.entries.map { bannerSpec(it).text }
+        assertEquals(texts.size, texts.toSet().size)
+        assertEquals(R.string.banner_notifications, bannerSpec(Item.NOTIFICATIONS).text)
+        assertEquals(R.string.banner_killed, bannerSpec(Item.NOT_KILLED).text)
+    }
+
+    @Test
+    fun stepsInOrderOfImportanceAndOnlyStepItems() {
+        val all = state(*Item.entries.toTypedArray())
+        assertEquals(
+            listOf(Item.NOTIFICATIONS, Item.FULL_SCREEN, Item.OVERLAY, Item.BATTERY, Item.EXACT, Item.MAKER_LOCK, Item.MAKER_POPUPS, Item.BRAND_GUIDE),
+            SetupFlow.pending(all, emptySet())
+        )
+    }
+
+    @Test
+    fun skippedStepsAreNotAskedButKeepTheirBanner() {
+        val s = state(Item.OVERLAY, Item.BATTERY)
+        assertEquals(listOf(Item.BATTERY), SetupFlow.pending(s, setOf(Item.OVERLAY)))
+        assertEquals(listOf(Item.OVERLAY, Item.BATTERY), banners(s))
+    }
+
+    @Test
+    fun aSkipIsForgottenOnceAllowedSoARevokeAsksAgain() {
+        val kept = SetupFlow.forgetAllowed(setOf(Item.OVERLAY, Item.BATTERY), state(Item.BATTERY))
+        assertEquals(setOf(Item.BATTERY), kept)
+        assertEquals(listOf(Item.OVERLAY), SetupFlow.pending(state(Item.OVERLAY, Item.BATTERY), kept))
+    }
+
+    @Test
+    fun skipsAreRemembered() {
+        val c: Context = ApplicationProvider.getApplicationContext()
+        SetupFlow.skip(c, listOf(Item.OVERLAY))
+        SetupFlow.skip(c, listOf(Item.EXACT))
+        assertEquals(setOf(Item.OVERLAY, Item.EXACT), SetupFlow.skipped(c))
+        assertTrue(Item.OVERLAY !in SetupFlow.pending(state(Item.OVERLAY), SetupFlow.skipped(c)))
+    }
+}

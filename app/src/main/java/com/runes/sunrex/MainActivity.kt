@@ -14,6 +14,7 @@ import com.runes.sunrex.ui.AlarmListScreen
 import com.runes.sunrex.ui.AlarmViewModel
 import com.runes.sunrex.ui.FirstRun
 import com.runes.sunrex.ui.SettingsScreen
+import com.runes.sunrex.ui.SetupFlow
 import com.runes.sunrex.ui.SunrexTheme
 import com.runes.sunrex.ui.firstRunDone
 import com.runes.sunrex.ui.markFirstRunDone
@@ -27,9 +28,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             SunrexTheme {
                 var settings by rememberSaveable { mutableStateOf(false) }
-                var firstRun by rememberSaveable { mutableStateOf(!firstRunDone(this)) }
+                // PERMS-2: first launch, or any launch with a missing item the user hasn't skipped.
+                val firstLaunch = rememberSaveable { !firstRunDone(this) }
+                var firstRun by rememberSaveable { mutableStateOf(firstLaunch || SetupFlow.pendingNow(this).isNotEmpty()) }
                 if (firstRun) {
                     FirstRun(
+                        firstRun = firstLaunch,
                         onTest = { vm.scheduleTest() },
                         onFinish = {
                             markFirstRunDone(this)
