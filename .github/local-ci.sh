@@ -3,6 +3,7 @@
 #   bash .github/local-ci.sh setup   # once per fresh container (~2 min): Android SDK + local.properties
 #   bash .github/local-ci.sh         # lint, safety checks, unit tests, release APK, APK + Play checks
 #   bash .github/local-ci.sh test    # unit tests only
+#   bash .github/local-ci.sh ci      # actionlint + shellcheck + pytest of the CI scripts (no SDK needed)
 # Maven Central answers 429 to cloud sessions, so Gradle and the lint jars go through Google's official
 # Maven Central mirror (gradle/local-mirror.gradle; the lint jars stay SHA-256 pinned).
 set -euo pipefail
@@ -24,6 +25,9 @@ setup() {
   # AGP 8.11 asks for target "android-37" but the SDK names it "android-37.0": gradle/local-sdk.gradle
   # sets compileSdkMinor = 0 for local runs (an older copy-to-android-37 trick stopped working).
   rm -rf "$SDK/platforms/android-37"
+  # CORE-25: CI lint tools (actionlint, shellcheck) and the rehearsal's Python deps, from PyPI (reachable from sessions)
+  pip install --quiet actionlint-py shellcheck-py pytest "--only-binary=:all:" Appium-Python-Client==5.3.1 \
+    "google-auth>=2.30,<3" "requests>=2.31,<3" 2>&1 | grep -v "running pip as the 'root'" || true
   echo "sdk.dir=$SDK" > local.properties
   echo "Android SDK ready in $SDK"
 }
@@ -31,9 +35,11 @@ setup() {
 case "${1:-all}" in
   setup) setup ;;
   test) "${G[@]}" testDebugUnitTest ;;
+  ci) bash .github/ci-lint.sh ;; # workflows + scripts only (no Android SDK needed)
   all)
     MAVEN_MIRROR=$MIRROR bash .github/lint.sh
     bash .github/checks.sh
+    bash .github/ci-lint.sh
     # lint-vital is skipped locally: with platform android-37.0 it reports a false "MainActivity must extend
     # android.app.Activity" here (CI's android-37 platform doesn't). CI runs it on every build.
     "${G[@]}" testDebugUnitTest assembleRelease -x lintVitalRelease
@@ -43,5 +49,5 @@ case "${1:-all}" in
     PATH="$PATH:$SDK/build-tools/35.0.0" bash .github/play-check.sh "$apk" | tail -1
     echo "local CI green"
     ;;
-  *) echo "usage: $0 [setup|test|all]"; exit 2 ;;
+  *) echo "usage: $0 [setup|test|ci|all]"; exit 2 ;;
 esac

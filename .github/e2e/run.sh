@@ -184,7 +184,7 @@ scenario_reboot() {
   # Android starts ("To start Android, enter your PIN"): no app can run there, so test a plain reboot instead.
   FBE=0; [ "$(adb shell getprop ro.crypto.type | tr -d '\r')" = file ] && FBE=1
   [ "$FBE" = 1 ] && { adb shell locksettings set-pin 1234 >/dev/null 2>&1 || adb shell cmd lock_settings set-pin 1234 >/dev/null 2>&1; }
-  hook ADD --ei inMinutes $([ "$API" -lt 30 ] && echo 9 || echo 4) --es label reboot
+  hook ADD --ei inMinutes "$([ "$API" -lt 30 ] && echo 9 || echo 4)" --es label reboot
   reboot_dev; boot_wait
   if [ "$FBE" = 1 ] && locked; then
     log "  user is locked (file-based encryption): testing before-first-unlock"
@@ -637,6 +637,7 @@ scenario_perms() {
     check "PERMS: revoked notifications -> setup flow asks for them" wait_for 20 has_text "Let me make noise"
     shot "perms-flow-notifications"
     tap_text "Allow"; sleep 2
+    # shellcheck disable=SC2046 # two words on purpose: x y
     adb shell input tap $(bounds resource-id "com.android.permissioncontroller:id/permission_allow_button" | awk '{print int(($1+$3)/2), int(($2+$4)/2)}') 2>/dev/null
     check "PERMS: granted -> flow moves on by itself to the alarm list" wait_for 20 has_text "Test alarm in 1 minute"
     check "PERMS: ... with no banner" banners_are 0

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Helpers for the emulator end-to-end tests. Sourced by run.sh.
 P=spry.sunrex # applicationId; classes stay in com.runes.sunrex
 C=com.runes.sunrex
