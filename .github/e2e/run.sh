@@ -437,7 +437,11 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
       if ! quiet_for 20; then
         # The boot re-arm ran on the host's December clock; the jump to 2027 then fires those times at once (the newest
         # latency line is days long). That is the test's clock, not a boot bug: stop it and go on. Anything else fails.
-        local lat; lat=$(evlog | grep "latency: sound started" | tail -1 | grep -oE '[0-9]+ms' | tr -d 'ms')
+        # Its own "sound started" line comes a few seconds after the service shows up (run 47284632043 read day 2's).
+        local n0 lat; n0=$(evlog | grep -c "latency: sound started")
+        newer_latency() { [ "$(evlog | grep -c "latency: sound started")" -gt "$n0" ]; }
+        wait_for 30 newer_latency
+        lat=$(evlog | grep "latency: sound started" | tail -1 | grep -oE '[0-9]+ms' | tr -d 'ms')
         log "  ringing after the clock fix, newest sound latency ${lat:-none} ms"
         if [ "${lat:-0}" -gt 86400000 ]; then
           note "day 3: nothing ringing before the first alarm (boot ran on the host clock)" false
