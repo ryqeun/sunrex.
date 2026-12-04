@@ -52,7 +52,7 @@ jobs:
             runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug","scenarios":"flow extras"},{"api":28,"variant":"release","ram":"1024M","scenarios":"flow two monkey"},{"api":34,"variant":"release","scenarios":"chaos"}]'
           elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 93600 ]; then
             runs='[]' # nightly, but nothing new on main in 26 h: nothing new to test
-          else runs='[{"api":"37.0","variant":"release","scenarios":"upgrade perms flow overlay two doze screenoff"}]'; fi
+          else runs='[{"api":"37.0","variant":"release","scenarios":"upgrade perms flow overlay two doze screenoff escape"}]'; fi
           # Speed: each entry becomes ~10-min shards, one fresh emulator each, all in parallel (same checks, nothing dropped).
           [ "$runs" != '[]' ] && runs=$(python3 .github/e2e/shard.py "$runs" '${{ inputs.scenarios || 'all' }}' '${{ inputs.split || 'true' }}')
           echo "runs=$runs" >> "$GITHUB_OUTPUT"

@@ -383,6 +383,62 @@ scenario_longring() { # manual only (B8): one unsolved 60-min ring; CPU, wake lo
 }
 
 # SCENARIOS (space-separated) runs a subset for quick checks; default "all".
+alarm_vol() { # STREAM_ALARM index on the speaker (dumpsys audio; same format on API 26-37)
+  adb shell dumpsys audio | sed -n '/- STREAM_ALARM:/,/- STREAM_/p' | grep -m1 -oE '\(speaker\): [0-9]+' | grep -oE '[0-9]+$'
+}
+vol_is() { local v; v=$(alarm_vol); log "  alarm volume $v (want $1)"; [ "$v" = "$1" ]; }
+vol_down() { for _ in 1 2 3 4 5 6 7; do adb shell input keyevent KEYCODE_VOLUME_DOWN; done; sleep 1; }
+missed_posted() { adb shell dumpsys notification --noredact | grep "pkg=$P" -A3 | grep -q 'channel=missed'; }
+scenario_escape() { # CORE-32: escape routes + force-stop that only unit tests or the H1 audit covered (RELIABILITY 5, 44, 45, H1)
+  log "== CORE-32: Back / volume keys / Home / Recents / clock jump while ringing; force-stop erases armed alarms =="
+  open_app; hook CLEAR; home
+  hook ADD --ei hour 10 --ei minute 0 --es label escape; set_clock 0959 40; screen_off
+  check "escape: rings" wait_for 60 ringing || { ring_diag; hook CLEAR; return; }
+  check "escape: mission screen on top" wait_for 20 ring_screen_top
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 2
+  wait_for 10 ring_screen_top
+  adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
+  check "escape: Back -> still ringing with sound" sound_on
+  check "escape: Back -> mission still on top" ring_screen_top
+  local v0; v0=$(alarm_vol)
+  check "escape: alarm volume readable while ringing" test -n "$v0" # an empty read would make the next checks pass blind
+  vol_down # row 44: the ring screen eats the volume keys
+  check "escape: volume keys on the ring screen -> alarm volume unchanged" vol_is "$v0"
+  home; vol_down # row 44: from another screen the alarm volume is put back at once
+  check "escape: volume keys after Home -> alarm volume put back" wait_for 6 vol_is "$v0"
+  check "escape: volume put back logged" evlog_has "alarm volume lowered to .* while ringing: put back to"
+  check "escape: Home -> still ringing with sound" sound_on
+  check "escape: Home -> mission back by itself" wait_for 20 ring_screen_top
+  adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3
+  check "escape: Recents -> still ringing with sound" sound_on
+  check "escape: Recents -> mission back by itself" wait_for 20 ring_screen_top
+  clock_plus 11100 # row 45: +3 h 5 min on the wall clock must not end the 3 h ring cycle (monotonic)
+  sleep 25 # the ring cycle is checked every 10 s
+  check "escape: clock +3 h mid-ring -> still ringing with sound" sound_on
+  check "escape: clock +3 h mid-ring -> no ring end logged" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | sed -n '/escape/,\$p' | grep -q 'ring ended unsolved'"
+  wait_for 20 ring_screen_top
+  adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; sleep 2
+  check "escape: mission solved" solve_rest
+  check "escape: quiet after mission" wait_for 10 quiet
+  hook CLEAR # also drops the "Still up?" check
+  # Row 5: a force-stop erases armed alarms; the next app start re-arms them, warns, and reports the one that came due.
+  hook ADD --ei inMinutes 1 --es label stopped; hook ADD --ei hour 4 --ei minute 0 --es label later; home
+  check "escape: two alarms armed" armed
+  local m0; m0=$(evlog | grep -c 'MISSED #')
+  adb shell am force-stop $P; sleep 3
+  check "escape: force-stop erased the alarms (Android)" sh -c "! adb shell dumpsys alarm | grep -q 'com.runes.sunrex.RING'"
+  clock_plus 240 # the 1-min alarm came due while stopped (missed = due + backup 60 s + 60 s)
+  open_app
+  check "escape: re-armed on app start" wait_for 20 armed
+  check "escape: force-stop logged as ERASED" evlog_has "alarms were ERASED without a reboot"
+  check "escape: missed alarm logged once" sh -c "[ \$((\$(adb shell cat /data/user_de/0/$P/files/events.log | grep -c 'MISSED #') - $m0)) = 1 ]"
+  check "escape: missed reason is the force-close" evlog_has "MISSED #.*force-closed Sunrex"
+  check "escape: missed notification posted" wait_for 10 missed_posted
+  check "escape: force-closed banner shown" wait_for 10 has_text "force-closed Sunrex"
+  check "escape: nothing ringing after the re-arm" quiet_for 10
+  hook CLEAR
+}
+
 set_tz() { # G2: change the time zone like Settings does (alarm service), fall back to prop + broadcast
   adb shell service call alarm 3 s16 "$1" >/dev/null 2>&1; sleep 2
   if [ "$(adb shell getprop persist.sys.timezone | tr -d '\r')" != "$1" ]; then
@@ -844,6 +900,7 @@ want two && scenario_two_alarms
 want doze && scenario_doze
 want monkey && scenario_monkey
 want screenoff && scenario_screenoff
+want escape && scenario_escape
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs

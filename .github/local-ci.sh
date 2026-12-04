@@ -26,7 +26,10 @@ setup() {
   # sets compileSdkMinor = 0 for local runs (an older copy-to-android-37 trick stopped working).
   rm -rf "$SDK/platforms/android-37"
   # CORE-25: CI lint tools (actionlint, shellcheck) and the rehearsal's Python deps, from PyPI (reachable from sessions)
-  pip install --quiet actionlint-py shellcheck-py pytest "--only-binary=:all:" Appium-Python-Client==5.3.1 \
+  # actionlint-py on its own: it has no wheel for every Python (3.13 container, 2026-12-05), and one missing wheel
+  # made the whole --only-binary install fail silently (actionlint, shellcheck, pytest deps all absent).
+  pip install --quiet actionlint-py 2>&1 | grep -v "running pip as the 'root'" || true
+  pip install --quiet shellcheck-py pytest "--only-binary=:all:" Appium-Python-Client==5.3.1 \
     "google-auth>=2.30,<3" "requests>=2.31,<3" 2>&1 | grep -v "running pip as the 'root'" || true
   echo "sdk.dir=$SDK" > local.properties
   echo "Android SDK ready in $SDK"
