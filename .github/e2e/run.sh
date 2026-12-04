@@ -707,6 +707,64 @@ scenario_tz() { # CORE-17: DST gap/overlap, travel across zones (incl. +5:45 and
   set_tz "${orig:-UTC}"; adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null
 }
 
+# CORE-19 chaos: one disruption, chosen by the seeded $RANDOM. Leaves the phone usable (each one is undone, except
+# battery saver, screen and rotation, which stay as chosen until the next pick).
+chaos_fill=""
+chaos_step() {
+  local pid
+  case $((RANDOM % 11)) in
+    0) pid=$(adb shell pidof $P | tr -d '\r'); log "  chaos: kill -9 ($pid)"; [ -n "$pid" ] && adb shell kill -9 "$pid" ;;
+    1) log "  chaos: am kill"; adb shell am kill $P ;;
+    2) log "  chaos: battery saver $([ $((RANDOM % 2)) = 0 ] && echo on || echo off)"; adb shell cmd power set-mode $((RANDOM % 2)) >/dev/null 2>&1 ;;
+    3) log "  chaos: airplane on then off"; adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1; sleep 5; adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 ;;
+    4) log "  chaos: clock -10 min and back"; clock_plus -600; sleep 5; clock_plus 600 ;;
+    5) log "  chaos: zone to Asia/Kathmandu and back"; local z; z=$(adb shell getprop persist.sys.timezone | tr -d '\r'); set_tz Asia/Kathmandu; sleep 5; set_tz "${z:-UTC}" ;;
+    6) [ -n "$chaos_fill" ] && return 0
+       local free; free=$(adb shell df -k /data | awk 'NR==2 {print $4}' | tr -d '\r')
+       chaos_fill=$((free / 1024 - 45)); log "  chaos: /data filled to ~45 MB free (${chaos_fill} MB file)"
+       [ "$chaos_fill" -gt 0 ] && adb shell fallocate -l "${chaos_fill}M" /data/local/tmp/chaos.fill 2>/dev/null ||
+         adb shell dd if=/dev/zero of=/data/local/tmp/chaos.fill bs=1048576 count="$chaos_fill" 2>/dev/null ;;
+    7) log "  chaos: Doze step"; screen_off; adb shell dumpsys deviceidle step deep >/dev/null ;;
+    8) log "  chaos: screen off/on"; screen_off; sleep 3; screen_on ;;
+    9) log "  chaos: rotate"; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation $((RANDOM % 4)) ;;
+    *) log "  chaos: force Doze"; screen_off; adb shell dumpsys deviceidle force-idle >/dev/null ;;
+  esac
+  return 0
+}
+chaos_undo_fill() { [ -n "$chaos_fill" ] && { adb shell rm -f /data/local/tmp/chaos.fill; log "  chaos: /data freed"; chaos_fill=""; }; return 0; }
+chaos_solve() { solve 3 || solve_rest; } # a rotation or kill may recreate the screen mid-mission
+no_crash_line() { ! evlog | grep -q 'CRASH'; }
+scenario_chaos() { # CORE-19, manual + weekly (API 34): CHAOS_MIN minutes (30) of alarms every 3-4 min with random disruptions
+  local seed=${CHAOS_SEED:-$(date +%s)} end n=0 inmin wait t
+  RANDOM=$seed
+  log "== CORE-19: chaos, seed $seed (rerun: CHAOS_SEED=$seed), ${CHAOS_MIN:-30} min =="
+  open_app; hook CLEAR; home
+  end=$(($(date +%s) + ${CHAOS_MIN:-30} * 60))
+  while [ "$(date +%s)" -lt "$end" ]; do
+    n=$((n + 1)); inmin=$((3 + RANDOM % 2))
+    hook ADD --ei inMinutes "$inmin" --es label "chaos $n"
+    check "chaos $n: armed" wait_for 10 armed
+    t=$(($(date +%s) + inmin * 60 - 75)) # disruptions until ~75 s before the earliest possible ring
+    while [ "$(date +%s)" -lt "$t" ]; do chaos_step; sleep $((10 + RANDOM % 30)); done
+    adb shell dumpsys deviceidle unforce >/dev/null
+    screen_off
+    wait=$((inmin * 60 + 90))
+    check "chaos $n: rang" wait_for "$wait" ringing || { ring_diag; hook CLEAR; chaos_undo_fill; continue; }
+    check "chaos $n: mission screen showed" wait_for 30 ring_screen_top || ring_diag
+    check "chaos $n: sound within 10 s of the alarm time" latency_ok "sound started" 10000
+    screen_on
+    check "chaos $n: solved" chaos_solve
+    check "chaos $n: quiet" wait_for 10 quiet
+    chaos_undo_fill
+    check "chaos $n: no crash line in the event log" no_crash_line
+    hook CLEAR # also drops the "Still up?" check, so it can't ring into the next round
+  done
+  adb shell cmd power set-mode 0 >/dev/null 2>&1; adb shell settings put system user_rotation 0; adb shell settings put system accelerometer_rotation 1
+  log "  chaos: $n alarms, seed $seed"
+  adb logcat -d -b crash | grep -E "Process: $P" | head -5
+  check "chaos: no Sunrex crash in logcat" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want perms && scenario_perms
 want tz && scenario_tz
@@ -719,6 +777,7 @@ want screenoff && scenario_screenoff
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+[[ " ${SCENARIOS:-} " == *" chaos "* ]] && scenario_chaos       # never part of "all": 30 min (CORE-19)
 [[ " ${SCENARIOS:-} " == *" instr "* ]] && scenario_instr       # never part of "all": CORE-15 real-phone tests
 [[ " ${SCENARIOS:-} " == *" memlimit "* ]] && scenario_memlimit # never part of "all": CORE-11 probe
 [[ " ${SCENARIOS:-} " == *" longring "* ]] && scenario_longring # never part of "all": 60+ minutes

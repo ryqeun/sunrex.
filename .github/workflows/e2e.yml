@@ -11,7 +11,7 @@ on:
         description: "APK: release (R8, what the owner runs), debug (LeakCanary + StrictMode) or both"
         default: release
       scenarios:
-        description: "Scenarios: all, or any of upgrade perms tz flow overlay two doze monkey screenoff resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only) instr (real-phone instrumentation tests, manual only)"
+        description: "Scenarios: all, or any of upgrade perms tz flow overlay two doze monkey screenoff resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only) instr (real-phone instrumentation tests, manual only) chaos (30 min random disruptions, manual + weekly)"
         default: all
       idle_min:
         description: "Minutes for the idle scenario (I4)"
@@ -43,7 +43,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             runs=$(python3 -c 'import json,sys; a=json.loads(sys.argv[1]); v=sys.argv[2]; vs=["release","debug"] if v=="both" else [v]; print(json.dumps([{"api":x,"variant":y} for y in vs for x in a]))' '${{ inputs.apis }}' '${{ inputs.variant }}')
           elif [ "${{ github.event.schedule }}" = "23 21 * * 0" ]; then
-            runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug","scenarios":"flow extras"},{"api":28,"variant":"release","ram":"1024M","scenarios":"flow two monkey"}]'
+            runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug","scenarios":"flow extras"},{"api":28,"variant":"release","ram":"1024M","scenarios":"flow two monkey"},{"api":34,"variant":"release","scenarios":"chaos"}]'
           elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 93600 ]; then
             runs='[]' # nightly, but nothing new on main in 26 h: nothing new to test
           else runs='[{"api":"37.0","variant":"release","scenarios":"upgrade perms flow overlay two doze screenoff"}]'; fi
