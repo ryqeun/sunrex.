@@ -1034,7 +1034,8 @@ scenario_fuzz() { # CORE-36: garbage intents at the two exported components (fro
   log "== CORE-36: exported surface fuzz (RescheduleReceiver + launcher activity) =="
   open_app; hook CLEAR; home
   hook ADD --ei hour 11 --ei minute 0 --es label fuzz; sleep 1
-  local pid0 n0 big r=$P/$C.alarm.RescheduleReceiver a=$P/$C.MainActivity
+  local pid0 n0 n1 sched0 big r=$P/$C.alarm.RescheduleReceiver a=$P/$C.MainActivity
+  sched0=$(evlog | grep 'scheduled #' | tail -1 | tr -d '\r' | cut -d' ' -f3-) # "scheduled #N for <date time>" from the ADD
   pid0=$(adb shell pidof $P | tr -d '\r'); n0=$(evlog | wc -l); adb logcat -c
   big=$(head -c 30000 /dev/zero | tr '\0' 'x') # ~30 KB extra
   # Receiver: no action, garbage action, our own private RING/RESUME actions (must not ring), wrong-typed and huge extras.
@@ -1045,6 +1046,7 @@ scenario_fuzz() { # CORE-36: garbage intents at the two exported components (fro
   adb shell am broadcast -n $r -a fuzz.BIG --es label "$big" >/dev/null
   adb shell am broadcast -n $r -d 'content://fuzz/../../x' -t 'x/y' -c fuzz.CAT -f 0x10000000 >/dev/null
   adb shell am broadcast -a com.runes.sunrex.RING >/dev/null # implicit: must reach nothing of ours (receiver not exported)
+  sleep 2; n1=$(evlog | wc -l)
   # Launcher activity: garbage action/data/extras, huge extra, odd flags; it reads no intent data.
   adb shell am start -n $a -a fuzz.GARBAGE -d 'sunrex://x?y=%00' --es alarm drop --ei id -5 >/dev/null
   adb shell am start -n $a --es big "$big" >/dev/null
@@ -1054,9 +1056,13 @@ scenario_fuzz() { # CORE-36: garbage intents at the two exported components (fro
   check "fuzz: process never died" sh -c "[ \"\$(adb shell pidof $P | tr -d '\r')\" = '$pid0' ]"
   check "fuzz: no crash in logcat" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
   check "fuzz: no ANR" sh -c "! adb logcat -d | grep -q 'ANR in $P'"
-  evlog | tail -n +"$((n0 + 1))" > fuzz-new.txt; cp fuzz-new.txt shots/ 2>/dev/null || true
-  check "fuzz: 6 receiver intents logged as ignored" sh -c "[ \$(grep -c 'ignored unexpected broadcast' fuzz-new.txt) -eq 6 ]"
-  check "fuzz: nothing else happened (no ring, no reschedule, no alarm change)" sh -c "! grep -v 'ignored unexpected broadcast' fuzz-new.txt | grep -q ."
+  evlog | sed -n "$((n0 + 1)),${n1}p" > fuzz-receiver.txt; evlog | tail -n +"$((n1 + 1))" > fuzz-launcher.txt
+  cp fuzz-receiver.txt fuzz-launcher.txt shots/ 2>/dev/null || true
+  check "fuzz: 6 receiver intents logged as ignored" sh -c "[ \$(grep -c 'ignored unexpected broadcast' fuzz-receiver.txt) -eq 6 ]"
+  check "fuzz: receiver: nothing else happened (no ring, no reschedule)" sh -c "! grep -v 'ignored unexpected broadcast' fuzz-receiver.txt | grep -q ."
+  # Opening the app (any launcher intent) logs "app opened" and re-arms the list as it is: the same schedule line, nothing else.
+  check "fuzz: launcher: only 'app opened' and the unchanged schedule ($sched0)" \
+    sh -c "[ -n '$sched0' ] && ! cut -d' ' -f3- fuzz-launcher.txt | tr -d '\r' | grep -vxF -e 'app opened' -e '$sched0' | grep -q ."
   check "fuzz: not ringing" quiet
   # The alarm itself still rings on time, untouched.
   set_clock 1059 40; screen_off
