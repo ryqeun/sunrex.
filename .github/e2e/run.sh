@@ -618,6 +618,23 @@ scenario_perms() {
   check "PERMS: re-revoked battery -> flow asked again, skipped" has_text "Test alarm in 1 minute"
 }
 
+instr_ok() { echo "$INSTR_OUT" | grep -q "^OK (" && ! echo "$INSTR_OUT" | grep -q "Process crashed"; }
+scenario_instr() { # CORE-15, manual only: the real-phone instrumentation tests (Test Lab / BrowserStack) on the emulator
+  log "== CORE-15: RealPhoneRingTest + RealPhoneHardeningTest (am instrument) =="
+  [ -f plain-debug.apk ] && [ -f test.apk ] || { check "instrumentation APKs present" false; return; }
+  adb uninstall $P >/dev/null 2>&1
+  check "debug app installs" adb install -r plain-debug.apk
+  check "test APK installs" adb install -r test.apk
+  INSTR_OUT=$(adb shell am instrument -w \
+    -e class com.runes.sunrex.RealPhoneRingTest,com.runes.sunrex.RealPhoneHardeningTest \
+    $P.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tr -d '\r')
+  echo "$INSTR_OUT" | grep -E 'INSTRUMENTATION_STATUS: (test|stack)=|INSTRUMENTATION_STATUS_CODE|^OK |FAILURES|Tests run' | head -60
+  adb logcat -d -s SunrexRealPhone:* | grep -E 'SKIPPED|players|limiter|hardening' | head -20
+  check "instrumentation: all passed or skipped (OK line)" instr_ok
+  [ "$API" -ge 37 ] && note "API 37: hardening + limiter tests skip on the emulator (no shell command / limiter disabled), see logcat above" true
+  adb uninstall $P >/dev/null 2>&1; adb install -r "$APK" >/dev/null # back to the e2e build for anything after
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want perms && scenario_perms
 want flow && scenario_flow
@@ -629,6 +646,7 @@ want screenoff && scenario_screenoff
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+[[ " ${SCENARIOS:-} " == *" instr "* ]] && scenario_instr       # never part of "all": CORE-15 real-phone tests
 [[ " ${SCENARIOS:-} " == *" memlimit "* ]] && scenario_memlimit # never part of "all": CORE-11 probe
 [[ " ${SCENARIOS:-} " == *" longring "* ]] && scenario_longring # never part of "all": 60+ minutes
 [[ " ${SCENARIOS:-} " == *" idle "* ]] && scenario_idle         # never part of "all": IDLE_MIN minutes (I4)

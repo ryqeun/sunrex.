@@ -11,7 +11,7 @@ on:
         description: "APK: release (R8, what the owner runs), debug (LeakCanary + StrictMode) or both"
         default: release
       scenarios:
-        description: "Scenarios: all, or any of upgrade perms flow overlay two doze monkey screenoff resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only)"
+        description: "Scenarios: all, or any of upgrade perms flow overlay two doze monkey screenoff resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only) instr (real-phone instrumentation tests, manual only)"
         default: all
       idle_min:
         description: "Minutes for the idle scenario (I4)"
@@ -55,12 +55,14 @@ jobs:
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       # Higher than any published versionCode, so the upgrade test can install over the "latest" APK.
       - if: steps.m.outputs.runs != '[]'
-        run: ./gradlew assembleE2e assembleE2eRelease
+        run: ./gradlew assembleE2e assembleE2eRelease assembleDebug assembleDebugAndroidTest
         env: { VERSION_CODE: "2000000000" }
       - if: steps.m.outputs.runs != '[]'
         run: |
           mkdir apks && cp app/build/outputs/apk/e2e/app-e2e.apk apks/debug.apk
           cp app/build/outputs/apk/e2eRelease/app-e2eRelease.apk apks/release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk apks/plain-debug.apk # CORE-15 instr scenario
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/test.apk
           gh release download latest -p sunrex.apk -O apks/published.apk || gh release download latest -p sunrex-debug.apk -O apks/published.apk || echo "no published APK yet"
         env: { GH_TOKEN: "${{ github.token }}" }
       - if: steps.m.outputs.runs != '[]'
