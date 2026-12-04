@@ -27,7 +27,7 @@ object SpaceLock {
             return false
         }
         val profile = try {
-            c.getSystemService(UserManager::class.java).isProfile
+            c.getSystemService(UserManager::class.java).let { it.isProfile || it.isManagedProfile } // private space, work, clone
         } catch (_: Exception) {
             false
         }
