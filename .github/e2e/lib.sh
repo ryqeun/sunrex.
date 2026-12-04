@@ -132,7 +132,13 @@ for m in re.finditer(r"<node [^>]*>", xml):
   [ -n "$bad" ] && { log "  a11y issues on $1:"; echo "$bad"; }
   [ -z "$bad" ]
 }
-latency_ok() { # latency_ok "sound started|ring screen shown" MAX_MS: newest matching event log line is within budget
-  local ms; ms=$(evlog | grep "latency: $1" | tail -1 | grep -oE '[-0-9]+ms' | tr -d 'ms')
+latency_ok() { # latency_ok "sound started|ring screen shown" MAX_MS: this ring's line (after the newest "ringing #") is within budget
+  # CORE-22b: waits up to 15 s for it. Unsplit runs passed on an older ring's line when the check came first (sharded
+  # run 47393604268: overlay first on a fresh emulator, checked in the same second the ring started).
+  local ms t=15
+  while [ $t -gt 0 ]; do
+    ms=$(evlog | awk -v k="latency: ($1)" '/ ringing #/ {m = ""} $0 ~ k {m = $0} END {print m}' | grep -oE '[-0-9]+ms' | tr -d 'ms')
+    [ -n "$ms" ] && break; sleep 1; t=$((t - 1))
+  done
   log "  latency $1: ${ms:-none} ms (budget $2)"; [ -n "$ms" ] && [ "$ms" -le "$2" ]
 }

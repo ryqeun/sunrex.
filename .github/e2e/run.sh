@@ -13,6 +13,12 @@ adb shell settings put global hide_error_dialogs 1
 # Skipped while the published APK still has the old applicationId (O2: the first spry.sunrex build installs as a new app).
 OLD_PKG=$([ -f "${OLD_APK:-}" ] && "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"aapt2 dump packagename "$OLD_APK" 2>/dev/null)
 [ -f "${OLD_APK:-}" ] && [ "$OLD_PKG" != "$P" ] && log "  upgrade test skipped: published APK is $OLD_PKG, this build is $P"
+# Let the fresh emulator settle before any scenario, the upgrade test included (CORE-22b: with one shard per emulator
+# the upgrade test ran on a just-booted emulator and missed "Add alarm", run 47393604268): boot fully done,
+# no network time undoing the tests' clock changes, display awake and unlocked.
+for _ in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
+adb shell settings put global auto_time 0; adb shell settings put global auto_time_zone 0
+adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 20
 if [ -f "${OLD_APK:-}" ] && [ "$OLD_PKG" = "$P" ] && { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" upgrade "* ]]; }; then
   log "== C2: upgrade from the published APK keeps alarms armed =="
   check "published APK installs" adb install "$OLD_APK"
@@ -27,11 +33,6 @@ if [ -f "${OLD_APK:-}" ] && [ "$OLD_PKG" = "$P" ] && { [ "${SCENARIOS:-all}" = a
   check "alarm still listed after the upgrade" no_text "Bold of you to trust your body clock"
   hook CLEAR
 fi
-# Let the fresh emulator settle before any scenario (the upgrade test used to give it this time): boot fully done,
-# no network time undoing the tests' clock changes, display awake and unlocked.
-for _ in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
-adb shell settings put global auto_time 0; adb shell settings put global auto_time_zone 0
-adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 20
 adb install -r "$APK" >/dev/null || exit 1
 [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 if [ "$API" -ge 34 ]; then
