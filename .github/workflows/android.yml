@@ -97,6 +97,9 @@ jobs:
           fi
       - name: No internet, only approved permissions
         run: bash .github/check-apk.sh ${{ steps.b.outputs.apk }}
+      - name: Release APK size budget (CORE-38, docs/BUDGETS.md)
+        if: steps.b.outputs.apk == 'sunrex-release.apk'
+        run: git fetch -q --depth=1 origin main || true; bash .github/budget.sh apk sunrex-release.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sunrex-apk

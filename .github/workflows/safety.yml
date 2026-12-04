@@ -115,6 +115,8 @@ jobs:
           cache-cleanup: never
       - name: Build the release APK twice and compare
         run: bash .github/repro.sh "$RUNNER_TEMP/repro"
+      - name: Release APK size budget (CORE-38, docs/BUDGETS.md)
+        run: git fetch -q --depth=1 origin main || true; bash .github/budget.sh apk "$RUNNER_TEMP/repro/build1.apk"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: repro-apks, path: "${{ runner.temp }}/repro/", if-no-files-found: ignore }

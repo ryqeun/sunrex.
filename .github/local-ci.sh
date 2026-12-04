@@ -50,6 +50,7 @@ case "${1:-all}" in
     apk=app/build/outputs/apk/release/app-release.apk
     PATH="$PATH:$SDK/build-tools/35.0.0" bash .github/check-apk.sh "$apk" >/dev/null
     PATH="$PATH:$SDK/build-tools/35.0.0" bash .github/play-check.sh "$apk" | tail -1
+    bash .github/budget.sh apk "$apk" # CORE-38 (the local APK is unsigned/locally signed: a few KB off CI's)
     echo "local CI green"
     ;;
   *) echo "usage: $0 [setup|test|ci|all]"; exit 2 ;;
