@@ -61,9 +61,10 @@ open_app() {
 set_clock() { # set_clock HHMM [SS] (today); root needed
   adb shell "date $(adb shell date +%m%d | tr -d '\r')$1$(adb shell date +%Y | tr -d '\r').${2:-00}" >/dev/null; sleep 2
 }
-clock_plus() { # clock_plus SECONDS
-  local now; now=$(adb shell date +%s | tr -d '\r'); adb shell "date @$((now + $1))" >/dev/null 2>&1 || \
-    adb shell "date $(adb shell date -d @$((now + $1)) +%m%d%H%M%Y.%S | tr -d '\r')" >/dev/null; sleep 2
+clock_plus() { # clock_plus SECONDS (set in UTC: API 26's date has no @N, and its local-time fallback jumped by the
+  # zone offset outside UTC, e.g. 5:45 back in Kathmandu; found when tz first ran on API 26 in the sharded e2e)
+  local now; now=$(adb shell date +%s | tr -d '\r')
+  adb shell "date -u $(python3 -c 'import sys,datetime as d; print(d.datetime.fromtimestamp(int(sys.argv[1]), d.timezone.utc).strftime("%m%d%H%M%Y.%S"))' $((now + $1)))" >/dev/null; sleep 2
 }
 swipe_up() { # scroll content up by ~60% (or back down with -1), in the current orientation (CORE-19: landscape mission)
   local w h a=8 b=2; read -r w h < <(adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
