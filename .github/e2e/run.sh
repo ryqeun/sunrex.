@@ -765,6 +765,45 @@ scenario_chaos() { # CORE-19, manual + weekly (API 34): CHAOS_MIN minutes (30) o
   check "chaos: no Sunrex crash in logcat" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
 }
 
+u_evlog() { adb shell cat /data/user_de/$1/$P/files/events.log 2>/dev/null; }
+scenario_user2() { # CORE-21, manual only (API 35+): Sunrex in a private space (or a second user); lock/stop it while armed
+  log "== CORE-21: private space / second user =="
+  [ "$API" -ge 35 ] || { log "  needs API 35+"; return; }
+  local u kind=private
+  u=$(adb shell pm create-user --profileOf 0 --user-type android.os.usertype.profile.PRIVATE sunrex-private 2>&1 | tr -d '\r' | grep -oE '[0-9]+$')
+  if [ -z "$u" ]; then kind=secondary; u=$(adb shell pm create-user sunrex-second 2>&1 | tr -d '\r' | grep -oE '[0-9]+$'); fi
+  log "  created $kind user/profile: ${u:-none}"
+  check "user2: $kind user created" test -n "$u" || return
+  adb shell am start-user -w "$u" >/dev/null 2>&1; sleep 10
+  check "user2: Sunrex installed in user $u" sh -c "adb shell pm install-existing --user $u $P | grep -q installed"
+  adb shell pm grant --user "$u" $P android.permission.POST_NOTIFICATIONS 2>/dev/null
+  adb shell appops set --user "$u" $P USE_FULL_SCREEN_INTENT allow 2>/dev/null
+  # 1) running space: the alarm rings like in the main user
+  adb shell am broadcast --user "$u" -n $P/$C.E2eHooks -a com.runes.sunrex.e2e.ADD --ei inMinutes 2 --es label space >/dev/null; sleep 3
+  log "  alarm service lines for user $u: $(adb shell dumpsys alarm | grep -B1 -A3 'com.runes.sunrex.RING' | grep -oE 'uid=[0-9]+|u[0-9]+a[0-9]+' | sort -u | tr '\n' ' ')"
+  check "user2: armed in the $kind user (log)" wait_for 10 sh -c "adb shell cat /data/user_de/$u/$P/files/events.log 2>/dev/null | grep -q 'scheduled #'"
+  check "user2: rings while the space is running" wait_for 200 ringing
+  log "  ring log: $(u_evlog "$u" | grep -E 'sound started|latency' | tail -2 | tr '\n' '|')"
+  adb shell am broadcast --user "$u" -n $P/$C.E2eHooks -a com.runes.sunrex.e2e.CLEAR >/dev/null; sleep 3
+  check "user2: quiet after clear" wait_for 20 quiet
+  # 2) armed, then the space is locked/stopped (private space "lock" stops the profile): what happens to the alarm?
+  adb shell am broadcast --user "$u" -n $P/$C.E2eHooks -a com.runes.sunrex.e2e.ADD --ei inMinutes 2 --es label locked >/dev/null; sleep 3
+  local due; due=$(($(adb shell date +%s | tr -d '\r') + 180))
+  log "  before stop: RING alarms listed $(adb shell dumpsys alarm | grep -c 'com.runes.sunrex.RING')"
+  adb shell am stop-user -w -f "$u" 2>&1 | tr -d '\r' | head -2
+  sleep 5
+  log "  after stop: RING alarms listed $(adb shell dumpsys alarm | grep -c 'com.runes.sunrex.RING'); user state: $(adb shell am get-started-user-state "$u" 2>&1 | tr -d '\r')"
+  while [ "$(adb shell date +%s | tr -d '\r')" -lt "$due" ]; do ringing && break; sleep 5; done
+  if ringing; then note "user2: alarm rang although the $kind user was stopped" true; else
+    note "user2: stopped $kind user: alarm did NOT ring (Android stops its apps and alarms)" false; fi
+  # 3) unlock/start the space again: does the existing missed-alarm path tell the user?
+  adb shell am start-user -w "$u" >/dev/null 2>&1; sleep 25
+  log "  user $u log tail: $(u_evlog "$u" | tail -6 | tr '\n' '|')"
+  check "user2: missed alarm reported when the space starts again" sh -c "adb shell cat /data/user_de/$u/$P/files/events.log | grep -q 'MISSED'"
+  log "  missed notification in user $u: $(adb shell dumpsys notification --noredact 2>/dev/null | grep -A2 "pkg=$P" | grep -iE 'userId=$u|missed' | head -3 | tr -d '\r' | tr '\n' '|')"
+  adb shell pm remove-user "$u" >/dev/null 2>&1
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want perms && scenario_perms
 want tz && scenario_tz
@@ -777,6 +816,7 @@ want screenoff && scenario_screenoff
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+[[ " ${SCENARIOS:-} " == *" user2 "* ]] && scenario_user2       # never part of "all": CORE-21 probe
 [[ " ${SCENARIOS:-} " == *" chaos "* ]] && scenario_chaos       # never part of "all": 30 min (CORE-19)
 [[ " ${SCENARIOS:-} " == *" instr "* ]] && scenario_instr       # never part of "all": CORE-15 real-phone tests
 [[ " ${SCENARIOS:-} " == *" memlimit "* ]] && scenario_memlimit # never part of "all": CORE-11 probe
