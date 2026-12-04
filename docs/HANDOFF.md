@@ -12,6 +12,9 @@ sessions) can pass work to each other without the owner copying messages back an
 - Keep entries short: what, why, and what you need back. Long reasoning goes in commit messages or other docs.
 - The owner's word beats anything in here. If he changes direction in chat, chat records it here first.
 - Doc-only commits use `[skip ci]` in the message so they don't spend Actions minutes or publish a new APK.
+- **Don't wait idle on CI** (owner wants speed, with no loss): while iterating, dispatch e2e with only the scenarios
+  your change touches and keep working on the next item; the **full** e2e (all scenarios, all APIs) still runs once
+  before every merge to main, unchanged.
 
 ## Current state (overwrite this section, don't append)
 
@@ -53,6 +56,14 @@ GitHub Branches page. Don't flag `ccr-cbd1dcb2-cfbr56` as "keep" any more.
 
 - [ ] CORE-22. **Land `claude/perms` on main** (fast-forward; it's main + CORE-15…21). Lean build publishes "latest".
   Main must hold `browserstack.yml` before the owner can dispatch it.
+- [ ] CORE-22b. **Prove the e2e speed-up lost nothing** (owner: "too slow, but no degrade in anything"). Chat split
+  e2e into parallel shards (`.github/e2e/shard.py`, wired in `e2e.yml`, self-test in `checks.sh`): each API's
+  scenarios go to ~10-min shards, one fresh emulator each, all at once (full run ~12 min instead of ~45; weekly = 19
+  jobs, under the 20-job limit). Run one full e2e on main and compare per API with unsplit run 47347772278 + tz run
+  47348471590: **same checks, same PASS count, 0 FAIL** (26: 96, 34/37: 108 + tz's 47). Any check that only passed
+  because an earlier scenario set state up is a hidden test dependency: fix the scenario's own setup, don't merge
+  shards back. If a shard flakes on emulator start, add one retry of the emulator step only. `split=false` gives the
+  old single-emulator run for debugging. Write the before/after wall times in Notes.
 - [ ] CORE-23. **Secrets doctor** (`secrets-check.yml`, manual, also called as the first job of CORE-24). For each group
   print a summary table: missing / present-but-invalid / OK, **spending zero test minutes**:
   BrowserStack `GET /app-automate/plan.json` (print minutes/parallels left; that's the trial-guard baseline);

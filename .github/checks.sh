@@ -22,4 +22,6 @@ PY
 # Only the launcher activity and the system-broadcast receiver may be exported in the shipped app.
 n=$(grep -c 'android:exported="true"' app/src/main/AndroidManifest.xml)
 if [ "$n" -ne 2 ]; then echo "::error::Expected 2 exported components in the main manifest, found $n"; fail=1; fi
+# e2e sharding: every scenario still runs exactly once, no shard over ~10 min (shard.py).
+python3 .github/e2e/shard.py --self-test >/dev/null || { echo "::error::e2e shard split drops or doubles a scenario"; fail=1; }
 exit $fail

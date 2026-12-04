@@ -1,6 +1,6 @@
 name: Emulator e2e
 
-# Manual runs, nightly and weekly; never on push (an e2e run takes 15-100 min). Public repo: standard runners are free.
+# Manual runs, nightly and weekly; never on push (sharded: ~12 min for a full run; soak/chaos/longring take longer). Public repo: standard runners are free.
 on:
   workflow_dispatch:
     inputs:
@@ -22,6 +22,9 @@ on:
       chaos_seed:
         description: "Seed for the chaos scenario (empty: time-based, printed in the log)"
         default: ""
+      split:
+        description: "Split scenarios across parallel emulators (~12 min instead of ~45); false = one emulator per API (old way)"
+        default: "true"
       hardening:
         description: "Android 17 background-audio hardening test mode on API 37+: empty (off), enable or throw (RELIABILITY 49-50)"
         default: ""
@@ -50,7 +53,10 @@ jobs:
           elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 93600 ]; then
             runs='[]' # nightly, but nothing new on main in 26 h: nothing new to test
           else runs='[{"api":"37.0","variant":"release","scenarios":"upgrade perms flow overlay two doze screenoff"}]'; fi
+          # Speed: each entry becomes ~10-min shards, one fresh emulator each, all in parallel (same checks, nothing dropped).
+          [ "$runs" != '[]' ] && runs=$(python3 .github/e2e/shard.py "$runs" '${{ inputs.scenarios || 'all' }}' '${{ inputs.split || 'true' }}')
           echo "runs=$runs" >> "$GITHUB_OUTPUT"
+          python3 -c 'import json,sys; [print(r["api"], r["variant"], r["shard"], "->", r["scenarios"]) for r in json.loads(sys.argv[1])]' "$runs" >> "$GITHUB_STEP_SUMMARY" || true
       - if: steps.m.outputs.runs != '[]'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
@@ -96,7 +102,7 @@ jobs:
           target: google_apis
           profile: pixel_5
           ram-size: ${{ matrix.ram || inputs.ram || '' }} # weekly low-end run: 1 GB on Android 9 (D5)
-          script: SCENARIOS="${{ matrix.scenarios || inputs.scenarios || 'all' }}" VARIANT=${{ matrix.variant }} OLD_APK=published.apk bash .github/e2e/run.sh ${{ matrix.variant }}.apk
+          script: SCENARIOS="${{ matrix.scenarios }}" VARIANT=${{ matrix.variant }} OLD_APK=published.apk bash .github/e2e/run.sh ${{ matrix.variant }}.apk
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "e2e-shots-api${{ matrix.api }}-${{ matrix.variant }}", path: shots/ }
+        with: { name: "e2e-shots-api${{ matrix.api }}-${{ matrix.variant }}${{ matrix.ram && '-lowram' || '' }}-${{ matrix.scenarios == 'chaos' && 'chaos' || matrix.shard }}", path: shots/ }
