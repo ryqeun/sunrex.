@@ -26,6 +26,20 @@ tap() { local b; b=$(bounds "$1" "$2"); [ -z "$b" ] && { log "  not found: $2"; 
 tap_text() { tap text "$1"; }        # matches text that STARTS WITH $1
 tap_desc() { tap content-desc "$1"; }
 long_press() { local b; b=$(bounds text "$1"); [ -z "$b" ] && return 1; set -- $b; local x=$((($1 + $3) / 2)) y=$((($2 + $4) / 2)); adb shell input swipe $x $y $x $y 1200; }
+tap_settled() { # tap text $1 only once two dumps a second apart give it the same place (a window still opening or
+  # laying out moves it: a tap at the old place is lost)
+  local a b t=10
+  a=$(bounds text "$1")
+  while [ "$t" -gt 0 ]; do sleep 1; b=$(bounds text "$1"); [ -n "$b" ] && [ "$a" = "$b" ] && break; a=$b; t=$((t - 1)); done
+  tap text "$1"
+}
+editor_closed() { ! ui | grep -q 'text="Save"'; }
+# Save in the alarm editor, and the editor must really close (a lost tap used to pass "saved" with the editor still
+# open: run 47440259366, API 34 upgrade test, then "armed" failed). On failure, log what had the focus.
+save_alarm() {
+  tap_settled "Save" && wait_for 6 editor_closed && return 0
+  log "  editor still open after Save: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"; return 1
+}
 has_text() { ui | grep -q "$1"; }
 no_text() { ! has_text "$1"; }
 wait_for() { local t=$1; shift; while [ "$t" -gt 0 ]; do "$@" && return 0; sleep 2; t=$((t - 2)); done; return 1; }

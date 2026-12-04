@@ -24,8 +24,8 @@ if [ -f "${OLD_APK:-}" ] && [ "$OLD_PKG" = "$P" ] && { [ "${SCENARIOS:-all}" = a
   check "published APK installs" adb install "$OLD_APK"
   [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
   open_app
-  tap_desc "Add alarm"; sleep 2
-  check "alarm saved in the published app" tap_text "Save"; sleep 2
+  tap_desc "Add alarm"; wait_for 10 has_text "Save"
+  check "alarm saved in the published app" save_alarm
   check "published app armed the alarm" wait_for 10 armed
   check "new build installs over it" adb install -r "$APK"
   check "alarm still armed after the upgrade (no app open)" wait_for 30 armed
@@ -80,7 +80,7 @@ scenario_flow() {
   open_app; hook CLEAR
   open_editor() { for _ in 1 2 3; do tap_desc "Add alarm"; wait_for 6 has_text "Save" && return 0; done; return 1; }
   check "editor opens from +" open_editor # the first tap on a just-booted emulator is sometimes lost
-  check "save alarm" tap_text "Save"; sleep 1
+  check "save alarm" save_alarm
   check "rings-in shown" wait_for 6 has_text "Rings in"
   set_clock 0659 40; screen_off
   check "rings at 07:00" wait_for 60 ringing
@@ -1030,6 +1030,79 @@ scenario_user2() { # CORE-21, manual only (API 35+): Sunrex in a private space (
   adb shell pm remove-user "$u" >/dev/null 2>&1
 }
 
+# CORE-34 / RELIABILITY 11, 36: standby buckets, background restriction and the exact-alarm app-op. setAlarmClock
+# alarms are exempt from bucket and background limits, so each one must still ring, log the state at ring time, and
+# (background restriction) show the "Restricted" banner until it is lifted.
+restrict_ring() { # restrict_ring NAME HOUR: alarm at HOUR:00 set from adb (app in the background), clock to 20 s before, screen off
+  hook ADD --ei hour "$2" --ei minute 0 --es label "$1"; home; set_clock "$(printf %02d $(($2 - 1)))59" 40; screen_off
+}
+restrict_rings() { # restrict_rings NAME HOUR: rings, sound, mission solved, quiet
+  check "restrict $1: rings" wait_for 60 ringing
+  check "restrict $1: sound playing" wait_for 10 sound_on
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+  check "restrict $1: mission screen on top" wait_for 20 ring_screen_top
+  check "restrict $1: mission solved" solve_rest
+  check "restrict $1: quiet" wait_for 10 quiet
+}
+bucket_is() { [ "$(adb shell am get-standby-bucket $P | tr -d '\r')" = "$1" ]; } # 40 rare, 45 restricted
+restricted_banner() { has_text 'battery mode. Alarms may not ring'; }
+no_restricted_banner() { ! restricted_banner; }
+scenario_restrict() {
+  log "== CORE-34: restrict: standby bucket rare / restricted, background-restricted, exact-alarm app-op denied =="
+  adb logcat -c; open_app; hook CLEAR; home
+  if [ "$API" -ge 28 ]; then # am set-standby-bucket: API 28+ (restricted bucket: API 30+)
+    adb shell am set-standby-bucket $P rare
+    check "restrict rare: bucket set" bucket_is 40
+    restrict_ring rare 15
+    check "restrict rare: still rare just before the ring" bucket_is 40
+    restrict_rings rare 15
+    check "restrict rare: bucket logged at ring time" log_since_has "added #.* at 15:00" "standby bucket: rare"
+    hook CLEAR
+  else
+    log "  restrict: no standby buckets on API $API (Android 9+), bucket cases not run"
+  fi
+  if [ "$API" -ge 30 ]; then
+    adb shell am set-standby-bucket $P restricted
+    check "restrict bucket: bucket set" bucket_is 45
+    restrict_ring bucket 16
+    check "restrict bucket: still restricted just before the ring" bucket_is 45
+    restrict_rings bucket 16
+    check "restrict bucket: bucket logged at ring time" log_since_has "added #.* at 16:00" "standby bucket: RESTRICTED"
+    hook CLEAR
+  fi
+  # Background-restricted by the user (Settings > Battery > Restricted): API 28+ op RUN_ANY_IN_BACKGROUND, API 26 RUN_IN_BACKGROUND.
+  local op=RUN_ANY_IN_BACKGROUND; [ "$API" -lt 28 ] && op=RUN_IN_BACKGROUND
+  adb shell cmd appops set $P $op ignore
+  restrict_ring bgrestricted 17
+  restrict_rings bgrestricted 17
+  if [ "$API" -ge 28 ]; then
+    check "restrict bgrestricted: logged at ring time" log_since_has "added #.* at 17:00" "background restricted: true"
+    front
+    check "restrict bgrestricted: banner shown" wait_for 10 restricted_banner
+    shot "restrict-banner"
+  fi
+  hook CLEAR
+  adb shell cmd appops set $P $op allow
+  if [ "$API" -ge 28 ]; then
+    front
+    check "restrict bgrestricted: banner gone once lifted" wait_for 10 no_restricted_banner
+  fi
+  # Row 11: exact alarms. Android 13+ grants USE_EXACT_ALARM at install (users can't revoke it): denying the
+  # SCHEDULE_EXACT_ALARM op while armed must change nothing; new alarms still arm, and it rings.
+  if [ "$API" -ge 33 ]; then
+    hook ADD --ei hour 18 --ei minute 0 --es label exactop; home
+    adb shell cmd appops set $P SCHEDULE_EXACT_ALARM deny
+    check "restrict exactop: alarm still armed after the op is denied" wait_for 6 armed
+    hook CLEAR; hook ADD --ei hour 18 --ei minute 0 --es label exactop; home
+    check "restrict exactop: a new alarm arms with the op denied" wait_for 6 armed
+    set_clock 1759 40; screen_off
+    restrict_rings exactop 18
+    adb shell cmd appops set $P SCHEDULE_EXACT_ALARM default
+    hook CLEAR
+  fi
+  check "restrict: no crash" sh -c "! adb logcat -d | grep -E 'FATAL EXCEPTION|ANR in' | grep -q '$P'"
+}
+
 scenario_fuzz() { # CORE-36: garbage intents at the two exported components (from adb, as another app would): no crash, no alarm change
   log "== CORE-36: exported surface fuzz (RescheduleReceiver + launcher activity) =="
   open_app; hook CLEAR; home
@@ -1088,6 +1161,7 @@ want fuzz && scenario_fuzz
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+[[ " ${SCENARIOS:-} " == *" restrict "* ]] && scenario_restrict # CORE-34: joins "all" once green on every API
 [[ " ${SCENARIOS:-} " == *" faults "* ]] && scenario_faults     # not yet in "all": CORE-33 (~12 min)
 [[ " ${SCENARIOS:-} " == *" user2 "* ]] && scenario_user2       # never part of "all": CORE-21 probe
 [[ " ${SCENARIOS:-} " == *" chaos "* ]] && scenario_chaos       # never part of "all": 30 min (CORE-19)
@@ -1119,7 +1193,7 @@ adb shell am start -W -n $P/$C.MainActivity >/dev/null; wait_for 20 app_ready
 check "RTL: main screen renders" has_text "Test alarm in 1 minute"
 shot "rtl-main"
 check "RTL: editor opens" tap_desc "Add alarm"; sleep 2; shot "rtl-editor"
-check "RTL: editor saves" tap_text "Save"
+check "RTL: editor saves" save_alarm
 adb shell settings put global debug.force_rtl 0; hook CLEAR
 
 # Cold start (process killed in the background, not force-stopped) and "open app -> alarm saved".
