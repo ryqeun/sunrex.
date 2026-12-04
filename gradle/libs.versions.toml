@@ -12,11 +12,11 @@ room = "2.8.5"
 leakcanary = "2.14"
 kover = "0.9.11"
 junit = "4.13.2"
-robolectric = "4.16.1"
+robolectric = "4.18.1"
 androidxTestCore = "1.6.1"
 androidxTestRunner = "1.6.2"
 androidxTestExtJunit = "1.2.1"
-uiautomator = "2.3.0"
+uiautomator = "2.4.1"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
