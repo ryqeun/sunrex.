@@ -21,8 +21,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Stop the phone sleeping mid-alarm. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Ask to skip the battery saver so the alarm is not killed. -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- PERMS-1: no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; the battery step opens App info / the list (RELIABILITY.md). -->
 
     <!-- S3: read Vivo's own "lock screen" / "background pop-ups" switches (read-only, no permission). -->
     <queries>

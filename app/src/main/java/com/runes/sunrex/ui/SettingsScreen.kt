@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.EventLog
-import com.runes.sunrex.alarm.OemPermissions
+import com.runes.sunrex.alarm.PermissionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -72,11 +72,15 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // PERMS-3/4: every status on this screen comes from PermissionState, read again on each resume.
+                val perms = PermissionState.read(context)
+                fun ok(i: PermissionState.Item) = perms[i] != PermissionState.Status.MISSING
+                fun shown(i: PermissionState.Item) = perms[i] == PermissionState.Status.ALLOWED || perms[i] == PermissionState.Status.MISSING
                 SetupGuide(onDone = {
-                    markSetupDone(context)
+                    PermissionState.markBrandGuideDone(context)
                     tick++
                 })
-                val optimized = Permissions.batteryOptimized(context)
+                val optimized = !ok(PermissionState.Item.BATTERY)
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.battery_title), fontWeight = FontWeight.Bold)
@@ -90,40 +94,16 @@ fun SettingsScreen(onBack: () -> Unit) {
                         if (optimized) Text(stringResource(R.string.battery_list_hint))
                     }
                 }
-                CheckRow(
-                    stringResource(R.string.check_notifications),
-                    stringResource(R.string.check_notifications_why),
-                    Permissions.notificationsAllowed(context)
-                ) {
-                    Permissions.openNotificationSetting(context)
-                }
-                CheckRow(stringResource(R.string.check_fsi), stringResource(R.string.check_fsi_why), Permissions.fullScreenAllowed(context)) {
-                    Permissions.openFullScreenSetting(context)
-                }
-                CheckRow(stringResource(R.string.check_overlay), stringResource(R.string.check_overlay_why), Permissions.overlayAllowed(context)) {
-                    Permissions.openOverlaySetting(context)
-                }
-                val maker = OemPermissions.check(context)
-                if (maker.lockScreen != OemPermissions.State.UNKNOWN) {
-                    CheckRow(
-                        stringResource(R.string.check_maker_lock),
-                        stringResource(R.string.check_maker_lock_why),
-                        maker.lockScreen == OemPermissions.State.ALLOWED
-                    ) {
-                        Permissions.openAppPermissions(context)
-                    }
-                }
-                if (maker.backgroundPopups != OemPermissions.State.UNKNOWN) {
-                    CheckRow(
-                        stringResource(R.string.check_maker_popups),
-                        stringResource(R.string.check_maker_lock_why),
-                        maker.backgroundPopups == OemPermissions.State.ALLOWED
-                    ) {
-                        Permissions.openAppPermissions(context)
-                    }
-                }
-                CheckRow(stringResource(R.string.check_exact), stringResource(R.string.check_exact_why), Permissions.exactAlarmsAllowed(context)) {
-                    Permissions.openExactAlarmSetting(context)
+                val rows = listOf(
+                    Triple(PermissionState.Item.NOTIFICATIONS, R.string.check_notifications, R.string.check_notifications_why),
+                    Triple(PermissionState.Item.FULL_SCREEN, R.string.check_fsi, R.string.check_fsi_why),
+                    Triple(PermissionState.Item.OVERLAY, R.string.check_overlay, R.string.check_overlay_why),
+                    Triple(PermissionState.Item.MAKER_LOCK, R.string.check_maker_lock, R.string.check_maker_lock_why),
+                    Triple(PermissionState.Item.MAKER_POPUPS, R.string.check_maker_popups, R.string.check_maker_lock_why),
+                    Triple(PermissionState.Item.EXACT, R.string.check_exact, R.string.check_exact_why)
+                )
+                rows.filter { shown(it.first) }.forEach { (item, title, why) ->
+                    CheckRow(stringResource(title), stringResource(why), ok(item)) { Permissions.openFor(context, item) }
                 }
 
                 Card(Modifier.fillMaxWidth()) {

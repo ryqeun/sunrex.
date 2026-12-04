@@ -56,6 +56,9 @@ class E2eHooks : BroadcastReceiver() {
                         E2eLeaks.dumpHeap()
                     }
 
+                    // Stops whatever rings without touching the alarms (soak: a ring caused by the test's own clock jump).
+                    "com.runes.sunrex.e2e.STOP" -> stopRinging(c)
+
                     "com.runes.sunrex.e2e.CLEAR" -> {
                         dao.getAll().forEach {
                             scheduler.cancel(it.id)
@@ -65,16 +68,8 @@ class E2eHooks : BroadcastReceiver() {
                         scheduler.cancel(AlarmScheduler.TEST_ID)
                         DeviceStorage.prefs(c, "scheduler").edit().remove("test_at").commit() // or a clock change re-arms it
                         scheduler.cancelWakeCheck()
-                        // Clean slate for the next scenario: stop anything still ringing, queued alarms included
-                        // (one stop rings the next alarm in line).
-                        repeat(STOP_TRIES) {
-                            if (!RingState.ringing.value) return@repeat
-                            RingState.dismissing = true
-                            try {
-                                RingService.stop(c)
-                            } catch (_: Exception) {}
-                            Thread.sleep(STOP_WAIT_MS)
-                        }
+                        // Clean slate for the next scenario: stop anything still ringing, queued alarms included.
+                        stopRinging(c)
                     }
                 }
                 StandbyService.update(c)
@@ -82,6 +77,18 @@ class E2eHooks : BroadcastReceiver() {
                 result.finish()
             }
         }
+    }
+}
+
+/** Stops the ring, queued ones too (one stop rings the next alarm in line). */
+private fun stopRinging(c: Context) {
+    repeat(STOP_TRIES) {
+        if (!RingState.ringing.value) return
+        RingState.dismissing = true
+        try {
+            RingService.stop(c)
+        } catch (_: Exception) {}
+        Thread.sleep(STOP_WAIT_MS)
     }
 }
 

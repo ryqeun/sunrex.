@@ -309,6 +309,48 @@ scenario_screenoff() { # S6: screen off + PIN: the ring screen is up over the lo
   adb shell locksettings clear --old 1234 >/dev/null 2>&1 || adb shell cmd lock_settings clear --old 1234 >/dev/null 2>&1
 }
 
+scenario_memlimit() { # manual only (CORE-11, RELIABILITY row 51): Android 17 memory limiter vs. a ringing Sunrex
+  log "== Row 51: memory limiter (API $API, RAM $(adb shell cat /proc/meminfo | grep -m1 MemTotal | tr -s ' ' | tr -d '\r')) =="
+  log "  am help, memory lines: $(adb shell am help 2>&1 | grep -iE 'memory|limiter' | tr -d '\r' | head -8 | tr '\n' '|')"
+  log "  am help, limiter block: $(adb shell am help 2>&1 | grep -A6 'memory-limiter' | tr -d '\r' | tr -s ' ' | tr '\n' '|')"
+  log "  am memory-limiter status (idle): $(adb shell am memory-limiter status 2>&1 | tr -d '\r' | tr -s ' ' | head -20 | tr '\n' '|')"
+  log "  device_config limiter flags: $(adb shell device_config list 2>/dev/null | grep -iE 'limiter|anon_swap|memory_limit' | tr -d '\r' | head -8 | tr '\n' '|')"
+  log "  dumpsys activity, Memory limiter section: $(adb shell dumpsys activity 2>/dev/null | grep -A12 'Memory limiter' | tr -d '\r' | tr -s ' ' | tr '\n' '|')"
+  open_app; hook CLEAR; hook ADD --ei inMinutes 1 --es label mem; home; screen_off
+  check "memlimit: rings" wait_for 150 ringing
+  check "memlimit: sound" wait_for 10 sound_on
+  sleep 20
+  local mi; mi=$(adb shell dumpsys meminfo $P | tr -d '\r')
+  log "  ringing Sunrex meminfo: $(echo "$mi" | grep -E 'TOTAL PSS|TOTAL RSS|TOTAL SWAP|Java Heap|Native Heap|Private Other' | tr -s ' ' | head -8 | tr '\n' '|')"
+  # Memory pressure like a low-RAM phone: trim, then kill the process the way the limiter does (no clean shutdown).
+  log "  am memory-limiter status (ringing): $(adb shell am memory-limiter status 2>&1 | grep -iE "$P|limit|swap|anon" | tr -d '\r' | tr -s ' ' | head -12 | tr '\n' '|')"
+  adb shell am send-trim-memory $P COMPLETE >/dev/null 2>&1 || true; sleep 3
+  check "memlimit: still ringing after COMPLETE trim" sound_on
+  adb shell am memory-factor set CRITICAL >/dev/null 2>&1; sleep 20
+  log "  memory factor: $(adb shell am memory-factor show 2>&1 | tr -d '\r'); limiter: $(adb shell am memory-limiter status 2>&1 | grep -iE "$P|kill" | tr -d '\r' | tr -s ' ' | head -6 | tr '\n' '|')"
+  check "memlimit: still ringing under CRITICAL memory pressure" sound_on
+  adb shell am memory-factor reset >/dev/null 2>&1
+  # The limiter's own test hook: a manual limit of 1% of RAM on the ringing process (Sunrex rings at ~27 MB PSS).
+  local pid; pid=$(adb shell pidof $P | tr -d '\r')
+  log "  manual limit 1% on pid $pid: $(adb shell am memory-limiter manual "$pid" 1 2>&1 | tr -d '\r' | head -c 200)"
+  log "  limiter status: $(adb shell am memory-limiter status 2>&1 | tr -d '\r' | tr -s ' ' | head -12 | tr '\n' '|')"
+  limited() { [ "$(adb shell pidof $P | tr -d '\r')" != "$pid" ]; }
+  if wait_for 60 limited; then
+    log "  the limiter ended pid $pid (exit info below)"
+  else
+    note "memlimit: limiter killed the ringing process at a 1% limit" false
+    adb shell am memory-limiter manual "$pid" none >/dev/null 2>&1
+    adb shell "kill -9 $pid" # same abrupt end, so the comeback is still tested
+  fi
+  sleep 2
+  check "memlimit: sound back after the process is killed" wait_for 60 sound_on
+  check "memlimit: mission back by itself" wait_for 90 ring_screen_top
+  log "  exit reasons: $(adb shell dumpsys activity exit-info $P 2>/dev/null | grep -E 'reason=|description=' | head -6 | tr -d '\r' | tr '\n' '|')"
+  check "memlimit: mission solved" solve_rest
+  check "memlimit: quiet" wait_for 10 quiet
+  hook CLEAR
+}
+
 scenario_longring() { # manual only (B8): one unsolved 60-min ring; CPU, wake locks, modelled power, still ringing?
   log "== B8: 60-minute unsolved ring =="
   open_app; hook CLEAR; hook ADD --ei inMinutes 1 --es label long; home; screen_off
@@ -377,7 +419,7 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
   set_dt 031005002027.00 # Wed 10 Mar 2027; US clocks go forward on Sun 14 Mar (day 5)
   for t in "6 30" "13 15" "22 45"; do set -- $t; hook ADD --ei hour $1 --ei minute $2 --ei days 127 --es label "soak$1"; done
   home; screen_off
-  local d day
+  local d day before="" extra="" skip_log=0
   for d in 1 2 3 4 5 6 7; do
     day=$(printf "03%02d" $((9 + d)))
     log "-- day $d ($day) --"
@@ -386,13 +428,31 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
       adb shell dumpsys deviceidle force-idle >/dev/null; adb shell settings put global low_power 1
     fi
     if [ $d = 3 ]; then
-      set_dt "${day}05002027.00"; reboot_dev; boot_wait
+      before=$(stats); set_dt "${day}05002027.00"; reboot_dev; boot_wait
       # CORE-7: the emulator boots with the host's real clock (December 2026), so put 2027 back at once; else the
       # alarms re-armed for the real date fire on the next jump and overlap the soak rings (run 47200698617).
       adb shell settings put global auto_time 0; set_dt "${day}05012027.00"; screen_off
       log "  clock after reboot: $(adb shell date | tr -d '\r')"
       check "day 3: re-armed after reboot" wait_for 60 armed
-      check "day 3: nothing ringing before the first alarm" quiet_for 20
+      if ! quiet_for 20; then
+        # The boot re-arm ran on the host's December clock; the jump to 2027 then fires those times at once (the newest
+        # latency line is days long). That is the test's clock, not a boot bug: stop it and go on. Anything else fails.
+        # Its own "sound started" line comes a few seconds after the service shows up (run 47284632043 read day 2's).
+        local n0 lat; n0=$(evlog | grep -c "latency: sound started")
+        newer_latency() { [ "$(evlog | grep -c "latency: sound started")" -gt "$n0" ]; }
+        wait_for 30 newer_latency
+        lat=$(evlog | grep "latency: sound started" | tail -1 | grep -oE '[0-9]+ms' | tr -d 'ms')
+        log "  ringing after the clock fix, newest sound latency ${lat:-none} ms"
+        if [ "${lat:-0}" -gt 86400000 ]; then
+          note "day 3: nothing ringing before the first alarm (boot ran on the host clock)" false
+          hook STOP; check "day 3: stray clock-jump ring stopped" wait_for 20 quiet; sleep 5
+          # Its counters and log lines are the test's, not the soak's: remember them to take them out at the end.
+          extra=$(paste -d' ' <(echo "$(stats)" | tr ' ' '\n') <(echo "$before" | tr ' ' '\n') | awk 'NF == 2 {printf "%d ", $1 - $2}' | sed 's/ $//')
+          skip_log=$(evlog | wc -l); log "  stray ring counters (due on-time late missed shown blocked): $extra"
+        else
+          check "day 3: nothing ringing before the first alarm" false
+        fi
+      fi
     fi
     if [ $d = 5 ]; then # live across the DST gap: 01:59 -> 03:00
       set_dt "${day}01592027.00"; sleep 70
@@ -407,9 +467,17 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
     fi
   done
   local s; s=$(stats); log "  counters (due on-time late missed shown blocked): $s"
+  if [ -n "$extra" ]; then # day 3's stray clock-jump ring taken out
+    s=$(paste -d' ' <(echo "$s" | tr ' ' '\n') <(echo "$extra" | tr ' ' '\n') | awk 'NF == 2 {printf "%d ", $1 - $2}' | sed 's/ $//')
+    log "  counters without the stray ring: $s"
+  fi
   check "counters: 21 due, 21 on time, 0 late, 0 missed" sh -c "echo '$s' | grep -q '^21 21 0 0 '"
   check "counters: 21 screens shown, 0 blocked" sh -c "echo '$s' | grep -q ' 21 0$'"
-  check "no MISSED in the log" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | grep -q MISSED"
+  adb shell cat /data/user_de/0/$P/files/events.log | grep -n -B4 -A1 MISSED | head -30 # shown when the check below fails
+  # Day 3's reboot runs on the host's December clock; putting 2027 back makes the app report those December times as
+  # missed "because the clock changed" (right for a real clock jump; run 47301631815). Only those lines are excused.
+  local boot_jump='^03-12 05:0[0-2]:[0-9]{2} MISSED #[0-9]+ at [^:]+:[0-9]{2}( [AP]M)?: the clock or time zone changed'
+  check "no MISSED in the log (day 3 boot-clock lines excused)" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | tail -n +$((${skip_log:-0} + 1)) | grep MISSED | grep -qvE '$boot_jump'"
   [ "$FAILS" -gt 0 ] && { log "  event log tail:"; adb shell cat /data/user_de/0/$P/files/events.log | tail -80 | sed 's/^/    /'; }
   set_tz UTC; hook CLEAR
 }
@@ -495,7 +563,63 @@ scenario_idle() { # I4, manual only: standby cost with alarms armed and no ring,
   adb shell dumpsys battery reset; hook CLEAR
 }
 
+# PERMS-2/3/4: everything allowed -> no banner anywhere; revoke one -> exactly that banner; fix -> gone; a runtime
+# permission revoked -> the next launch asks for it in the setup flow and moves on by itself once granted.
+BANNERS='needs notifications to ring|show the alarm over your lock screen|so the mission shows even when|Battery optimization is still on|Exact alarms are off|switch is off for Sunrex|Set up Sunrex for your|battery mode. Alarms may not ring|hid the alarm screen|force-closed Sunrex'
+# Nodes (not text= attributes: the dump showed a banner's text elsewhere in its node, run 47283603972) with a banner phrase.
+banner_count() { ui | grep -oE '<node [^>]*>' | grep -cE "($BANNERS)"; }
+banners_are() {
+  local n; n=$(banner_count); log "  banners on screen: $n (want $1)"
+  [ "$n" = "$1" ] || log "  banner nodes: $(ui | grep -oE '<node [^>]*>' | grep -E "($BANNERS)" | cut -c1-300 | tr '\n' '|')"
+  [ "$n" = "$1" ]
+}
+grant_all() {
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  [ "$API" -ge 34 ] && adb shell appops set $P USE_FULL_SCREEN_INTENT allow
+  adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+  adb shell dumpsys deviceidle whitelist +$P >/dev/null
+}
+no_fix_buttons() { ! ui | grep -qE 'text="(Fix it|Turn it off)"'; }
+front() { home; adb shell am start -W -n $P/$C.MainActivity >/dev/null; wait_for 20 app_ready; sleep 2; }
+scenario_perms() {
+  log "== PERMS: grant all -> no banners; revoke one -> one banner; fix -> none; revoked runtime permission -> flow =="
+  hook CLEAR; grant_all
+  open_app
+  check "PERMS: all allowed -> no banner on the main screen" wait_for 10 banners_are 0
+  shot "perms-all-allowed"
+  check "PERMS: settings opens" tap_desc "Settings"; sleep 2
+  check "PERMS: all allowed -> nothing to fix in settings" no_fix_buttons
+  adb shell input keyevent KEYCODE_BACK; sleep 1
+  check "PERMS: state logged as all allowed" evlog_has "): all allowed"
+  adb shell appops set $P SYSTEM_ALERT_WINDOW deny; front
+  check "PERMS: overlay revoked -> exactly one banner" wait_for 10 banners_are 1
+  check "PERMS: ... and it is the overlay banner" wait_for 10 has_text "so the mission shows even when"
+  shot "perms-one-revoked"
+  adb shell appops set $P SYSTEM_ALERT_WINDOW allow; front
+  check "PERMS: overlay fixed -> banner gone on return" wait_for 10 banners_are 0
+  adb shell dumpsys deviceidle whitelist -$P >/dev/null; front
+  check "PERMS: battery optimisation on -> exactly its banner" wait_for 10 banners_are 1
+  adb shell dumpsys deviceidle whitelist +$P >/dev/null; front
+  check "PERMS: battery fixed -> banner gone" wait_for 10 banners_are 0
+  if [ "$API" -ge 33 ]; then
+    adb shell pm revoke $P android.permission.POST_NOTIFICATIONS; sleep 2 # Android kills the app on a revoke
+    adb shell am start -W -n $P/$C.MainActivity >/dev/null
+    check "PERMS: revoked notifications -> setup flow asks for them" wait_for 20 has_text "Let me make noise"
+    shot "perms-flow-notifications"
+    tap_text "Allow"; sleep 2
+    adb shell input tap $(bounds resource-id "com.android.permissioncontroller:id/permission_allow_button" | awk '{print int(($1+$3)/2), int(($2+$4)/2)}') 2>/dev/null
+    check "PERMS: granted -> flow moves on by itself to the alarm list" wait_for 20 has_text "Test alarm in 1 minute"
+    check "PERMS: ... with no banner" banners_are 0
+  fi
+  adb shell dumpsys deviceidle whitelist -$P >/dev/null # the doze scenarios need Sunrex optimised, like a fresh install
+  # Battery is missing again and its old skip was dropped when it was allowed: the next launch asks (by design). Skip it
+  # once more so later scenarios start on the alarm list like before.
+  adb shell am force-stop $P; open_app
+  check "PERMS: re-revoked battery -> flow asked again, skipped" has_text "Test alarm in 1 minute"
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
+want perms && scenario_perms
 want flow && scenario_flow
 want overlay && scenario_overlay
 want two && scenario_two_alarms
@@ -505,6 +629,7 @@ want screenoff && scenario_screenoff
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
+[[ " ${SCENARIOS:-} " == *" memlimit "* ]] && scenario_memlimit # never part of "all": CORE-11 probe
 [[ " ${SCENARIOS:-} " == *" longring "* ]] && scenario_longring # never part of "all": 60+ minutes
 [[ " ${SCENARIOS:-} " == *" idle "* ]] && scenario_idle         # never part of "all": IDLE_MIN minutes (I4)
 [[ " ${SCENARIOS:-} " == *" soak "* ]] && scenario_soak         # never part of "all": ~60 minutes (G2)

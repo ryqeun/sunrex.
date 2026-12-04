@@ -14,6 +14,7 @@ import com.runes.sunrex.ui.AlarmListScreen
 import com.runes.sunrex.ui.AlarmViewModel
 import com.runes.sunrex.ui.FirstRun
 import com.runes.sunrex.ui.SettingsScreen
+import com.runes.sunrex.ui.SetupFlow
 import com.runes.sunrex.ui.SunrexTheme
 import com.runes.sunrex.ui.firstRunDone
 import com.runes.sunrex.ui.markFirstRunDone
@@ -24,12 +25,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge() // Android 15+ draws edge to edge anyway; this keeps system bar contrast right
         super.onCreate(savedInstanceState)
+        // The view model's init is the app-open safety net (re-arm every alarm, resume a cut-off ring): create it now,
+        // not when the alarm list first shows, so it also runs while the setup flow is on screen (PERMS-2, e2e H2).
+        vm.alarms
         setContent {
             SunrexTheme {
                 var settings by rememberSaveable { mutableStateOf(false) }
-                var firstRun by rememberSaveable { mutableStateOf(!firstRunDone(this)) }
+                // PERMS-2: first launch, or any launch with a missing item the user hasn't skipped.
+                val firstLaunch = rememberSaveable { !firstRunDone(this) }
+                var firstRun by rememberSaveable { mutableStateOf(firstLaunch || SetupFlow.pendingNow(this).isNotEmpty()) }
                 if (firstRun) {
                     FirstRun(
+                        firstRun = firstLaunch,
                         onTest = { vm.scheduleTest() },
                         onFinish = {
                             markFirstRunDone(this)

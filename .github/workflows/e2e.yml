@@ -11,11 +11,14 @@ on:
         description: "APK: release (R8, what the owner runs), debug (LeakCanary + StrictMode) or both"
         default: release
       scenarios:
-        description: "Scenarios: all, or any of upgrade flow overlay two doze monkey screenoff resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only)"
+        description: "Scenarios: all, or any of upgrade perms flow overlay two doze monkey screenoff resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only)"
         default: all
       idle_min:
         description: "Minutes for the idle scenario (I4)"
         default: "30"
+      ram:
+        description: "Emulator RAM in MB, e.g. 1024 for a low-RAM phone (empty: profile default; '1024M' was ignored on API 37)"
+        default: ""
       hardening:
         description: "Android 17 background-audio hardening test mode on API 37+: empty (off), enable or throw (RELIABILITY 49-50)"
         default: ""
@@ -43,7 +46,7 @@ jobs:
             runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug","scenarios":"flow extras"},{"api":28,"variant":"release","ram":"1024M","scenarios":"flow two monkey"}]'
           elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 93600 ]; then
             runs='[]' # nightly, but nothing new on main in 26 h: nothing new to test
-          else runs='[{"api":"37.0","variant":"release","scenarios":"upgrade flow overlay two doze screenoff"}]'; fi
+          else runs='[{"api":"37.0","variant":"release","scenarios":"upgrade perms flow overlay two doze screenoff"}]'; fi
           echo "runs=$runs" >> "$GITHUB_OUTPUT"
       - if: steps.m.outputs.runs != '[]'
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
@@ -87,7 +90,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_5
-          ram-size: ${{ matrix.ram || '' }} # weekly low-end run: 1 GB on Android 9 (D5)
+          ram-size: ${{ matrix.ram || inputs.ram || '' }} # weekly low-end run: 1 GB on Android 9 (D5)
           script: SCENARIOS="${{ matrix.scenarios || inputs.scenarios || 'all' }}" VARIANT=${{ matrix.variant }} OLD_APK=published.apk bash .github/e2e/run.sh ${{ matrix.variant }}.apk
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

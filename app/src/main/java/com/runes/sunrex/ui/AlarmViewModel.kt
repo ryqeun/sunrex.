@@ -64,10 +64,10 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
 
     fun scheduleTest(): Long = scheduler.scheduleTest().also { viewModelScope.launch(Dispatchers.IO) { StandbyService.update(getApplication()) } }
 
-    /** True when the phone force-stopped Sunrex (which erases alarms); shown as a warning banner. */
+    /** Set once the app-open reschedule has checked for a force-stop; the banner itself comes from PermissionState. */
     val killed = MutableStateFlow(false)
     fun dismissKilled() {
+        scheduler.clearKilled() // in-memory prefs write: PermissionState sees it at once (PERMS-4)
         killed.value = false
-        viewModelScope.launch(Dispatchers.IO) { scheduler.clearKilled() }
     }
 }

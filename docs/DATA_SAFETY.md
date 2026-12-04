@@ -30,7 +30,7 @@ Why "No" is right:
 | Government app | No |
 | Financial features | None |
 | Health app | No |
-| Permission declarations | Texts in `docs/PLAY_POLICY.md` |
+| Permission declarations | Texts in `docs/PLAY_POLICY.md` (11 permissions since PERMS-1, 2026-12-04: no battery-optimisation request) |
 
 ## Content rating (IARC questionnaire)
 

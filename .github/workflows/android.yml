@@ -63,6 +63,15 @@ jobs:
           ./gradlew koverXmlReportDebug koverVerifyDebug assembleDebug assembleDebugAndroidTest assembleE2e --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk sunrex-debug.apk
           bash .github/check-apk.sh sunrex-debug.apk
+      # CORE-13: Espresso app + test APKs for BrowserStack App Automate (RealPhoneRingTest), so chat can upload them.
+      - name: Full only - BrowserStack APKs
+        if: inputs.full
+        run: |
+          mkdir bs && cp app/build/outputs/apk/debug/app-debug.apk bs/sunrex-app.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk bs/sunrex-test.apk
+      - if: inputs.full
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: "sunrex-browserstack-${{ github.sha }}", path: bs/ }
       - name: Full only - coverage per package (alarm/, data/)
         if: inputs.full
         run: python3 .github/coverage.py app/build/reports/kover/reportDebug.xml

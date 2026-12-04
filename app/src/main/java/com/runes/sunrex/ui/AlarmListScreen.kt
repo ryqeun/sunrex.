@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,18 +56,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmScheduler
-import com.runes.sunrex.alarm.EventLog
-import com.runes.sunrex.alarm.OemPermissions
-import com.runes.sunrex.alarm.ScreenCheck
+import com.runes.sunrex.alarm.PermissionState
 import com.runes.sunrex.alarm.clockText
 import com.runes.sunrex.alarm.durationText
 import com.runes.sunrex.data.Alarm
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
-
-/** The last ring's screen was hidden (S1), or the phone maker's lock-screen / pop-up switch is off (S3). */
-internal fun screenHidden(c: android.content.Context) = ScreenCheck.blocked(c) || OemPermissions.check(c).denied
 
 /** Day names from the phone's own locale (Monday first), so they translate themselves. */
 internal fun dayName(i: Int, style: java.time.format.TextStyle): String = java.time.DayOfWeek.of(i + 1).getDisplayName(style, java.util.Locale.getDefault())
@@ -97,23 +93,17 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var notifOk by remember { mutableStateOf(Permissions.notificationsAllowed(context)) }
-    var fullScreenOk by remember { mutableStateOf(Permissions.fullScreenAllowed(context)) }
-    var restricted by remember { mutableStateOf(EventLog.restricted(context)) }
-    var screenBlocked by remember { mutableStateOf(screenHidden(context)) }
-    val killed by vm.killed.collectAsState()
-    var setupOk by remember { mutableStateOf(setupDone(context)) }
+    // PERMS-4: every warning banner comes from PermissionState, read again on each return to the screen.
+    var perms by remember { mutableStateOf(PermissionState.read(context)) }
+    val killed by vm.killed.collectAsState() // re-read once the app-open reschedule has looked for a force-stop
+    LaunchedEffect(killed) { perms = PermissionState.read(context) }
     LifecycleResumeEffect(Unit) {
-        notifOk = Permissions.notificationsAllowed(context)
-        fullScreenOk = Permissions.fullScreenAllowed(context)
-        restricted = EventLog.restricted(context)
-        screenBlocked = screenHidden(context)
-        setupOk = setupDone(context)
+        perms = PermissionState.logIfChanged(context, "resume")
         onPauseOrDispose {}
     }
-    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        notifOk = Permissions.notificationsAllowed(context)
-        if (!notifOk) Permissions.openNotificationSetting(context)
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        perms = PermissionState.read(context)
+        if (perms[PermissionState.Item.NOTIFICATIONS] == PermissionState.Status.MISSING) Permissions.openNotificationSetting(context)
     }
 
     Scaffold(
@@ -140,38 +130,22 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (screenBlocked) {
-                item { Banner(stringResource(R.string.banner_screen_blocked), stringResource(R.string.fix)) { onOpenSettings() } }
-            }
-            if (killed) {
-                item {
-                    Banner(stringResource(R.string.banner_killed), stringResource(R.string.fix)) {
-                        vm.dismissKilled()
-                        onOpenSettings()
-                    }
-                }
-            }
-            if (!setupOk) {
-                item {
-                    Banner(stringResource(R.string.banner_setup, brandName()), stringResource(R.string.set_up)) {
-                        onOpenSettings()
-                    }
-                }
-            }
-            if (!notifOk) {
-                item {
-                    Banner(stringResource(R.string.banner_notifications), stringResource(R.string.allow)) {
-                        Permissions.fixNotifications(context) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-                    }
-                }
-            }
-            if (restricted) {
-                item { Banner(stringResource(R.string.banner_restricted), stringResource(R.string.fix)) { Permissions.openAppInfo(context) } }
-            }
-            if (!fullScreenOk) {
-                item {
-                    Banner(stringResource(R.string.banner_fsi), stringResource(R.string.allow)) {
-                        Permissions.openFullScreenSetting(context)
+            items(banners(perms), key = { "banner-${it.name}" }) { item ->
+                val spec = bannerSpec(item)
+                val text = if (item == PermissionState.Item.BRAND_GUIDE) stringResource(spec.text, brandName()) else stringResource(spec.text)
+                Banner(text, stringResource(spec.action)) {
+                    when (item) {
+                        PermissionState.Item.NOTIFICATIONS ->
+                            Permissions.fixNotifications(context) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+
+                        PermissionState.Item.NOT_KILLED -> {
+                            vm.dismissKilled()
+                            onOpenSettings()
+                        }
+
+                        PermissionState.Item.SCREEN, PermissionState.Item.BRAND_GUIDE -> onOpenSettings()
+
+                        else -> Permissions.openFor(context, item)
                     }
                 }
             }
