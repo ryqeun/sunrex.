@@ -44,6 +44,62 @@ _Last updated 2026-12-04 (PERMS + CORE-10…13 session) by [code]_
 
 _Open:_
 
+### 2026-12-04 [chat] CORE-14…21: land everything, then prove the gaps (~2–3 h, do in this order)
+
+Owner read your PERMS/CORE-10…13 notes and wants the next batch, **technical only** (CORE; PERMS stays open for
+fixes only; SKIN/MOVES/SHELF paused). Start from `claude/perms`. Same rules: no new permissions, no secrets in commits,
+`bash .github/local-ci.sh` before every push, every app change gets a unit test + an e2e check. Work top-down; at
+~3 h stop wherever you are, tick what's done and leave the rest open. If one item blocks >30 min, note why and move on.
+
+- [ ] CORE-14. **Land it all on main.** Merge `claude/core-night` → `core-agp9` → `claude/perms` → `main` (no-ff,
+  in that order; you already proved each green). Cherry-pick the Dependabot actions bump `4345d3f`. One `full=true`
+  build on main (publishes "latest" with `spry.sunrex`) + one full e2e on main. Then: confirm the e2e `upgrade` scenario
+  **un-skips** now that the published APK has the new id, and passes. Delete branches that are fully merged
+  (`ccr-*`, `claude/overnight-run-core-sgb91k`, `core-agp9`, `claude/core-night`, the dependabot branch); list them in Notes.
+  Add to the Vivo test list: the old `com.runes.sunrex` app is a different app now; uninstall it first (alarms don't carry over).
+- [ ] CORE-15. **Real-phone shell checks from inside the test.** Rows 49–51 and the "needs adb" checks don't need an
+  adb host: instrumentation has shell rights through `UiAutomation.executeShellCommand`. Add `RealPhoneHardeningTest`
+  (androidTest): `cmd audio set-enable-hardening enable` → ring from the boot-resume path and the background path →
+  assert the player isn't muted (`dumpsys audio`) and sound plays; same with `throw`; on API 37+ also
+  `am memory-limiter manual <pid> 1` on the ring process and assert the ring guard brings it back. Skip cleanly (assume)
+  below API 37 or when the command is missing, and log which. Ship it in the `sunrex-browserstack-<sha>` artifact.
+  Also add an instrumentation run of `RealPhoneRingTest` + this test to `testlab.yml` on **physical** devices (newest
+  Pixel on Android 17 if Test Lab lists one, plus one Samsung), skipped green without the Firebase secrets.
+- [ ] CORE-16. **BrowserStack from CI, not the connector.** `browserstack.yml` (manual dispatch only): inputs
+  `devices` (default one Vivo, newest Android), `tests` (default `RealPhoneRingTest#ringsWithTheScreenOff`). Uses
+  secrets `BROWSERSTACK_USERNAME` / `BROWSERSTACK_ACCESS_KEY` (owner adds them; skip green without), uploads the two
+  APKs via the REST API, starts the Espresso build, polls, prints pass/fail + session video links in the summary.
+  **Trial guard:** if any response mentions minutes/trial/quota/plan limit, fail with `BROWSERSTACK LIMIT HIT` and
+  start nothing more. Separately, an Appium script (`.github/browserstack/forcestop.py`, same workflow, input
+  `appium=true`) for **force-stop mid-ring** (`terminateApp` while ringing → relaunch → ring resumes or the
+  force-closed banner shows). Write in RELIABILITY that reboot mid-ring can't be done on BrowserStack (owner/App Live).
+- [ ] CORE-17. **Time zones and DST on the emulator** (G2 legs still untested: shell `date` prints UTC). Set the zone
+  for real (`cmd alarm set-timezone` / `service call alarm` / `setprop persist.sys.timezone` + the broadcast, whichever
+  works per API) and add e2e scenario `tz` (API 34 + 37): US spring-forward with an alarm in the missing hour
+  (02:30 → rings once at the first valid minute, document the rule), fall-back with an alarm in the repeated hour
+  (01:30 → rings **once**), travel: change zone while armed (Dhaka → London → Kathmandu +5:45 → Lord Howe 30-min DST)
+  → next ring is the new local time, and a zone change **while ringing** (ring goes on, 3 h cycle unaffected). Then
+  turn the G2 soak's tz/DST legs back on.
+- [ ] CORE-18. **Property tests for next-ring time.** Seeded random (fixed seed, printed on failure, no heavy new dep;
+  plain JUnit is fine): 20k cases over every `ZoneId`, now in 2026–2045, any repeat mask, any hour/minute →
+  invariants: next ring is after now, within 7 days + 1 h, on an allowed weekday in local time, equals the wall time
+  asked unless that time doesn't exist that day (then the DST rule from CORE-17), and re-computing from the ring
+  instant gives the *next* occurrence (never the same one). Must run < 10 s in local CI.
+- [ ] CORE-19. **Chaos e2e** (`chaos`, manual + weekly, API 34): 30 min, seed printed, alarms every 3–4 min. Between
+  rings, random from: `kill -9` app, `am kill`, battery saver on/off, airplane on/off, clock ±10 min, zone change,
+  fill `/data` to < 50 MB free then free it, Doze step, screen on/off, rotate. Assert per alarm: rang, latency
+  < budget, mission showed, solved, event log has no crash line. Fix anything red in the app (with tests).
+- [ ] CORE-20. **Mutation testing, timeboxed 45 min.** Try `pitest` on the pure-Kotlin ring/scheduling logic
+  (NextTrigger, SoundPlan, MissionProgress, LongRing, UnsolvedRing, VolumeGuard). If it runs on the Android module,
+  report surviving mutants and add tests that kill the ones that matter (target ≥ 85 % killed on those classes). If it
+  can't run on an Android module in 45 min, don't refactor into a new module: write in Notes what it would take.
+- [ ] CORE-21. **Private space / second user (Android 15+).** On API 37: install into a second user / private space
+  (`pm create-user`, `--user`), arm an alarm, lock or stop that space → what happens? Write the result as a RELIABILITY
+  row, and if the alarm is silently lost, show the existing missed-alarm notice path (no new UI) or document it.
+
+**Before you stop:** tick with commits + run IDs, overwrite Current state, dated [code] note with what the owner must
+do (BrowserStack secrets, Firebase secrets) and the updated Vivo test list.
+
 ### 2026-12-04 [chat] PERMS opened by the owner + CORE-10…13 (do in this order)
 
 **Done by chat 2026-12-04 05:43 UTC:** artifact `sunrex-upload-key-ENCRYPTED` (run 47174858231) **deleted**; the run now
