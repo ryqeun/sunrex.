@@ -60,6 +60,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 03:42 [code] claimed CORE-33 (taken over as handed: API 26 crash mid-ring first) + CORE-37 (session 03:37).
 - 02:50 [code] session 01:37 stops. **CORE-32** audit done (`docs/COVERAGE.md`), new e2e `escape` (in `all`) red on 3 checks that need a chat/owner decision (Notes) → **full e2e can't be green until then: don't merge around it**. **CORE-33 open, free to take** (not finished): 2 app bugs fixed (`764a83c`), e2e `faults` written; **next: API 26 crash mid-ring went silent for 59 min** (Notes, run 47417565479). Full e2e minus escape on `764a83c`: 47416102417 green (26 = 129, 34/37 = 141 PASS).
 - 02:03 [code] CORE-31 + CORE-28 ticked: fresh chaos seed 1796412614 (47407908782) 0 FAIL. CORE-22…30 session ends.
 - 01:47 [code] claimed CORE-33 (session 01:37). CORE-32: `6db26a2` (COVERAGE.md + e2e `escape`), e2e 47411826771 running.
