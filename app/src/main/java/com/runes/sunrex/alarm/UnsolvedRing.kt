@@ -29,14 +29,20 @@ object UnsolvedRing {
      * Starts the saved ring again if it's still due. [why]: "boot", "app start"… for the log. True if it rang.
      * [now] is injectable (CORE-29) so tests can hit the window edges to the millisecond.
      */
-    fun resume(c: Context, why: String, now: Long = System.currentTimeMillis()): Boolean {
+    fun resume(
+        c: Context,
+        why: String,
+        now: Long = System.currentTimeMillis(),
+        evenIfRinging: Boolean = false, // CORE-33: a crash mid-ring, the process is about to die
+        log: (String) -> Unit = { EventLog.add(c, it) }
+    ): Boolean {
         val p = prefs(c)
-        if (!p.contains("at") || RingState.ringing.value) return false
+        if (!p.contains("at") || (RingState.ringing.value && !evenIfRinging)) return false
         val id = p.getLong("id", 0)
         val at = p.getLong("at", 0)
         val since = now - at
         if (since !in 0 until LongRing.MAX_AFTER_ALARM_MS) {
-            EventLog.add(c, "unsolved ring #$id not resumed after $why: ${since / 60_000} min after its time")
+            log("unsolved ring #$id not resumed after $why: ${since / 60_000} min after its time")
             clear(c)
             return false
         }
@@ -49,7 +55,7 @@ object UnsolvedRing {
         // Through an alarm-clock alarm (the ring guard's), not a direct service start: a service started from a boot
         // broadcast may not open the ring screen; one started by an alarm-clock alarm may (S6, A3).
         RingGuard.arm(c, ring, RESUME_IN_MS)
-        EventLog.add(c, "RESUMING unsolved ring #$id after $why (${since / 60_000} min after its time)")
+        log("RESUMING unsolved ring #$id after $why (${since / 60_000} min after its time)")
         return true
     }
 }

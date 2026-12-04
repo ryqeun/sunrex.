@@ -554,6 +554,7 @@ scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with t
   check "faults crash: first sum solved" solve 1
   hook CRASH_MAIN; sleep 3
   check "faults crash: crash logged" evlog_has "e2e: injected crash on the main thread"
+  check "faults crash: ring re-armed by the crash handler (no crash dialog freeze)" evlog_has "RESUMING unsolved ring #[0-9]* after a crash mid-ring"
   check "faults crash: sound back by itself" wait_for 60 sound_on
   screen_off
   check "faults crash: mission back by itself" wait_for 90 ring_screen_top || crash_diag

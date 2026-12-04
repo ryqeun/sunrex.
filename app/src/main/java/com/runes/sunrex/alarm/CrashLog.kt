@@ -12,12 +12,42 @@ import java.util.Locale
 object CrashLog {
     private const val MAX_TRACE_LINES = 25
 
-    fun install(c: Context) {
+    /** Ends the process at once, as Android's own handler does after its crash dialog. */
+    private val die: () -> Unit = {
+        android.os.Process.killProcess(android.os.Process.myPid())
+        kotlin.system.exitProcess(10)
+    }
+
+    /**
+     * CORE-33: while an alarm rings, the crash does NOT go to Android's handler. On Android 8 (and phones that show
+     * crash dialogs) that handler waits for the "Sunrex has stopped" dialog with the process frozen: no mission, no
+     * ring guard, nothing until someone taps it (e2e `faults`, run 47432019937). A second crash within a minute would
+     * also make Android refuse to restart Sunrex in the background at all. Instead: the unsolved ring is re-armed to
+     * resume in ~1.5 s through the ring guard's alarm, then the process ends itself like a kill (also without a
+     * saved ring: Android restarts the ring service). Mission progress is kept. Other crashes go to Android as usual.
+     */
+    fun install(c: Context, kill: () -> Unit = die) {
         val app = c.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             record(app, thread, e)
-            previous?.uncaughtException(thread, e)
+            if (RingState.ringing.value) {
+                ringCrash(app)
+                kill()
+            } else {
+                previous?.uncaughtException(thread, e)
+            }
+        }
+    }
+
+    /** Re-arms the unsolved ring to resume (logged synchronously: the process ends right after). */
+    private fun ringCrash(c: Context) {
+        try {
+            if (!UnsolvedRing.resume(c, "a crash mid-ring", evenIfRinging = true) { EventLog.addNow(c, it) }) {
+                EventLog.addNow(c, "crash mid-ring: no unsolved ring saved, Android restarts the ring service")
+            }
+        } catch (_: Throwable) {
+            // Ending the process still lets Android restart the ring service (START_REDELIVER_INTENT).
         }
     }
 
