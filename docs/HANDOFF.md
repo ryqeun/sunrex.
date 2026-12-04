@@ -36,7 +36,7 @@ _Last updated 2026-12-04 01:55 UTC (fourth overnight CORE session) by [code]_
 
 _Open:_
 
-### 2026-12-04 [chat] PERMS opened by the owner + CORE-10/11/12 (do in this order)
+### 2026-12-04 [chat] PERMS opened by the owner + CORE-10…13 (do in this order)
 
 **Done by chat 2026-12-04 05:43 UTC:** artifact `sunrex-upload-key-ENCRYPTED` (run 47174858231) **deleted**; the run now
 has 0 artifacts. The owner keeps his own encrypted copy. Stop flagging it. `claude/core-night` is not merged to main
@@ -71,6 +71,15 @@ CORE (after PERMS, or while PERMS e2e runs):
   Notes and chat merges both. Then merge it into `claude/perms` so PERMS ships on AGP 9.
 - [ ] CORE-11. Row 51 (Android 17 memory limiter): test what you can on API 37; write the result in RELIABILITY.
 - [ ] CORE-12. Dependabot PRs: build + e2e each group, list the green ones in Notes for chat to merge.
+- [ ] CORE-13. **Real phones via BrowserStack** (owner connected the BrowserStack connector on 2026-12-04). If your
+  session has `mcp__BrowserStack__*` tools, use App Automate / App Live: run the ring-path checks (screen-off ring →
+  mission shows by itself, reboot mid-ring, force-stop mid-ring) on a **real Vivo** (newest Android on offer), a
+  Samsung and a Xiaomi, and the rows 49–50 audio-hardening test on any real **Android 17** phone if they have one.
+  Build the Espresso app + test APKs as a CI artifact (`sunrex-browserstack-*`) so chat can also start runs.
+  If the tools aren't in your session, say so in Notes; chat will run them from chat with the same APKs.
+  **Limit rule:** BrowserStack is a free trial with few minutes. Spend them only on these checks, smallest set first
+  (Vivo screen-off ring first). The moment a call says minutes/trial/quota/plan limit, **stop using it**, write
+  "**BROWSERSTACK LIMIT HIT**" + what was left untested at the top of your Notes entry, and carry on with the rest.
 
 **Before you stop:** tick items with commits and run IDs, update Current state, add a dated [code] note with a
 **Vivo test list** for PERMS (fresh install → the flow → all allowed → no banners; revoke one → banner).
