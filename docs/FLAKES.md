@@ -1,0 +1,25 @@
+# E2e flake ledger (CORE-42)
+
+Rule: a check that fails and then passes on a re-run is a bug (in the app or in the test), never something to
+re-run until green. Each row says what failed, where, and the fixed cause. Infra failures before any check ran
+(e.g. Maven Central answering 429 while building the APKs) are listed separately: they say nothing about a check.
+
+## Checks that went red without an app bug (overnight Dec 4 → 5, 2026)
+
+| Check | API | Run / seed | Cause | Fix |
+|---|---|---|---|---|
+| `latency_ok` (ring screen latency) passed on the wrong line | all | sharded 47393604268 | Read an *older* ring's latency line when `overlay` wasn't the first scenario on its shard | `bf1cced`: waits for this ring's own line |
+| Upgrade test: "Add alarm" not found | 26 | sharded 47393604268 | Ran on a just-booted emulator (one shard per emulator) | `bf1cced`: settle (boot done, auto-time off, display awake) before any scenario |
+| PERMS "0 banners" passed for the wrong reason, then others failed | 34/37 | sharded 47393604268 | `uiautomator dump` printed ERROR (exit 0) and the previous dump was read | `99d9d4b`: a failed dump reads as empty; PERMS first checks the alarm list is on screen |
+| tz `clock_plus` jumped by the zone offset | 26 | sharded run (CORE-22b) | No `date @N` on API 26; the local-time fallback was off by the zone offset | `ebc6645`: sets the clock in UTC |
+| chaos: mission not solved after a random rotate | 34 | seeds 1796392820 (round 7), 527049984 (round 8) | The e2e driver lost the sum while scrolling the landscape keypad (the app rang and showed the mission) | `a595745`, `f889534`: type-then-verify, solve in portrait like the main scenario; replays 47400968497 / 47400974163 0 FAIL, fresh seed 1796412614 (47407908782) 0 FAIL |
+| faults `prefs`: mission solved / quiet | 26 | 47417565479, 47432019937 | Knock-on of the `crash` case before it: the frozen crashed ring #8 resumed at that moment and took the screen | App fix CORE-33 `b2187d9` (crash mid-ring no longer freezes behind the crash dialog) |
+| fuzz: "nothing else happened" | 26/34/37 | 47434928554 | Test spec: opening the launcher logs "app opened" and re-arms the same alarm (same time), which the first version counted as a change | `92b58d8`: receiver and launcher checked apart; the launcher may only log "app opened" + the unchanged schedule line. Green on all: 47437211111 |
+
+None of these was fixed by re-running: each cause was found in the logs and fixed in the test or the app.
+
+## Infra (no check ran)
+
+| What | Run | Note |
+|---|---|---|
+| e2e APK build: Maven Central 429 | 47434928554 (first attempt) | Build job re-run (rerun-failed-jobs); no check had run |
