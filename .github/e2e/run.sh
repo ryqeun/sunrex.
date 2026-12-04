@@ -529,7 +529,11 @@ scenario_idle() { # I4, manual only: standby cost with alarms armed and no ring,
 # permission revoked -> the next launch asks for it in the setup flow and moves on by itself once granted.
 BANNERS='needs notifications to ring|show the alarm over your lock screen|so the mission shows even when|Battery optimization is still on|Exact alarms are off|switch is off for Sunrex|Set up Sunrex for your|battery mode. Alarms may not ring|hid the alarm screen|force-closed Sunrex'
 banner_count() { ui | grep -oE "text=\"[^\"]*($BANNERS)" | wc -l | tr -d ' '; }
-banners_are() { local n; n=$(banner_count); log "  banners on screen: $n (want $1)"; [ "$n" = "$1" ]; }
+banners_are() {
+  local n; n=$(banner_count); log "  banners on screen: $n (want $1)"
+  [ "$n" = "$1" ] || log "  texts: $(ui | grep -oE 'text="[^"]{1,50}' | head -8 | tr '\n' '|')"
+  [ "$n" = "$1" ]
+}
 grant_all() {
   [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
   [ "$API" -ge 34 ] && adb shell appops set $P USE_FULL_SCREEN_INTENT allow
@@ -549,13 +553,13 @@ scenario_perms() {
   adb shell input keyevent KEYCODE_BACK; sleep 1
   check "PERMS: state logged as all allowed" evlog_has "): all allowed"
   adb shell appops set $P SYSTEM_ALERT_WINDOW deny; front
-  check "PERMS: overlay revoked -> exactly one banner" banners_are 1
-  check "PERMS: ... and it is the overlay banner" has_text "so the mission shows even when"
+  check "PERMS: overlay revoked -> exactly one banner" wait_for 10 banners_are 1
+  check "PERMS: ... and it is the overlay banner" wait_for 10 has_text "so the mission shows even when"
   shot "perms-one-revoked"
   adb shell appops set $P SYSTEM_ALERT_WINDOW allow; front
   check "PERMS: overlay fixed -> banner gone on return" wait_for 10 banners_are 0
   adb shell dumpsys deviceidle whitelist -$P >/dev/null; front
-  check "PERMS: battery optimisation on -> exactly its banner" banners_are 1
+  check "PERMS: battery optimisation on -> exactly its banner" wait_for 10 banners_are 1
   adb shell dumpsys deviceidle whitelist +$P >/dev/null; front
   check "PERMS: battery fixed -> banner gone" wait_for 10 banners_are 0
   if [ "$API" -ge 33 ]; then
@@ -569,6 +573,10 @@ scenario_perms() {
     check "PERMS: ... with no banner" banners_are 0
   fi
   adb shell dumpsys deviceidle whitelist -$P >/dev/null # the doze scenarios need Sunrex optimised, like a fresh install
+  # Battery is missing again and its old skip was dropped when it was allowed: the next launch asks (by design). Skip it
+  # once more so later scenarios start on the alarm list like before.
+  adb shell am force-stop $P; open_app
+  check "PERMS: re-revoked battery -> flow asked again, skipped" has_text "Test alarm in 1 minute"
 }
 
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }

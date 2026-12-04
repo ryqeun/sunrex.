@@ -25,6 +25,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge() // Android 15+ draws edge to edge anyway; this keeps system bar contrast right
         super.onCreate(savedInstanceState)
+        // The view model's init is the app-open safety net (re-arm every alarm, resume a cut-off ring): create it now,
+        // not when the alarm list first shows, so it also runs while the setup flow is on screen (PERMS-2, e2e H2).
+        vm.alarms
         setContent {
             SunrexTheme {
                 var settings by rememberSaveable { mutableStateOf(false) }
