@@ -11,18 +11,27 @@ name: Google Play upload key and bundle
 #    I2: on main, with secret PLAY_SA_JSON too, it also goes to Play's INTERNAL track, with tester notes made from the
 #    commit subjects since the last upload. (The very first upload of a new app must be done by hand in Play Console.)
 # 3. "promote" (by hand): the newest internal release goes to CLOSED testing. Skips green without PLAY_SA_JSON.
+# CORE-26: "bundle" by hand has validate_only (default true): new edit -> upload the AAB to internal -> edits.validate
+#    -> delete the edit (proves it all, publishes nothing); false commits it to internal. versionCode = max(run number,
+#    Play's highest + 1): never goes down. Release notes: docs/RELEASE_NOTES.txt (commit subjects if it is empty).
+#    On main the AAB is also attached to the "play-bundle" release: the owner's one manual step is downloading it and
+#    uploading it once in Play Console (the API can't create an app); until then Play steps say so and stay green.
 on:
   workflow_dispatch:
     inputs:
       action:
         description: "create-key (once), bundle, or promote (internal -> closed testing)"
         default: bundle
+      validate_only:
+        description: "bundle: only validate the upload with Play (nothing published); untick to really go to internal testing"
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths-ignore: ["docs/**", "**.md"] # Z1
 
 permissions:
-  contents: read
+  contents: write # CORE-26: the "play-bundle" release with the AAB for the first upload by hand
   actions: read # I2: find the last uploaded commit for the release notes
 
 jobs:
@@ -67,8 +76,8 @@ jobs:
         run: |
           if [ -n "$KEY_B64" ] && [ -n "$UPLOAD_KEY_PASSWORD" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
           else echo "::notice::No upload key secrets yet: Play bundle skipped."; echo "ok=0" >> "$GITHUB_OUTPUT"; fi
-          if [ -n "$KEY_B64" ] && [ -n "$PLAY_SA_JSON" ] && [ "$GITHUB_EVENT_NAME" = push ]; then echo "play=1" >> "$GITHUB_OUTPUT"
-          else echo "::notice::No PLAY_SA_JSON (or not a push to main): no Play upload."; echo "play=0" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$KEY_B64" ] && [ -n "$PLAY_SA_JSON" ]; then echo "play=1" >> "$GITHUB_OUTPUT"
+          else echo "::notice::No PLAY_SA_JSON: no Play upload or validation."; echo "play=0" >> "$GITHUB_OUTPUT"; fi
       - if: steps.s.outputs.ok == '1'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 } # commit subjects for the tester notes
@@ -78,7 +87,16 @@ jobs:
       - if: steps.s.outputs.ok == '1'
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - if: steps.s.outputs.ok == '1'
+        name: versionCode (never goes down)
+        id: v
+        env: { PACKAGE: spry.sunrex }
+        run: |
+          pip install --quiet "google-auth>=2.30,<3" "requests>=2.31,<3"
+          code=$(python3 .github/play_upload.py next-code)
+          echo "versionCode $code"; echo "code=$code" >> "$GITHUB_OUTPUT"
+      - if: steps.s.outputs.ok == '1'
         name: Signed Play bundle
+        env: { VERSION_CODE: "${{ steps.v.outputs.code }}" }
         run: |
           umask 077; printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           UPLOAD_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks" ./gradlew bundleRelease
@@ -88,21 +106,30 @@ jobs:
       - if: steps.s.outputs.ok == '1'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: sunrex-play-aab, path: sunrex-play.aab, retention-days: 30 }
-      - if: steps.s.outputs.play == '1'
-        name: Tester notes (commit subjects since the last upload)
+      - if: steps.s.outputs.ok == '1' && github.ref == 'refs/heads/main'
+        name: Attach the AAB to the "play-bundle" release (for the one upload by hand in Play Console)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          gh release delete play-bundle --yes --cleanup-tag || true
+          gh release create play-bundle sunrex-play.aab --target "$GITHUB_SHA" --prerelease \
+            --title "Sunrex Play bundle (versionCode ${{ steps.v.outputs.code }})" \
+            --notes "Built from $GITHUB_SHA, signed with the upload key. First time only: upload sunrex-play.aab in Play Console (Internal testing, Create new release). After that CI uploads by itself."
+      - if: steps.s.outputs.play == '1'
+        name: Release notes (docs/RELEASE_NOTES.txt, else commit subjects since the last upload)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if [ -s docs/RELEASE_NOTES.txt ]; then cp docs/RELEASE_NOTES.txt notes.txt; cat notes.txt; exit 0; fi
           prev=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/play.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
           if [ -n "$prev" ] && git cat-file -e "$prev" 2>/dev/null; then range=("$prev..HEAD"); else range=(-15 HEAD); fi
           git log --no-merges --format='%s' "${range[@]}" | grep -viE '\[skip ci\]|^(docs|tests?|e2e|ci)[(:]' \
             | sed -E 's/^[A-Z][0-9]+: //; s/^/• /' | head -12 > notes.txt || true
           cat notes.txt
       - if: steps.s.outputs.play == '1'
-        name: Upload to Play internal testing (key from secret, never printed)
-        env: { PACKAGE: spry.sunrex }
+        name: Play internal testing (validate only unless a push to main or validate_only=false; key never printed)
+        env: { PACKAGE: spry.sunrex, VALIDATE: "${{ github.event_name == 'workflow_dispatch' && inputs.validate_only }}" }
         run: |
-          pip install --quiet "google-auth>=2.30,<3" "requests>=2.31,<3"
-          python3 .github/play_upload.py internal sunrex-play.aab notes.txt
+          flag=(); [ "$VALIDATE" = true ] && flag=(--validate-only)
+          python3 .github/play_upload.py internal sunrex-play.aab notes.txt "${flag[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   promote:
     if: github.event_name == 'workflow_dispatch' && inputs.action == 'promote'
