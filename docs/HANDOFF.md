@@ -60,7 +60,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
-- 04:42 [code] session 03:37 stops. Full sharded e2e (all, 26/34/37) on `98b1d39` dispatched: **47440259366** (expect only escape's 3 known checks red). Ticked **CORE-37, 40, 42**. **CORE-33**: API 26 crash mid-ring fixed (`b2187d9`, faults 47436662700: crash case green on 26/37, 34 was still running at handover), rest of 33 open (list in its line). **CORE-36** e2e `fuzz` green on all APIs (47437211111), open: second test APK. Escape's 3 checks still wait for chat (no merge). Free: 34, 35, 38, 39, 41, 43.
+- 04:42 [code] session 03:37 stops. Full sharded e2e (all, 26/34/37) on `98b1d39` dispatched: **47440259366** (expect only escape's 3 known checks red). Ticked **CORE-37, 40, 42**. **CORE-33**: API 26 crash mid-ring fixed (`b2187d9`, faults 47436662700: crash case green on 26/34/37; 34 0 FAIL), rest of 33 open (list in its line). **CORE-36** e2e `fuzz` green on all APIs (47437211111), open: second test APK. Escape's 3 checks still wait for chat (no merge). Free: 34, 35, 38, 39, 41, 43.
 - 04:22 [code] claimed CORE-40 (session 03:37). CORE-33 crash fix `b2187d9`, faults e2e 47436662700 running; CORE-36 fuzz e2e 47437211111 running.
 - 04:05 [code] claimed CORE-36 (session 03:37). CORE-37 workflow green (47433752960), tick at session end.
 - 03:42 [code] claimed CORE-33 (taken over as handed: API 26 crash mid-ring first) + CORE-37 (session 03:37).
@@ -801,8 +801,8 @@ _Open:_
   - **Done:** CORE-37 (gitleaks: **no leaks in any branch**, nothing to rotate; OSV gate; pinned actions), CORE-40
     (release APK byte-identical across clean builds; mapping.txt on releases from the next main build), CORE-42
     (`docs/FLAKES.md`). CORE-36 mostly: e2e `fuzz` green on 26/34/37 (47437211111); second test APK still open.
-  - **Still running at handover:** faults 47436662700 API 34 shard (26 + 37 done: only the known DND-on-26 and
-    volume-on-37 injection limits failed); full sharded e2e 47440259366 on the tip (next session: read it).
+  - **Faults 47436662700 done:** API 34 **0 FAIL**; 26 and 37 fail only the known injection limits (DND on 26,
+    volume on 37). **Still running at handover:** full sharded e2e 47440259366 on the tip (next session: read it).
   - **Still waiting for chat:** the 3 `escape` yes/no decisions (01:37 note below). Until then no merge to main.
   - **VIVO-TEST.md:** ring path unchanged except the crash path (not hand-testable): no update.
   - **Owner must do (no Claude can):** unchanged (2026-12-04 note: secrets, branch deletes, Vivo test, first Play
