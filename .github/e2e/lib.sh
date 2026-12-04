@@ -91,12 +91,17 @@ type_answer() { # CORE-28: type, then verify; a tap during a landscape scroll ca
   done
   return 1
 }
+solve_diag() { # CORE-28: what the solver saw when it found no sum (screenshots can't always be fetched)
+  log "    rotation $(adb shell settings get system user_rotation | tr -d '\r'), display $(adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+'), $(ring_screen_top && echo 'ring screen on top' || echo 'ring screen NOT on top')"
+  log "    texts: $(ui | grep -oE '(text|content-desc)="[^"]+"' | head -25 | tr '\n' ' ')"
+  shot "no-sum-$(date +%s)"
+}
 solve() { # solve N sums on the mission keypad
   local n=$1 q a d
   for _ in $(seq "$n"); do
     q=$(ui | grep -o 'text="[0-9]* [+−] [0-9]* ="' | head -1 | sed 's/text="//; s/ ="//')
     [ -z "$q" ] && { swipe_up -1; q=$(ui | grep -o 'text="[0-9]* [+−] [0-9]* ="' | head -1 | sed 's/text="//; s/ ="//'); } # landscape: sum scrolled off the top
-    [ -z "$q" ] && { log "  no sum on screen"; return 1; }
+    [ -z "$q" ] && { log "  no sum on screen"; solve_diag; return 1; }
     a=$(($(echo "$q" | sed 's/−/-/')))
     submit_visible || swipe_up # landscape: the keypad is below the fold; scroll it into view before typing
     type_answer "$a" || return 1
