@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="" tests="3" failures="1" errors="0" skipped="1" time="190.2" hostname="localhost">
+    <testcase name="ringsWithTheScreenOff" classname="com.runes.sunrex.RealPhoneRingTest" time="150.1"/>
+    <testcase name="hardeningEnable" classname="com.runes.sunrex.RealPhoneHardeningTest" time="30.0">
+      <failure>java.lang.AssertionError: player muted: piid 23 muted=[app_ops]
+	at com.runes.sunrex.RealPhoneHardeningTest.check(RealPhoneHardeningTest.kt:88)</failure>
+    </testcase>
+    <testcase name="memoryLimiter" classname="com.runes.sunrex.RealPhoneHardeningTest" time="0.1">
+      <skipped/>
+    </testcase>
+  </testsuite>
+</testsuites>

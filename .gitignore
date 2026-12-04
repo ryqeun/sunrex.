@@ -6,3 +6,5 @@ local.properties
 .kotlin/
 __pycache__/
 .lint-tools/
+secrets-doctor.json
+.pytest_cache/
