@@ -616,6 +616,9 @@ scenario_perms() {
   log "== PERMS: grant all -> no banners; revoke one -> one banner; fix -> none; revoked runtime permission -> flow =="
   hook CLEAR; grant_all
   open_app
+  # The banner counts below read 0 on any screen that isn't the alarm list: be on it first (run 47397407577, API 34:
+  # PERMS was the shard's first scenario and every dump came back empty, so "0 banners" passed for the wrong reason)
+  check "PERMS: alarm list on screen" wait_for 30 has_text "Test alarm in 1 minute"
   check "PERMS: all allowed -> no banner on the main screen" wait_for 10 banners_are 0
   shot "perms-all-allowed"
   check "PERMS: settings opens" tap_desc "Settings"; sleep 2

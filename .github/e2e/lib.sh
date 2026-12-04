@@ -15,7 +15,10 @@ check() { # check "name" command args...
   if "$@"; then log "PASS $name"; else log "FAIL $name"; FAILS=$((FAILS + 1)); shot "fail-$(echo "$name" | tr -c 'a-zA-Z0-9' '_')"; return 1; fi
 }
 ui() { # UI tree with XML apostrophes/ampersands decoded
-  for _ in 1 2 3; do adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && break; sleep 1; done
+  local out
+  adb shell rm -f /sdcard/ui.xml # a failed dump must read as empty, not as the previous screen
+  for _ in 1 2 3; do out=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1) && [[ $out != *ERROR* ]] && break; sleep 1; done
+  [[ $out == *ERROR* ]] && echo "  [ui] dump failed: ${out//$'\r'/}" >&2
   adb shell cat /sdcard/ui.xml 2>/dev/null | sed "s/&apos;/'/g; s/&amp;/\&/g"
 }
 bounds() { ui | grep -o "$1=\"$2[^\"]*\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' '; }
@@ -54,7 +57,7 @@ sys_dialog() {
 app_ready() { sys_dialog; ui | grep -qE 'Skip setup|Test alarm in 1 minute'; }
 open_app() {
   adb shell am start -W -n $P/$C.MainActivity >/dev/null
-  wait_for 20 app_ready
+  wait_for 20 app_ready || log "  app not ready after 20 s: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
   has_text "Skip setup" && { tap_text "Skip setup"; sleep 2; }
   return 0
 }
