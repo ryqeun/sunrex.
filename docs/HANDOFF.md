@@ -15,14 +15,17 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-04 (overnight CORE run, CORE-6…9) by [code]_
+_Last updated 2026-12-04 (third overnight CORE session) by [code]_
 
 - **Main** = Milestones 1–5 + Z + D + CORE-1…5. Repo is public: standard runners free, minutes no longer tracked.
 - **Branch `claude/core-night`** = main + CORE-6 (schedules, Dependabot), CORE-7 e2e fixes and the Android 17
   `hardening` input, CORE-9 (`create-key` refuses on a public repo), docs. **No app code change.** Merge it first:
   schedules only run from main. Full e2e, soak, idle, longring and hardening all green on it (run IDs in CORE-7).
-- **Branch `core-agp9`** = AGP 9.5.3 stack + `claude/core-night` + the e2e source-set fix. Full e2e same as main on
-  26/34/37, `full=true` build green. **Ready to merge** after `claude/core-night`.
+- **Branch `core-agp9`** = AGP 9.5.3 stack + `claude/core-night` (merged again 2026-12-04, `d0d4835`) + the e2e
+  source-set fix. Full e2e same as main on 26/34/37, `full=true` build green, lean build 47233965676 green after the
+  re-merge. **Ready to merge** after `claude/core-night`.
+- **Local CI** (`bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`) works again after a fix
+  (`gradle/local-sdk.gradle`); it skips lint-vital locally (CI runs it).
 - **Untested:** row 51 (memory limiter); rows 49–50 test mode (`enable`/`throw`) **can't be switched on on the emulator** (no `cmd audio` there), only default Android 17 enforcement is proven: needs a real Android 17 phone;
   G2 soak's time-zone/DST legs (shell `date` prints UTC; the time-zone switch is read from a prop, not proven real).
 - **Owner to do:** delete the artifact `sunrex-upload-key-ENCRYPTED` (run 47174858231) now; merge both branches; Vivo
@@ -468,6 +471,19 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-04 [code] **Third overnight session: nothing left in CORE-6…9; local test loop repaired.**
+  All four were already ticked; nothing was running. `bash .github/local-ci.sh` was broken in a fresh container
+  ("Failed to find target with hash string 'android-37'"): the SDK only ships `platforms;android-37.0`, sdklib names
+  every API 37 platform `android-37.0` (the old copy-to-`android-37` trick no longer registers a target), AGP 8.11
+  asks for `android-37`. Fix `cac8c8e` on `claude/core-night`: `gradle/local-sdk.gradle` sets
+  `compileSdkMinor = 0` for local runs only (CI untouched). With AGP 8.11 + platform 37.0 lint-vital gives a false
+  "MainActivity must extend android.app.Activity" locally, so local CI skips lint-vital (CI runs it; on `core-agp9`
+  local lint-vital is clean). Results: local CI green on both branches (97/97 unit tests), CI lean build on
+  `claude/core-night` 47232567617 green (lint-vital included). `core-agp9` re-merged with `claude/core-night` and
+  pushed; its lean build 47233965676 is green. Tip for sessions: two Gradle versions at once OOM the 8 GB container; kill
+  leftover Kotlin daemons. No app code changed, so no Vivo test. **Owner, still urgent:** the encrypted upload-key
+  artifact (run 47174858231) was still downloadable at 23:48 UTC Dec 3 (expires 18:32 UTC Dec 4): delete it.
 
 - 2026-12-04 [code] **Second overnight session: rows 49–50 test mode is not testable on the emulator.**
   Three API 37 `flow` + `hardening=enable` runs with probes (47217980003, 47219670465, 47221251376, all 0 FAIL): the
