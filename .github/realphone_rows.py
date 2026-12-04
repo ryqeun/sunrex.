@@ -15,3 +15,9 @@ def add(source, device, android, check, result, video="", minutes_left=None, det
     with open(os.environ.get("ROWS", "realphone-rows.jsonl"), "a") as f:
         f.write(json.dumps(row) + "\n")
     return row
+
+
+if __name__ == "__main__":  # realphone_rows.py SOURCE DEVICE ANDROID CHECK RESULT [DETAIL]
+    import sys
+    a = sys.argv[1:]
+    add(a[0], a[1], a[2], a[3], a[4], detail=a[5] if len(a) > 5 else "")

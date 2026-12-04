@@ -129,3 +129,49 @@ def test_forcestop_limit_phrase(tmp_path, server, phrase):
     p, rows = run("forcestop.py", tmp_path, server, DEVICE="Vivo V40-15.0", APP_URL="bs://fakeappium")
     assert p.returncode == 3, p.stdout + p.stderr
     assert len(fb.Fake.log) == 1 and rows[0]["result"] == "BROWSERSTACK LIMIT HIT"
+
+
+def seq(tmp_path, server, **env):
+    for n in ("app.apk", "test.apk"):
+        (tmp_path / n).write_bytes(b"PK fake apk")
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "BROWSERSTACK_"))}
+    e.update(BROWSERSTACK_USERNAME="u", BROWSERSTACK_ACCESS_KEY="k", BS_API=server, HUB=server + "/wd/hub",
+             POLL_SECS="0", WAIT_SCALE="0.02", APP=str(tmp_path / "app.apk"), SUITE=str(tmp_path / "test.apk"),
+             TESTS="RealPhoneRingTest#ringsWithTheScreenOff", ROWS=str(tmp_path / "rows.jsonl"),
+             GITHUB_STEP_SUMMARY=str(tmp_path / "summary.md"))
+    e.update(env)
+    p = subprocess.run(["bash", os.path.join(BS, "sequence.sh")], capture_output=True, text=True, env=e, timeout=300,
+                       cwd=tmp_path)
+    return p, [json.loads(x) for x in (tmp_path / "rows.jsonl").read_text().splitlines()]
+
+
+def test_sequence_all_four_when_minutes_left(tmp_path, server):
+    pytest.importorskip("appium")
+    fb.Fake.reset(FAKE_MINUTES="60")
+    p, rows = seq(tmp_path, server)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert [(r["check"], r["result"]) for r in rows] == [("screen-off ring (Espresso)", "pass"),
+                                                         ("force-stop mid-ring (Appium)", "pass"),
+                                                         ("screen-off ring (Espresso)", "pass"),
+                                                         ("screen-off ring (Espresso)", "pass")]
+    assert [r["device"] for r in rows] == ["Vivo V40", "Vivo V40", "Samsung Galaxy S25", "Xiaomi Redmi Note 13"]
+    assert [x for x in fb.Fake.log if x[1].endswith("plan.json")] == [("GET", "/app-automate/plan.json")] * 2
+
+
+@pytest.mark.parametrize("minutes,why", [("", "no minutes count"), ("4", "4.0 minutes left < 5")])
+def test_sequence_extra_phones_only_with_minutes(tmp_path, server, minutes, why):
+    pytest.importorskip("appium")
+    fb.Fake.reset(FAKE_MINUTES=minutes)
+    p, rows = seq(tmp_path, server)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert [r["result"] for r in rows] == ["pass", "pass", "not started", "not started"]
+    assert why in rows[2]["detail"] and rows[3]["device"] == "xiaomi:newest"
+    assert sum(1 for x in fb.Fake.log if x[1].endswith("/espresso/v2/build")) == 1  # only the Vivo build started
+
+
+def test_sequence_limit_stops_all_browserstack_steps(tmp_path, server):
+    fb.Fake.reset(FAKE_LIMIT="espresso/v2/build=Your trial minutes are used up")
+    p, rows = seq(tmp_path, server)
+    assert p.returncode == 1 and "no more BrowserStack steps" in p.stdout
+    assert not any("/wd/hub" in x[1] or x[1].endswith("/upload") or x[1].endswith("plan.json") for x in fb.Fake.log)
+    assert [r["result"] for r in rows] == ["BROWSERSTACK LIMIT HIT"]

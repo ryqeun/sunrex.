@@ -96,7 +96,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"app_url": "bs://fakeappium"})
         if p.endswith("/espresso/v2/build"):
             req = json.loads(raw or b"{}")
-            Fake.cfg.setdefault("_devices", req.get("devices", []))
+            Fake.cfg["_devices"] = req.get("devices", [])
             return self.send(200, {"message": "Success", "build_id": "fakebuild1"})
         if "/espresso/v2/builds/" in p and "/sessions/" in p:
             res = Fake.get("FAKE_RESULT", "passed")
