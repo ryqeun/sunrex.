@@ -5,7 +5,7 @@ name: Public repo safety
 #    A finding fails the run; the owner rotates anything real (HANDOFF Notes list it), nothing is allow-listed blind.
 #  - OSV-Scanner over what ships (the release runtime classpath) and the CI's pip deps: HIGH/CRITICAL with a fix
 #    available fails, everything else is a notice (.github/osv_gate.py).
-# Tools are release binaries, version-pinned and checked against their release checksums file.
+# Tools are release binaries, version-pinned, checked against their release checksums and a SHA-256 pinned here.
 on:
   push:
   pull_request:
@@ -21,6 +21,9 @@ permissions:
 env:
   GITLEAKS_VERSION: 8.30.1
   OSV_VERSION: 2.7.1
+  # SHA-256 of the exact release files (from their release checksums, run 47432396183); bump with the version.
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  OSV_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
 
 jobs:
   secrets:
@@ -36,7 +39,7 @@ jobs:
           f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           curl -sSfLO "$base/$f" && curl -sSfL -o sums.txt "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
           grep " $f\$" sums.txt | sha256sum -c -
-          echo "gitleaks archive sha256: $(sha256sum "$f" | cut -d' ' -f1)"
+          echo "$GITLEAKS_SHA256  $f" | sha256sum -c - # pinned: a re-published release can't slip in
           tar xzf "$f" gitleaks && ./gitleaks version
       - name: gitleaks (full history)
         run: ./gitleaks git --redact --no-banner --verbose --report-format json --report-path gitleaks.json .
@@ -63,29 +66,31 @@ jobs:
           curl -sSfL -o osv-scanner_linux_amd64 "$base/osv-scanner_linux_amd64"
           curl -sSfL -o sums.txt "$base/osv-scanner_SHA256SUMS"
           grep " osv-scanner_linux_amd64\$" sums.txt | sha256sum -c -
-          echo "osv-scanner sha256: $(sha256sum osv-scanner_linux_amd64 | cut -d' ' -f1)"
+          echo "$OSV_SHA256  osv-scanner_linux_amd64" | sha256sum -c -
           mv osv-scanner_linux_amd64 osv-scanner && chmod +x osv-scanner && ./osv-scanner --version
       - name: Resolve what ships (release runtime classpath) and the CI's pip deps
         run: |
-          mkdir -p scan
-          ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > scan/gradle-deps.txt
-          python3 .github/osv_gate.py lockfile scan/gradle-deps.txt scan/gradle.lockfile
+          mkdir -p osv-in
+          ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > osv-in/gradle-deps.txt
+          python3 .github/osv_gate.py lockfile osv-in/gradle-deps.txt osv-in/gradle.lockfile
           python3 -m venv /tmp/v
+          # The venv's bundled pip is scanned too (freeze --all): bring it to the current release first.
+          /tmp/v/bin/pip install --quiet --upgrade pip
           /tmp/v/bin/pip install --quiet "--only-binary=:all:" Appium-Python-Client==5.3.1 \
             "google-auth>=2.30,<3" "requests>=2.31,<3" pytest
-          /tmp/v/bin/pip freeze --all > scan/requirements.txt
-          wc -l scan/gradle.lockfile scan/requirements.txt
+          /tmp/v/bin/pip freeze --all > osv-in/requirements.txt
+          wc -l osv-in/gradle.lockfile osv-in/requirements.txt
       - name: OSV-Scanner + gate (HIGH/CRITICAL with a fix fails)
         run: |
           set +e
-          ./osv-scanner scan source -L gradle.lockfile:scan/gradle.lockfile -L requirements.txt:scan/requirements.txt \
-            --format json --output scan/osv.json
+          ./osv-scanner scan source -L gradle.lockfile:osv-in/gradle.lockfile -L requirements.txt:osv-in/requirements.txt \
+            --format json --output-file osv-in/osv.json
           rc=$?
           set -e
           # 0 = nothing found, 1 = vulnerabilities found (the gate decides); anything else is a scanner error.
           if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; then echo "::error::osv-scanner failed ($rc)"; exit 1; fi
-          python3 .github/osv_gate.py gate scan/osv.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 .github/osv_gate.py gate osv-in/osv.json | tee -a "$GITHUB_STEP_SUMMARY"
           exit "${PIPESTATUS[0]}"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: osv-report, path: scan/, if-no-files-found: ignore }
+        with: { name: osv-report, path: osv-in/, if-no-files-found: ignore }
