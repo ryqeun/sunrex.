@@ -739,7 +739,15 @@ chaos_step() {
   return 0
 }
 chaos_undo_fill() { [ -n "$chaos_fill" ] && { adb shell rm -f /data/local/tmp/chaos.fill; log "  chaos: /data freed"; chaos_fill=""; }; return 0; }
-chaos_solve() { solve 3 || solve_rest; } # a rotation or kill may recreate the screen mid-mission
+chaos_solve() { # a rotation or kill may recreate the screen mid-mission
+  # CORE-28: portrait before solving, as the main scenario does (line ~113). Chaos seeds 1796392820 (round 7) and
+  # 527049984 (round 8) rang and showed the mission after a random rotate, then the solver lost the sum while scrolling
+  # the landscape keypad: a test-driver limit (owner decision a), not an app fault. The rotation itself still hits the
+  # ringing screen (recreated mid-ring), and landscape typing stays covered by type_answer's verify.
+  adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; sleep 2
+  wait_for 15 ring_screen_top
+  solve 3 || solve_rest
+}
 no_crash_line() { ! evlog | grep -q 'CRASH'; }
 scenario_chaos() { # CORE-19, manual + weekly (API 34): CHAOS_MIN minutes (30) of alarms every 3-4 min with random disruptions
   local seed=${CHAOS_SEED:-$(date +%s)} end n=0 inmin wait t
