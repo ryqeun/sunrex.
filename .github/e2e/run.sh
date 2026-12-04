@@ -462,6 +462,13 @@ scenario_escape() { # CORE-32: escape routes + force-stop that only unit tests o
   hook CLEAR
 }
 
+crash_diag() { # CORE-33: why Android didn't bring Sunrex back after a crash (process state, restarts, alarm delivery)
+  log "  crash diag: $(adb shell pidof $P | tr -d '\r') = pid now"
+  adb shell dumpsys activity processes | grep -iE 'bad process|Process crash|sunrex' | head -15
+  adb shell dumpsys activity services $P | grep -iE 'RingService|restart|crashCount' | head -10
+  adb shell dumpsys alarm | grep -B1 -A3 'RESUME' | head -20
+  adb logcat -d | grep -E 'ActivityManager|AlarmManager|BroadcastQueue|ActiveServices' | grep -iE 'sunrex|crash|restart|bad' | tail -40
+}
 fault_ring() { # fault_ring NAME HOUR [hook args]: alarm at HOUR:00, clock to 20 s before, screen off
   hook ADD --ei hour "$2" --ei minute 0 --es label "$1" "${@:3}"; set_clock "$(printf %02d $(($2 - 1)))59" 40; screen_off
 }
@@ -549,7 +556,7 @@ scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with t
   check "faults crash: crash logged" evlog_has "e2e: injected crash on the main thread"
   check "faults crash: sound back by itself" wait_for 60 sound_on
   screen_off
-  check "faults crash: mission back by itself" wait_for 90 ring_screen_top
+  check "faults crash: mission back by itself" wait_for 90 ring_screen_top || crash_diag
   check "faults crash: progress kept" has_text "2/3"
   fault_solve crash
   # Row 31: prefs file corrupted while armed (process dies, file garbled, alarm comes due) -> still rings
