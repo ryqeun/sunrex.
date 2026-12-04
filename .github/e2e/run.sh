@@ -447,7 +447,7 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
           note "day 3: nothing ringing before the first alarm (boot ran on the host clock)" false
           hook STOP; check "day 3: stray clock-jump ring stopped" wait_for 20 quiet; sleep 5
           # Its counters and log lines are the test's, not the soak's: remember them to take them out at the end.
-          extra=$(paste -d' ' <(echo "$(stats)" | tr ' ' '\n') <(echo "$before" | tr ' ' '\n') | awk '{printf "%d ", $1 - $2}')
+          extra=$(paste -d' ' <(echo "$(stats)" | tr ' ' '\n') <(echo "$before" | tr ' ' '\n') | awk 'NF == 2 {printf "%d ", $1 - $2}' | sed 's/ $//')
           skip_log=$(evlog | wc -l); log "  stray ring counters (due on-time late missed shown blocked): $extra"
         else
           check "day 3: nothing ringing before the first alarm" false
@@ -468,7 +468,7 @@ scenario_soak() { # G2, manual only: 7 alarm days stepped on the clock, 3 alarms
   done
   local s; s=$(stats); log "  counters (due on-time late missed shown blocked): $s"
   if [ -n "$extra" ]; then # day 3's stray clock-jump ring taken out
-    s=$(paste -d' ' <(echo "$s" | tr ' ' '\n') <(echo "$extra" | tr ' ' '\n') | awk '{printf "%d ", $1 - $2}' | sed 's/ $//')
+    s=$(paste -d' ' <(echo "$s" | tr ' ' '\n') <(echo "$extra" | tr ' ' '\n') | awk 'NF == 2 {printf "%d ", $1 - $2}' | sed 's/ $//')
     log "  counters without the stray ring: $s"
   fi
   check "counters: 21 due, 21 on time, 0 late, 0 missed" sh -c "echo '$s' | grep -q '^21 21 0 0 '"
