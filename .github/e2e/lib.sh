@@ -64,14 +64,24 @@ clock_plus() { # clock_plus SECONDS
   local now; now=$(adb shell date +%s | tr -d '\r'); adb shell "date @$((now + $1))" >/dev/null 2>&1 || \
     adb shell "date $(adb shell date -d @$((now + $1)) +%m%d%H%M%Y.%S | tr -d '\r')" >/dev/null; sleep 2
 }
+swipe_up() { # scroll the screen content up by ~60%, in the current orientation (CORE-19: landscape keypad is below the fold)
+  local w h; read -r w h < <(adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
+  adb shell input swipe $((${w:-1080} / 2)) $((${h:-2000} * 8 / 10)) $((${w:-1080} / 2)) $((${h:-2000} * 2 / 10)) 300; sleep 1
+}
+submit_visible() { # the Submit key's bottom edge is on the screen
+  local b h; b=$(bounds content-desc Submit); [ -z "$b" ] && return 1; set -- $b
+  h=$(adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' | cut -dx -f2)
+  [ "$4" -le "${h:-2000}" ]
+}
 solve() { # solve N sums on the mission keypad
   local n=$1 q a d
   for _ in $(seq "$n"); do
     q=$(ui | grep -o 'text="[0-9]* [+−] [0-9]* ="' | head -1 | sed 's/text="//; s/ ="//')
     [ -z "$q" ] && { log "  no sum on screen"; return 1; }
     a=$(($(echo "$q" | sed 's/−/-/')))
+    submit_visible || swipe_up # landscape: the keypad is below the fold; scroll it into view before typing
     for d in $(echo "$a" | grep -o .); do tap_desc "$d" || return 1; done
-    tap_desc "Submit" || { adb shell input swipe 500 1500 500 300 300; sleep 1; tap_desc "Submit"; } || return 1 # keypad may be below the fold
+    tap_desc "Submit" || { swipe_up; tap_desc "Submit"; } || return 1
     sleep 1
   done
 }

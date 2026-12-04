@@ -19,6 +19,9 @@ on:
       ram:
         description: "Emulator RAM in MB, e.g. 1024 for a low-RAM phone (empty: profile default; '1024M' was ignored on API 37)"
         default: ""
+      chaos_seed:
+        description: "Seed for the chaos scenario (empty: time-based, printed in the log)"
+        default: ""
       hardening:
         description: "Android 17 background-audio hardening test mode on API 37+: empty (off), enable or throw (RELIABILITY 49-50)"
         default: ""
@@ -86,7 +89,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        env: { AUDIO_HARDENING: "${{ inputs.hardening }}", IDLE_MIN: "${{ inputs.idle_min }}" }
+        env: { AUDIO_HARDENING: "${{ inputs.hardening }}", IDLE_MIN: "${{ inputs.idle_min }}", CHAOS_SEED: "${{ inputs.chaos_seed }}" }
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
