@@ -19,6 +19,9 @@ object OemPermissions {
         override fun toString() = "lock screen ${lockScreen.name.lowercase()}, background pop-ups ${backgroundPopups.name.lowercase()} ($tried)"
     }
 
+    /** Brands whose switches [check] knows how to read. */
+    val READABLE_BRANDS = setOf("vivo", "iqoo", "xiaomi", "redmi", "poco")
+
     const val VIVO_AUTHORITY = "com.vivo.permissionmanager.provider.permission"
 
     // MIUI op numbers as used by the MIUI framework: 10020 = show when locked, 10021 = start activity in the background.

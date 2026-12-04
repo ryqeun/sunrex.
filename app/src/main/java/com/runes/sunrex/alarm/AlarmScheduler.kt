@@ -187,6 +187,10 @@ class AlarmScheduler(private val context: Context) {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val time = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(at))
+        // PERMS-3: read (never act on) what the phone allows before arming; logged only when it changed.
+        try {
+            PermissionState.logIfChanged(context, "arming #$id")
+        } catch (_: Exception) {}
         try {
             alarmManager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(at, show),

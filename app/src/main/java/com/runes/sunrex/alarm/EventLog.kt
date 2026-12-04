@@ -43,9 +43,17 @@ object EventLog {
     fun addNow(c: Context, msg: String) = safeAppend(log(c), SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date()) + " " + msg)
 
     fun read(c: Context): String = "Score, ${RingStats.summary(c)}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n${status(c)}\n" +
+        permissionLines(c) +
         (CrashLog.last(c)?.let { "Sunrex crashed last time: $it\n" } ?: "") +
         (ScreenCheck.last(c)?.let { "Last screen check: $it\n" } ?: "") +
         log(c).tail(SHOWN_LINES).ifEmpty { listOf("(empty)") }.joinToString("\n")
+
+    /** PERMS-3: one line per item ("Allowed? notifications: allowed"), from the single source of truth. */
+    private fun permissionLines(c: Context): String = try {
+        PermissionState.read(c).lines().joinToString("") { "Allowed? $it\n" }
+    } catch (e: Exception) {
+        "Allowed? could not read ($e)\n"
+    }
 
     /** True when Android or the user put Sunrex in the "restricted" battery state: alarms may be held back. */
     fun restricted(c: Context): Boolean {
