@@ -102,6 +102,7 @@ jobs:
         run: |
           cp sunrex-release.apk sunrex.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest sunrex.apk $(ls sunrex-debug.apk 2>/dev/null) --target "$GITHUB_SHA" --prerelease \
+          extra=(); [ -f sunrex-debug.apk ] && extra=(sunrex-debug.apk)
+          gh release create latest sunrex.apk "${extra[@]}" --target "$GITHUB_SHA" --prerelease \
             --title "Sunrex (latest main)" \
             --notes "Built from $GITHUB_SHA. Tap sunrex.apk to install (alarms kept)."

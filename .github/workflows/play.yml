@@ -93,8 +93,8 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           prev=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/play.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
-          if [ -n "$prev" ] && git cat-file -e "$prev" 2>/dev/null; then range="$prev..HEAD"; else range="-15 HEAD"; fi
-          git log --no-merges --format='%s' $range | grep -viE '\[skip ci\]|^(docs|tests?|e2e|ci)[(:]' \
+          if [ -n "$prev" ] && git cat-file -e "$prev" 2>/dev/null; then range=("$prev..HEAD"); else range=(-15 HEAD); fi
+          git log --no-merges --format='%s' "${range[@]}" | grep -viE '\[skip ci\]|^(docs|tests?|e2e|ci)[(:]' \
             | sed -E 's/^[A-Z][0-9]+: //; s/^/• /' | head -12 > notes.txt || true
           cat notes.txt
       - if: steps.s.outputs.play == '1'
