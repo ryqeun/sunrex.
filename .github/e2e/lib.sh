@@ -19,7 +19,14 @@ ui() { # UI tree with XML apostrophes/ampersands decoded
   adb shell rm -f /sdcard/ui.xml # a failed dump must read as empty, not as the previous screen
   for _ in 1 2 3; do out=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1) && [[ $out != *ERROR* ]] && break; sleep 1; done
   [[ $out == *ERROR* ]] && echo "  [ui] dump failed: ${out//$'\r'/}" >&2
-  adb shell cat /sdcard/ui.xml 2>/dev/null | sed "s/&apos;/'/g; s/&amp;/\&/g"
+  local x; x=$(adb shell cat /sdcard/ui.xml 2>/dev/null)
+  # CORE-41: with /data nearly full (chaos "fill"), API 37 writes an empty ui.xml without an error (runs 47448820333,
+  # 47448827994, 47448835336: mission on screen, every dump empty). Then stream the dump instead of writing a file.
+  if [[ $x != *"<hierarchy"* ]]; then
+    x=$(adb exec-out uiautomator dump /dev/tty 2>/dev/null | sed 's/UI hie[a-z]* dumped to: \/dev\/tty//')
+    [[ $x == *"<hierarchy"* ]] && echo "  [ui] ui.xml empty (storage full?): read the dump from /dev/tty" >&2
+  fi
+  echo "$x" | sed "s/&apos;/'/g; s/&amp;/\&/g"
 }
 bounds() { ui | grep -o "$1=\"$2[^\"]*\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' '; }
 tap() { local b; b=$(bounds "$1" "$2"); [ -z "$b" ] && { log "  not found: $2"; return 1; }; set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }

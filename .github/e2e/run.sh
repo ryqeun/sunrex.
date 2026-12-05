@@ -1169,7 +1169,7 @@ want fuzz && scenario_fuzz
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
-[[ " ${SCENARIOS:-} " == *" restrict "* ]] && scenario_restrict # CORE-34: joins "all" once green on every API
+[[ " ${SCENARIOS:-} " == *" restrict "* ]] && scenario_restrict # CORE-34: ~8 min (> 5, so not in "all"): nightly + weekly
 [[ " ${SCENARIOS:-} " == *" faults "* ]] && scenario_faults     # not yet in "all": CORE-33 (~12 min)
 [[ " ${SCENARIOS:-} " == *" user2 "* ]] && scenario_user2       # never part of "all": CORE-21 probe
 [[ " ${SCENARIOS:-} " == *" chaos "* ]] && scenario_chaos       # never part of "all": 30 min (CORE-19)

@@ -11,7 +11,7 @@ on:
         description: "APK: release (R8, what the owner runs), debug (LeakCanary + StrictMode) or both"
         default: release
       scenarios:
-        description: "Scenarios: all, or any of upgrade perms tz flow overlay two doze monkey screenoff escape fuzz resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only) instr (real-phone instrumentation tests, manual only) chaos (30 min random disruptions, manual + weekly) user2 (private space probe, manual only) faults (CORE-33 ring-time faults, manual for now)"
+        description: "Scenarios: all, or any of upgrade perms tz flow overlay two doze monkey screenoff escape fuzz restrict (CORE-34, ~8 min: nightly + weekly, not in all) resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only) instr (real-phone instrumentation tests, manual only) chaos (30 min random disruptions, manual + weekly) user2 (private space probe, manual only) faults (CORE-33 ring-time faults, manual for now)"
         default: all
       idle_min:
         description: "Minutes for the idle scenario (I4)"
@@ -49,10 +49,10 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             runs=$(python3 -c 'import json,sys; a=json.loads(sys.argv[1]); v=sys.argv[2]; vs=["release","debug"] if v=="both" else [v]; print(json.dumps([{"api":x,"variant":y} for y in vs for x in a]))' '${{ inputs.apis }}' '${{ inputs.variant }}')
           elif [ "${{ github.event.schedule }}" = "23 21 * * 0" ]; then
-            runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug","scenarios":"flow extras"},{"api":28,"variant":"release","ram":"1024M","scenarios":"flow two monkey"},{"api":34,"variant":"release","scenarios":"chaos"}]'
+            runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug","scenarios":"flow extras"},{"api":28,"variant":"release","ram":"1024M","scenarios":"flow two monkey"},{"api":34,"variant":"release","scenarios":"chaos"},{"api":26,"variant":"release","scenarios":"restrict"},{"api":34,"variant":"release","scenarios":"restrict"}]'
           elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 93600 ]; then
             runs='[]' # nightly, but nothing new on main in 26 h: nothing new to test
-          else runs='[{"api":"37.0","variant":"release","scenarios":"upgrade perms flow overlay two doze screenoff escape fuzz"}]'; fi
+          else runs='[{"api":"37.0","variant":"release","scenarios":"upgrade perms flow overlay two doze screenoff escape fuzz restrict"}]'; fi
           # Speed: each entry becomes ~10-min shards, one fresh emulator each, all in parallel (same checks, nothing dropped).
           [ "$runs" != '[]' ] && runs=$(python3 .github/e2e/shard.py "$runs" '${{ inputs.scenarios || 'all' }}' '${{ inputs.split || 'true' }}')
           echo "runs=$runs" >> "$GITHUB_OUTPUT"
