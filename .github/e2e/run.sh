@@ -409,10 +409,13 @@ set_zen() { # set_zen 0|1|2 (off, priority, total silence); returns 0 only once 
   adb shell cmd notification set_dnd "$name" >/dev/null 2>&1; sleep 1
   [ "$(zen_now)" = "$want" ] || { adb shell settings put global zen_mode "$1"; sleep 1; }
   if [ "$(zen_now)" != "$want" ]; then
-    adb shell cmd notification allow_dnd $P >/dev/null 2>&1 || adb shell settings put secure enabled_notification_policy_access_packages $P
+    # Both ways, each answer logged (run 47486884620, API 26: access still false and nothing said why).
+    log "  allow_dnd: $(adb shell cmd notification allow_dnd $P 2>&1 | tr -d '\r' | head -2 | tr '\n' ' ')"
+    adb shell settings put secure enabled_notification_policy_access_packages $P
     sleep 1; hook SET_DND --ei filter $(($1 + 1)); sleep 1
     log "  DND via the e2e hook: $(evlog | grep 'e2e: DND filter' | tail -1)"
-    [ "$1" = 0 ] && { adb shell cmd notification disallow_dnd $P >/dev/null 2>&1 || adb shell settings delete secure enabled_notification_policy_access_packages >/dev/null; }
+    [ "$(zen_now)" = "$want" ] || log "  policy access as Android lists it: $(adb shell dumpsys notification | grep -iE -A2 'policy access|dnd|approved' | tr -d '\r' | head -12 | tr '\n' '|')"
+    [ "$1" = 0 ] && { adb shell cmd notification disallow_dnd $P >/dev/null 2>&1; adb shell settings delete secure enabled_notification_policy_access_packages >/dev/null 2>&1; }
   fi
   log "  DND now $(zen_now) (want $want)"; [ "$(zen_now)" = "$want" ]
 }
@@ -511,6 +514,7 @@ fault_solve() { # fault_solve NAME: mission up, solved, quiet, nothing left arme
 }
 since() { evlog | awk -v k="$1" '$0 ~ k {b = ""; f = 1} f {b = b $0 "\n"} END {printf "%s", b}'; } # log from the LAST line matching $1
 log_since_has() { since "$1" | grep -q "$2"; } # log_since_has MARK REGEX: REGEX logged since the last MARK line
+not_logged_since() { ! log_since_has "$@"; }
 scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with the documented fallback, mission solvable, log explains it
   log "== CORE-33: faults: sound gone/unreadable, volume at minimum, DND, incoming call, prefs and database corrupted =="
   open_app; hook CLEAR; home
@@ -583,16 +587,20 @@ scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with t
   fi
   # D1-5, row 31: the alarms database LOCKED by another connection when the alarm fires -> still rings (the ring needs
   # no database), the database failure is logged with the snapshot re-arm, mission solvable, no crash.
-  fault_ring_at dblock 16 45; hook LOCK_DB --ei seconds 150
-  check "faults dblock: database locked by the hook" log_since_has "added #.* at 16:45" "e2e: database locked for 150 s"
+  # Android's SQLite waits on a busy database before it gives up ("retrycount exceeded" ~130 s after the lock on API 26,
+  # run 47486884620), so the lock outlasts that and the fallback must come while it is still held.
+  fault_ring_at dblock 16 45; hook LOCK_DB --ei seconds 240
+  check "faults dblock: database locked by the hook" log_since_has "added #.* at 16:45" "e2e: database locked for 240 s"
   check "faults dblock: rings with the database locked" wait_for 60 ringing
+  check "faults dblock: rang on time (within 5 s)" log_since_has "added #.* at 16:45" "RING fired #[0-9]*, [0-5]s after its time"
   check "faults dblock: sound playing" wait_for 10 sound_on
-  check "faults dblock: locked database logged, re-armed from the snapshot" wait_for 30 log_since_has "added #.* at 16:45" "database failed while ringing (.*lock.*): re-arming #[0-9]* from the snapshot"
   screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1 # not fault_solve: its CLEAR would hit the hook's own lock
   check "faults dblock: mission screen on top" wait_for 20 ring_screen_top
   check "faults dblock: mission solved with the database locked" solve_rest
   check "faults dblock: quiet" wait_for 10 quiet
-  check "faults dblock: lock released" wait_for 150 log_since_has "added #.* at 16:45" "e2e: database lock released"
+  check "faults dblock: locked database logged, re-armed from the snapshot" wait_for 200 log_since_has "added #.* at 16:45" "database failed while ringing (.*lock.*): re-arming #[0-9]* from the snapshot"
+  check "faults dblock: ...while the lock was still held" not_logged_since "added #.* at 16:45" "e2e: database lock released"
+  check "faults dblock: lock released" wait_for 240 log_since_has "added #.* at 16:45" "e2e: database lock released"
   hook CLEAR
   # Row 32: the ringing channel deleted -> re-created at the ring, full-screen alert and mission still come
   hook DELETE_CHANNEL
@@ -1326,14 +1334,17 @@ perf_install() { # a fresh install of $1 (uninstall first: main's versionCode is
   open_app; home; sleep 3 # first start (setup skipped) is not measured
 }
 perf_pss() { adb shell dumpsys meminfo $P | grep -m1 -E '^ +TOTAL +[0-9]+' | grep -oE '[0-9]+' | head -1; } # KB, the table's TOTAL row
-perf_ring() { # perf_ring HOUR: one ring at HOUR:00; prints "latency_ms pss_kb"; leaves it solved and quiet
+perf_ring() { # perf_ring: one ring from the app's own "Test alarm in 1 minute" button; prints "latency_ms pss_kb"; leaves it solved and quiet
+  # The button, not the e2e hook: main's published APK is a shipped build without E2eHooks (run 47486442330: no ring),
+  # and both sides must ring the same way. Real time, no clock jump: the test alarm is armed for now + 60 s.
   local lat pss=0 v
-  hook CLEAR; hook ADD --ei hour "$1" --ei minute 0 --es label perf; set_clock "$(printf %02d $(($1 - 1)))59" 40; screen_off
-  wait_for 60 ringing || { echo "x x"; return 1; }
+  open_app; has_text "Test alarm in 1 minute" || log "  test alarm button not on screen"
+  tap_text "Test alarm in 1 minute"; sleep 1; home; screen_off
+  wait_for 80 ringing || { echo "x x"; return 1; }
   for _ in 1 2 3; do sleep 3; v=$(perf_pss); [ -n "$v" ] && [ "$v" -gt "$pss" ] && pss=$v; done
   lat=$(evlog | awk '/ ringing #/ {m = ""} /latency: sound started/ {m = $0} END {print m}' | grep -oE '[-0-9]+ms' | tr -d 'ms')
   screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
-  wait_for 20 ring_screen_top; solve_rest >&2; wait_for 10 quiet; hook CLEAR
+  wait_for 20 ring_screen_top; solve_rest >&2; wait_for 10 quiet
   echo "${lat:-x} $pss"
 }
 median() { tr ' ' '\n' | grep -E '^[0-9]+$' | sort -n | awk '{a[NR] = $1} END {print (NR ? (NR % 2 ? a[(NR + 1) / 2] : int((a[NR / 2] + a[NR / 2 + 1]) / 2)) : "")}'; }
@@ -1358,15 +1369,15 @@ perf_profile() {
   for mode in speed-profile verify speed-profile verify; do
     perf_compile $mode
     c=$(perf_cold 5); log "  $mode cold starts: $c"
-    h=$((h + 1)); r=$(perf_ring $h)
+    h=$((h + 1)); r=$(perf_ring)
     local s; s=$(evlog | awk '/ ringing #/ {m = ""} /latency: ring screen shown/ {m = $0} END {print m}' | grep -oE '[-0-9]+ms' | tr -d 'ms')
-    log "  $mode ring at $h:00: sound latency/pss $r, ring screen shown ${s:-x} ms"
+    log "  $mode ring $h: sound latency/pss $r, ring screen shown ${s:-x} ms"
     if [ $mode = verify ]; then cold_v="$cold_v $c"; scr_v="$scr_v ${s:-x}"; else cold_p="$cold_p $c"; scr_p="$scr_p ${s:-x}"; fi
   done
   local mp mv sp sv
   mp=$(echo $cold_p | median); mv=$(echo $cold_v | median); sp=$(echo $scr_p | median); sv=$(echo $scr_v | median)
   log "  profile summary (no AOT -> with profile): cold start median ${mv:-x} -> ${mp:-x} ms; ring screen shown ${sv:-x} -> ${sp:-x} ms"
-  check "profile: 10 cold starts per mode measured" sh -c "[ $(echo $cold_p $cold_v | tr ' ' '\\n' | grep -cE '^[0-9]+$') = 20 ]"
+  check "profile: 10 cold starts per mode measured" sh -c "[ $(echo $cold_p $cold_v | tr ' ' '\n' | grep -cE '^[0-9]+$') = 20 ]"
   check "profile: cold start with the profile no slower than without (median of 10)" sh -c "[ -n '$mp' ] && [ -n '$mv' ] && [ ${mp:-1} -le ${mv:-0} ]"
 }
 scenario_perf() {
@@ -1378,7 +1389,7 @@ scenario_perf() {
     check "perf: $side installs" perf_install "$apk" || return
     local c; c=$(perf_cold 5); log "  $side cold starts: $c"
     local l="" m=""
-    for _ in 1 2; do h=$((h + 1)); r=$(perf_ring $h); log "  $side ring at $h:00: latency/pss $r"; l="$l ${r% *}"; m="$m ${r#* }"; done
+    for _ in 1 2; do h=$((h + 1)); r=$(perf_ring); log "  $side ring $h: latency/pss $r"; l="$l ${r% *}"; m="$m ${r#* }"; done
     if [ $side = main ]; then cold_main="$cold_main $c"; lat_main="$lat_main $l"; pss_main="$pss_main $m"
     else cold_new="$cold_new $c"; lat_new="$lat_new $l"; pss_new="$pss_new $m"; fi
   done

@@ -2,7 +2,9 @@ package com.runes.sunrex.alarm
 
 import android.app.AlarmManager
 import android.content.Context
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
+import com.runes.sunrex.R
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
 import kotlinx.coroutines.runBlocking
@@ -46,6 +48,7 @@ class SchedulerIntentsTest {
         listOf(1L, 2L, 3L).forEach { s.schedule(Alarm(id = it, hour = 6 + it.toInt(), minute = 0, days = 127, label = "a$it")) }
         assertEquals("ring + backup for each of 3 alarms", 6, am.scheduledAlarms.size)
         assertEquals(6, am.scheduledAlarms.map { it.operation }.toSet().size)
+        listOf(1L, 2L, 3L).forEach { assertTrue("arming #$it is logged", log.waitFor("scheduled #$it for ")) }
         assertEquals(listOf(1L, 1L, 2L, 2L, 3L, 3L), armedIds().sorted())
         s.cancel(2)
         assertEquals("cancelling #2 leaves the others armed", listOf(1L, 1L, 3L, 3L), armedIds().sorted())
@@ -73,6 +76,23 @@ class SchedulerIntentsTest {
         assertFalse("still inside the backup window", log.has("MISSED #401"))
         assertTrue(log.lines().toString(), log.exactly("MISSED #402"))
         assertEquals(1, RingStats.totals(context)[RingStats.Kind.MISSED.ordinal])
+        assertFalse("a reported alarm is forgotten", prefs.contains("at_402"))
+        AlarmScheduler(context).rescheduleAll(cause = "TIME_SET")
+        assertTrue("reported once, not on every re-arm", log.exactly("MISSED #402"))
+    }
+
+    @Test
+    fun alarmMissedAcrossARebootSaysSo() = runBlocking {
+        // The reason shown comes from Android's boot counter: same count = not rebooted.
+        Settings.Global.putInt(context.contentResolver, Settings.Global.BOOT_COUNT, 5)
+        val id = AppDatabase.get(context).alarmDao().upsert(Alarm(hour = 7, minute = 0, days = 127, label = "boot"))
+        AlarmScheduler(context).rescheduleAll() // armed during boot 5
+        prefs.edit().putLong("at_$id", System.currentTimeMillis() - 10 * 60_000).commit()
+        Settings.Global.putInt(context.contentResolver, Settings.Global.BOOT_COUNT, 6)
+        AlarmScheduler(context).rescheduleAll()
+        val why = context.getString(R.string.why_rebooted)
+        assertTrue(log.lines().toString(), log.waitFor("MISSED #$id at ") && log.lines().any { "MISSED #$id" in it && it.endsWith(why) })
+        assertFalse("a reboot is no force-close", AlarmScheduler(context).wasKilled())
     }
 
     @Test

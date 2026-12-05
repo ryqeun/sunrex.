@@ -78,11 +78,10 @@ class E2eHooks : BroadcastReceiver() {
                         stopRinging(c)
                     }
                 }
-                try {
-                    StandbyService.update(c)
-                } catch (e: android.database.sqlite.SQLiteException) { // the hook's own refresh while LOCK_DB holds the database
-                    EventLog.add(c, "e2e: standby refresh skipped: $e")
-                }
+                // Not after LOCK_DB: the refresh would wait on the lock it just took, keep this broadcast open past
+                // Android's 60 s receiver limit (an ANR) and hold up the alarm broadcast behind it (faults API 26,
+                // run 47486884620: RING 43 s late, "Sunrex isn't responding" over the mission).
+                if (i.action != "com.runes.sunrex.e2e.LOCK_DB") StandbyService.update(c)
             } finally {
                 result.finish()
             }
