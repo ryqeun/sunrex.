@@ -123,4 +123,22 @@ class RescheduleReceiverTest {
         assertTrue(log.lines().toString(), log.exactly("ignored unexpected broadcast: evil.POKE"))
         assertTrue("no reschedule line", !log.has("reschedule after"))
     }
+
+    /** D1-3: a broken database during a re-arm is logged and never crashes the process (the catch had no test). */
+    @Test
+    fun databaseFailureDuringReArmIsLoggedNotACrash() {
+        val crashes = mutableListOf<Throwable>()
+        val original = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> crashes += e }
+        try {
+            AppDatabase.failForTest = android.database.sqlite.SQLiteFullException("database or disk is full")
+            send(Intent.ACTION_TIME_CHANGED)
+            waitFor("failure logged") { log.has("reschedule after android.intent.action.TIME_SET FAILED") }
+            assertTrue(log.lines().toString(), log.exactly("reschedule after android.intent.action.TIME_SET FAILED: android.database.sqlite.SQLiteFullException"))
+            assertTrue(crashes.toString(), crashes.isEmpty())
+        } finally {
+            AppDatabase.failForTest = null
+            Thread.setDefaultUncaughtExceptionHandler(original)
+        }
+    }
 }
