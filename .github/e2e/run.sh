@@ -1152,7 +1152,10 @@ scenario_fuzz() { # CORE-36: garbage intents at the two exported components (fro
   local other=${OTHER_APK:-otherapp.apk} fz n2 n3
   check "fuzz: second app installs" adb install -r "$other" && {
     n2=$(evlog | wc -l); adb logcat -c
-    adb shell am start -W -n fuzz.otherapp/.Go >/dev/null; sleep 4; home
+    adb shell am start -W -n fuzz.otherapp/.Go >/dev/null; sleep 4
+    check "fuzz: second app: its launcher intent (alien extra) opened Sunrex" sh -c "adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1 | grep -q '$C.MainActivity'"
+    log "  RingService record after the second app: $(ring_record | head -4 | tr '\n' '|')"
+    home
     fz=$(adb logcat -d -s SunrexFuzz:I | tr -d '\r'); echo "$fz" | grep SunrexFuzz | sed 's/^/    /'; echo "$fz" > fuzz-otherapp-log.txt
     evlog | tail -n +"$((n2 + 1))" > fuzz-otherapp.txt; cp fuzz-otherapp.txt fuzz-otherapp-log.txt shots/ 2>/dev/null || true
     check "fuzz: second app: 6 sent, 5 refused by Android, 0 errors" grep -q 'done sent=6 blocked=5 errors=0' fuzz-otherapp-log.txt

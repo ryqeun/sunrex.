@@ -50,7 +50,11 @@ save_alarm() {
 has_text() { ui | grep -q "$1"; }
 no_text() { ! has_text "$1"; }
 wait_for() { local t=$1; shift; while [ "$t" -gt 0 ]; do "$@" && return 0; sleep 2; t=$((t - 2)); done; return 1; }
-ringing() { adb shell dumpsys activity services $P | grep -q 'RingService'; }
+# Ringing = RingService is *started* (its record says started=true, or startRequested=true in a full dump). Android also keeps a record for a service
+# another app only tried to start (refused: not exported), so the name alone is not enough: CORE-36's second app made
+# the old grep read "ringing" with nothing ringing, and "the armed alarm still rings" passed 17 s early (run 47466036068).
+ring_record() { adb shell dumpsys activity services $P | tr -d '\r' | awk '/\* ServiceRecord/ {f = /RingService/} f'; }
+ringing() { ring_record | grep -qE 'startRequested=true| started=true'; } # full dump / short dump (no -a)
 quiet() { ! ringing; }
 quiet_for() { local t=$1; while [ "$t" -gt 0 ]; do ringing && return 1; sleep 2; t=$((t - 2)); done; return 0; }
 sound_on() { adb shell dumpsys audio | grep 'state:started' | grep -qE 'USAGE_ALARM|usage=4 '; }
