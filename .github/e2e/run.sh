@@ -172,7 +172,10 @@ unlock_pin() {
 # framework shutdown that would save them, so an op set by `appops set` just before (overlay, full-screen alert)
 # came back "off" after boot and Android blocked the ring screen (BAL_BLOCK). A phone whose user granted it in
 # Settings long before has it on disk. Save the ops first, like a normal shutdown does.
-reboot_dev() { adb shell appops write-settings >/dev/null 2>&1 || true; adb reboot; }
+# CORE-41 diag (run 47454849094, API 37 resume: no boot broadcast until the app was opened 4 min after boot, as if
+# Sunrex was still "stopped"): log the stopped flag Android has saved to disk for Sunrex just before rebooting.
+saved_stopped() { adb shell "abx2xml /data/system/users/0/package-restrictions.xml - 2>/dev/null || cat /data/system/users/0/package-restrictions.xml" | grep -o "<pkg name=\"$P\"[^>]*>" | head -1; }
+reboot_dev() { adb shell appops write-settings >/dev/null 2>&1 || true; log "  saved before reboot: $(saved_stopped)"; adb reboot; }
 # boot_wait below calls harden at the end, so hardening survives every reboot in the test.
 boot_wait() { # wait for the device to actually go down, then for a full boot
   local d=60; while [ $d -gt 0 ] && adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 1; d=$((d - 1)); done
