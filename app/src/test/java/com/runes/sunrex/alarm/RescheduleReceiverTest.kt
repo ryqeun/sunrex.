@@ -134,7 +134,8 @@ class RescheduleReceiverTest {
             AppDatabase.failForTest = android.database.sqlite.SQLiteFullException("database or disk is full")
             send(Intent.ACTION_TIME_CHANGED)
             waitFor("failure logged") { log.has("reschedule after android.intent.action.TIME_SET FAILED") }
-            assertTrue(log.lines().toString(), log.exactly("reschedule after android.intent.action.TIME_SET FAILED: android.database.sqlite.SQLiteFullException"))
+            val line = "reschedule after android.intent.action.TIME_SET FAILED: android.database.sqlite.SQLiteFullException"
+            assertTrue(log.lines().toString(), log.exactly(line))
             assertTrue(crashes.toString(), crashes.isEmpty())
         } finally {
             AppDatabase.failForTest = null
