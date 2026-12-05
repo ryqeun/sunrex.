@@ -18,20 +18,19 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-05 ~09:05 Dhaka (overnight 2, session 07:37) by [code]_
+_Last updated 2026-12-05 ~10:30 Dhaka (overnight 2, session 09:37, the last one) by [code]_
 
 - **Main = `99d9d4b`** (unchanged tonight). "latest" + "play-bundle" published from it.
 - **Branch `claude/perms`** = main + CORE-32…43 work. App changes (unchanged since 03:37): `764a83c`, `b2187d9`,
-  `b079ced`. This session changed only tests, CI and docs.
-- **Merge blockers:** (1) e2e `escape`'s 3 test-spec checks wait for chat (01:37 note). (2) `ringing()` in the e2e
-  lib changed (`1897d2e`: needs RingService *started*), so the full sharded e2e must run again on the tip; the last full
-  run (47467548664, `1897d2e`) was green on 14 of 18 shards (escape ×3 known; fuzz shards 34/26 = second-app driver
-  bugs fixed in `ac00adc`, re-run green in 47469732441). (3) API 37 `resume` red once (05:37 note), still open.
-- **New this session:** e2e `backup` (in `all`, CORE-35), second test app `.github/e2e/otherapp` in `fuzz` (CORE-36),
-  `MigrationTest` guards every published DB version.
+  `b079ced`. Sessions 05:37–09:37 changed only tests, CI and docs.
+- **Full sharded e2e on `bd5f532` (47470993782): 16/19 shards green; only the 3 `escape` shards red, on exactly the
+  3 known test-spec checks.** Every app commit is the same on the tip (`63f0f95` adds unit tests + docs only).
+- **Merge blockers:** (1) chat's yes/no on the 3 `escape` checks (01:37 note); once applied, one more full sharded e2e
+  on that exact commit, then merge. (2) API 37 `resume` red once (05:37 note): didn't recur in 47470993782, still open.
 - **E2e scenarios:** `escape`, `fuzz`, `backup` in `all`; `restrict` nightly/weekly; `faults` manual. Flake ledger: `docs/FLAKES.md`.
 - **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh` (if Gradle's daemon dies:
-  `pkill -f GradleDaemon` and re-run; don't edit local-ci.sh while it runs). Unit tests: 145.
+  `pkill -f GradleDaemon` and re-run; don't edit local-ci.sh while it runs). Unit tests: 163.
+- **Mutation (CORE-43):** 87.1 % on CI 47477254458, now with 12 TIMED_OUT (was 110–175): 332/395 real kills. Open.
 - **App:** 11 permissions (unchanged).
 - **Untested:** every real-phone check (no secrets yet); reboot mid-ring on a real phone (VIVO-TEST step 8).
 - **Owner to do:** newest [code] note.
@@ -61,6 +60,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 10:30 [code] session 09:37 stops (last of the night). **CORE-43** further, still open: `ca98bf5`, `73d2b5d`, `63f0f95` (tests only, +18 unit tests = 163), local CI green each. CI pitest **47477254458**: 87.1 %, TIMED_OUT 12 (real kills 332/395, was ~307 locally at start). Found why some survivors were fake: log checks that `contains` a line passed on lines left from earlier pitest runs (EventLog is process-wide). No merge (escape decisions). Nothing of mine still running. Free for the next night: 33 (rest), 38 (rest), 39, 43 (rest), API 37 resume.
 - 09:42 [code] claimed CORE-43 rest (session 09:37; last touched 05:58, taking over). Full e2e **47470993782** on `bd5f532`: 16/19 shards green, only the 3 escape shards red, exactly the known escape checks (26: volume + force-stop; 34: volume + Recents; 37: all 3). No new red from the stricter `ringing()`.
 - 09:05 [code] session 07:37 stops. Ticked **CORE-35** + **CORE-36**: e2e `fuzz backup` on `ac00adc` **47469732441 green on 26/34/37** (38/40/40 PASS). Found + fixed a test-helper hole: `ringing()` matched a never-started RingService record (FLAKES). Full sharded e2e on `1897d2e` **47467548664**: escape's known 3 red, 34 fuzz shard red on the second app running twice (fixed `ac00adc`), 26 fuzz shard hung on `am start -W` (fixed `ac00adc`, run cancelled); 14 other shards green. **A new full e2e on the tip is needed before any merge** (ringing() changed for every scenario). **Dispatched at handover: full sharded e2e (all, 26/34/37) on `bd5f532` = 47470993782**: next session reads it (expect only escape's 3 known checks red). Free: 33 (rest), 38 (rest), 39, 43 (rest), API 37 resume red (Notes 05:37).
 - 08:12 [code] claimed CORE-36's open part (second test APK; last touched 04:42, taking over). CORE-35 e2e `backup` dispatched on `b662f23`: **47465332387**.
@@ -138,6 +138,7 @@ can't be done right, leave it open with the reason instead of a half version.
 - [ ] CORE-43. **Mutation ≥ 90 %** on the ring/scheduling classes (and add `AlarmScheduler` instance methods,
   `BootReceiver`/re-arm logic, `PermissionState` to the pitest set); survivors left must be shown equivalent in Notes.
   → session 05:37 (`6a19de0`, `65ad428`): set widened to all of `AlarmScheduler`, `RescheduleReceiver`, `PermissionState` (395 mutants): 85.6 % → **87.3 %** (345/395) with `SchedulerTimesTest` (snooze/test/wake-check/wake-ring times, backups, cancel, log lines). **Open:** 30 survived + 19 no coverage, mostly `rearmFromSnapshot`, `scheduleNextLocked` conditions, `applyPendingDisables`, `alarmClockGone`, `RescheduleReceiver.onReceive` (no coverage under pitest). Caution: 110–175 mutants end TIMED_OUT (pitest counts them killed) and the number moves between runs: check they are real kills, not slow Robolectric minions, before calling 90 % reached.
+  → session 09:37 (`ca98bf5`, `73d2b5d`, `63f0f95`, tests only): `SchedulerSnapshotTest` (13: locked re-arm carries label/sound/snooze/time, keeps the boot stamp, skips bad/past entries, says 0/1/2; locked next ring at midnight resets snoozes; pending disables skip junk/missing ids; Android's next alarm clock vs ours incl. the 5 s slack; locked `rescheduleAll` uses the snapshot, not the DB; pending test alarm only while future; switched-off alarm disarmed; snooze +1 use; every alarm clock has a show intent), `SchedulerRefusedTest` + `VolumeRefusedTest` (custom Robolectric shadows: SecurityException from `setAlarmClock` / `setStreamVolume` is logged, nothing recorded, no crash), `RescheduleReceiverTest` (+2: locale re-creates the ring channel and arms nothing; alarms lost across an update or exact-alarm grant are no force-close, across TIME_SET they are). **CI 47477254458: 344/395 = 87.1 %, TIMED_OUT 12** (so 332 real kills; the earlier 87.3 % had 110–175 timeouts). **Measurement hole found + fixed where it bit:** `EventLog` is process-wide and pitest re-runs a test many times in one JVM, so `log.contains(line)` passed on a line from an earlier run (`UnsolvedRingTest` now counts before/after: its division + log-lambda mutants are now killed); other test classes with `contains` checks may hide more. **Not killed (51), by kind:** ~25 Kotlin-generated and equivalent (`Intrinsics.checkNotNull*` removed on values never null; `ResultKt.throwOnFailure` in coroutine state machines; Unit-returning functions returning null); 2 proven equivalent by hand (`LongRing.phase` `(s−30 min) % 10 min` → `+`: same since 60 min % 10 = 0; `VolumeGuard.hold` `level < 0` → `<= 0`: level 0 returns false either way); `LongRing.origin` boundary: the `< ON_TIME_MS` edge is killed by hand under JUnit (pitest's survivor is the `alarmAt <= now` edge, equivalent: gives `now` either way); 2 millisecond-equality edges on `System.currentTimeMillis()` (`rearmFromSnapshot` `at <= now`, `alarmClockGone` slack) not testable without a clock seam in the app; ~12 data/UI getters with NO_COVERAGE (`PermissionState`, `Sounds`, `MathMission.Problem.text`); RescheduleReceiver's ignored-action / exception / `finish()` paths (Robolectric can't deliver an unmatched action; e2e `fuzz` proves the ignored path); `UnsolvedRing.resume` line 54 (2: `Snooze.putInto` on the resumed ring) **unexplained**: `cutOffRingResumesWithItsDetails` asserts the snooze, yet pitest says it survives: look next. Not 90 %: open.
 - [ ] CORE-44. **Final for the morning:** merge to main only when the full sharded e2e on the exact commit is green
   (publishes "latest"); Current state rewritten; one [code] note for chat: done / still running (run IDs) / failed
   and why / VIVO-TEST.md updated if the ring path changed / owner list = only what no Claude can do.
@@ -804,6 +805,23 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-05 [code] **Overnight 2, session 09:37 (last): full e2e read, CORE-43 further; no merge.**
+  - **Full sharded e2e on `bd5f532` (47470993782):** 16 of 19 shards green; the 3 red shards are `escape` on 26/34/37
+    and fail only the 3 known test-spec checks. The stricter `ringing()` (session 07:37) turned nothing else red.
+    So the branch is ready to merge as soon as the escape checks are settled.
+  - **Done (CORE-43, tests only, no app change):** +18 unit tests (163). CI pitest 47477254458: 87.1 %, with timeouts
+    down to 12 (from 110–175), so the score is now mostly real kills. Found a test hole: log checks that only searched
+    the shared event log could pass on a line an earlier run wrote. Fixed in `UnsolvedRingTest`. Other classes may have
+    the same pattern; they're worth converting next. The remaining survivors are listed by kind under CORE-43. Mostly
+    Kotlin-generated or equivalent; one is unexplained (UnsolvedRing line 54). **Not at 90 %: left open.**
+  - **Still running:** nothing.
+  - **Failed:** nothing new.
+  - **Still waiting for chat:** the 3 `escape` yes/no decisions (01:37 note). Once applied: one full sharded e2e on
+    that exact commit, then merge to main (publishes "latest"). Also open: API 37 `resume` (05:37 note; not seen again).
+  - **VIVO-TEST.md:** ring path unchanged tonight since 03:37 (no app change): no update.
+  - **Owner must do (no Claude can):** unchanged (2026-12-04 note: secrets, branch deletes, Vivo test, first Play
+    upload, landscape decision (a)).
 
 - 2026-12-05 [code] **Overnight 2, session 07:37: CORE-35 + CORE-36 done, one e2e helper hole closed.**
   - **Done:** CORE-35: backup → uninstall → install on the emulator restores the alarms **armed without opening the
