@@ -397,7 +397,10 @@ set_alarm_vol() { # shell first (what a user-level change looks like); the e2e h
   local out want=$1
   out=$(adb shell media volume --stream 4 --set "$1" 2>&1 || adb shell cmd media_session volume --stream 4 --set "$1" 2>&1)
   [ "$want" -lt 1 ] && want=1 # STREAM_ALARM's minimum is 1
-  [ "$(alarm_vol)" = "$want" ] || { log "  shell volume set didn't take ($(echo "$out" | tr -d '\r' | head -c 150)): e2e hook"; hook SET_VOLUME --ei level "$1"; }
+  # Android 15+ has `cmd audio set-volume STREAM INDEX` (API 37: no `media` binary, and the hook's setStreamVolume from a
+  # background receiver didn't take either, run 47489367661).
+  [ "$(alarm_vol)" = "$want" ] || { out="$out | cmd audio: $(adb shell cmd audio set-volume 4 "$1" 2>&1)"; sleep 1; }
+  [ "$(alarm_vol)" = "$want" ] || { log "  shell volume set didn't take ($(echo "$out" | tr -d '\r' | head -c 250)): e2e hook"; hook SET_VOLUME --ei level "$1"; sleep 1; log "  hook: $(evlog | grep 'e2e: alarm volume set' | tail -1)"; }
   log "  alarm volume now $(alarm_vol)"
 }
 zen_now() { adb shell dumpsys notification | grep -m1 -oE 'mZenMode=[A-Z_]+' | cut -d= -f2 | tr -d '\r'; } # what Android applies
