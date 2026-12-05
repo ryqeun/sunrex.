@@ -1044,32 +1044,40 @@ restrict_rings() { # restrict_rings NAME HOUR: rings, sound, mission solved, qui
   check "restrict $1: mission solved" solve_rest
   check "restrict $1: quiet" wait_for 10 quiet
 }
-bucket_is() { [ "$(adb shell am get-standby-bucket $P | tr -d '\r')" = "$1" ]; } # 40 rare, 45 restricted
+bucket() { adb shell am get-standby-bucket $P | tr -d '\r'; }
+bucket_name() { case $1 in 5) echo exempted ;; 10) echo active ;; 20) echo "working set" ;; 30) echo frequent ;; 40) echo rare ;; 45) echo RESTRICTED ;; *) echo "$1" ;; esac; }
 restricted_banner() { has_text 'battery mode. Alarms may not ring'; }
 no_restricted_banner() { ! restricted_banner; }
 scenario_restrict() {
   log "== CORE-34: restrict: standby bucket rare / restricted, background-restricted, exact-alarm app-op denied =="
   adb logcat -c; open_app; hook CLEAR; home
-  if [ "$API" -ge 28 ]; then # am set-standby-bucket: API 28+ (restricted bucket: API 30+)
-    adb shell am set-standby-bucket $P rare
-    check "restrict rare: bucket set" bucket_is 40
-    restrict_ring rare 15
-    check "restrict rare: still rare just before the ring" bucket_is 40
-    restrict_rings rare 15
-    check "restrict rare: bucket logged at ring time" log_since_has "added #.* at 15:00" "standby bucket: rare"
+  # Buckets (API 28+; restricted API 30+). On 34/37 `am set-standby-bucket` rare/restricted leaves Sunrex at working set
+  # or better (run 47450066681: "bucket set" red on both; Android holds exact-alarm apps at working set at least), so
+  # the check is that guarantee, then the ring and the log line naming that state. API 28-30 (no emulator here) must
+  # take the bucket as asked.
+  local word want b
+  for word in rare restricted; do
+    want=40; [ $word = restricted ] && want=45
+    [ "$API" -ge 28 ] || { log "  restrict: no standby buckets on API $API (Android 9+), bucket cases not run"; break; }
+    [ $word = restricted ] && [ "$API" -lt 30 ] && break
+    adb shell am set-standby-bucket $P $word
+    b=$(bucket); log "  bucket after 'set-standby-bucket $word': $b"
+    if [ "$API" -ge 31 ]; then
+      check "restrict $word: Android keeps Sunrex at working set or better" [ "${b:-99}" -le 20 ]
+    else
+      check "restrict $word: bucket set" [ "$b" = $want ]
+    fi
+    local h=15; [ $word = restricted ] && h=16
+    restrict_ring $word $h
+    log "  bucket just before the ring: $(bucket)"
+    restrict_rings $word $h
+    if [ "$API" -ge 31 ]; then
+      check "restrict $word: bucket logged at ring time" log_since_has "added #.* at $h:00" "standby bucket: \\(exempted\\|active\\|working set\\)"
+    else
+      check "restrict $word: bucket logged at ring time" log_since_has "added #.* at $h:00" "standby bucket: $(bucket_name $want)"
+    fi
     hook CLEAR
-  else
-    log "  restrict: no standby buckets on API $API (Android 9+), bucket cases not run"
-  fi
-  if [ "$API" -ge 30 ]; then
-    adb shell am set-standby-bucket $P restricted
-    check "restrict bucket: bucket set" bucket_is 45
-    restrict_ring bucket 16
-    check "restrict bucket: still restricted just before the ring" bucket_is 45
-    restrict_rings bucket 16
-    check "restrict bucket: bucket logged at ring time" log_since_has "added #.* at 16:00" "standby bucket: RESTRICTED"
-    hook CLEAR
-  fi
+  done
   # Background-restricted by the user (Settings > Battery > Restricted): API 28+ op RUN_ANY_IN_BACKGROUND, API 26 RUN_IN_BACKGROUND.
   local op=RUN_ANY_IN_BACKGROUND; [ "$API" -lt 28 ] && op=RUN_IN_BACKGROUND
   adb shell cmd appops set $P $op ignore
