@@ -1299,6 +1299,37 @@ perf_ring() { # perf_ring HOUR: one ring at HOUR:00; prints "latency_ms pss_kb";
 }
 median() { tr ' ' '\n' | grep -E '^[0-9]+$' | sort -n | awk '{a[NR] = $1} END {print (NR ? (NR % 2 ? a[(NR + 1) / 2] : int((a[NR / 2] + a[NR / 2 + 1]) / 2)) : "")}'; }
 maxof() { tr ' ' '\n' | grep -E '^-?[0-9]+$' | sort -n | tail -1; }
+# CORE-39: the shipped baseline profile (app/src/main/baseline-prof.txt + the libraries' own) must reach ART on a
+# sideloaded install (profileinstaller writes it on first start; INSTALL_PROFILE asks for it now), and code compiled
+# with it must start and show the ring screen no slower than the same APK without it (verify only: no AOT code).
+perf_profile_rules() { # our methods in the profile ART holds for Sunrex (dump-profiles writes text under /data/misc/profman)
+  adb shell cmd package dump-profiles $P >/dev/null 2>&1
+  adb shell "cat /data/misc/profman/$P*.txt 2>/dev/null" | grep -c 'Lcom/runes/sunrex/.*->'
+}
+perf_compile() { adb shell cmd package compile -f -m "$1" $P >/dev/null; sleep 2; }
+perf_profile() {
+  log "== CORE-39: shipped baseline profile installed on a sideloaded APK, and faster than no AOT code =="
+  perf_install "$APK" || return
+  adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n $P/androidx.profileinstaller.ProfileInstallReceiver >/dev/null; sleep 5
+  perf_compile speed-profile
+  local n; n=$(perf_profile_rules); log "  Sunrex methods in ART's profile: ${n:-0}"
+  check "profile: the shipped baseline profile reached ART (our methods in it)" sh -c "[ ${n:-0} -gt 100 ]"
+  check "profile: compiled with it (speed-profile)" sh -c "adb shell dumpsys package dexopt | sed -n '/\\[$P\\]/,/^ *\\[[a-z]/p' | grep -q speed-profile"
+  local mode h=16 r c cold_p="" cold_v="" scr_p="" scr_v=""
+  for mode in speed-profile verify speed-profile verify; do
+    perf_compile $mode
+    c=$(perf_cold 5); log "  $mode cold starts: $c"
+    h=$((h + 1)); r=$(perf_ring $h)
+    local s; s=$(evlog | awk '/ ringing #/ {m = ""} /latency: ring screen shown/ {m = $0} END {print m}' | grep -oE '[-0-9]+ms' | tr -d 'ms')
+    log "  $mode ring at $h:00: sound latency/pss $r, ring screen shown ${s:-x} ms"
+    if [ $mode = verify ]; then cold_v="$cold_v $c"; scr_v="$scr_v ${s:-x}"; else cold_p="$cold_p $c"; scr_p="$scr_p ${s:-x}"; fi
+  done
+  local mp mv sp sv
+  mp=$(echo $cold_p | median); mv=$(echo $cold_v | median); sp=$(echo $scr_p | median); sv=$(echo $scr_v | median)
+  log "  profile summary (no AOT -> with profile): cold start median ${mv:-x} -> ${mp:-x} ms; ring screen shown ${sv:-x} -> ${sp:-x} ms"
+  check "profile: 10 cold starts per mode measured" sh -c "[ $(echo $cold_p $cold_v | tr ' ' '\\n' | grep -cE '^[0-9]+$') = 20 ]"
+  check "profile: cold start with the profile no slower than without (median of 10)" sh -c "[ -n '$mp' ] && [ -n '$mv' ] && [ ${mp:-1} -le ${mv:-0} ]"
+}
 scenario_perf() {
   log "== CORE-38: cold start, ring latency and PSS while ringing: this build vs main's published APK, same emulator =="
   check "perf: main's published APK is here (same package)" sh -c "[ -f '${OLD_APK:-}' ] && [ '$OLD_PKG' = '$P' ]" || return
@@ -1321,6 +1352,7 @@ scenario_perf() {
   check "perf: PSS while ringing within main's + 10 % (docs/BUDGETS.md)" sh -c "[ -n '$pn' ] && [ -n '$pm' ] && [ $((${pn:-0} * 100)) -le $((${pm:-0} * 110)) ]"
   check "perf: ring sound latency p95 within the 5 s budget" sh -c "[ -n '$ln' ] && [ ${ln:-99999} -le 5000 ]"
   check "perf: ring sound latency p95 within main's + 20 % (docs/BUDGETS.md)" sh -c "[ -n '$ln' ] && [ -n '$lm' ] && [ $((${ln:-0} * 100)) -le $(( (${lm:-0} < 1 ? 1 : ${lm:-0}) * 120)) ]"
+  perf_profile
   adb uninstall $P >/dev/null 2>&1; adb install "$APK" >/dev/null # leave this build installed for any later scenario
   [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 }
