@@ -1178,9 +1178,13 @@ scenario_fuzz() { # CORE-36: garbage intents at the two exported components (fro
 }
 
 bk_transport() { adb shell bmgr list transports 2>/dev/null | tr -d '\r* ' | grep -im1 'localtransport'; }
-bk_file() { adb shell "find /data/cache/backup /cache/backup -type f -path '*_full*' -name $P 2>/dev/null" | tr -d '\r' | head -1; }
+bk_file() { # the local transport's full-backup file for Sunrex (system_server's /cache or /data/cache on old APIs, the
+  # com.android.localtransport app's own data on newer ones): search /data and /cache for it
+  adb shell "find /data /cache -xdev -type f -name $P 2>/dev/null" | tr -d '\r' | grep '/_full/' | head -1
+}
 bk_entries() { # bk_entries OUT: the file names inside Sunrex's full backup on the local transport (a tar stream)
-  local f; f=$(bk_file); [ -n "$f" ] || { log "  no full-backup file for $P under /data/cache/backup or /cache/backup"; return 1; }
+  local f; f=$(bk_file); [ -n "$f" ] || { log "  no full-backup file for $P (_full/$P) under /data or /cache" >&2; return 1; }
+  log "  full backup file: $f" >&2
   adb exec-out cat "$f" > "$1"
   python3 -c '
 import re, sys, tarfile
@@ -1194,7 +1198,7 @@ print("\n".join(names))' "$1"
 }
 bk_only_db() { # every entry is the manifest or the alarms database (nothing from prefs, files, user_de, no_backup)
   local n; n=$(bk_entries "$1") || return 1
-  log "  backup ($1): $(echo "$n" | tr '\n' ' ')"
+  log "  backup ($1): $(echo "$n" | tr '\n' ' ')" >&2
   echo "$n" | grep -q "^apps/$P/db/sunrex.db$" && ! echo "$n" | grep -vxE "apps/$P/(_manifest|db/sunrex\.db(-journal)?)" | grep -q .
 }
 bk_now() { local o; o=$(adb shell bmgr backupnow $P 2>&1 | tr -d '\r'); log "  bmgr backupnow: $(echo "$o" | tail -2 | tr '\n' ' ')"; echo "$o" | grep -q 'Success'; }
@@ -1234,8 +1238,11 @@ scenario_backup() { # CORE-35, RELIABILITY 26: backup -> uninstall (new phone) -
   check "backup: mission screen on top" wait_for 20 ring_screen_top
   check "backup: mission solved" solve_rest
   check "backup: quiet" wait_for 10 quiet
-  open_app
-  check "backup: both alarms listed with their labels" sh -c "has() { adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -q \"\$1\"; }; has bkone && has bkweek"
+  # solve_rest's look for a sum swipes down once the ring screen is gone: on 34/37 that pulled the shade over the app
+  # (run 47465332387). Close it, then open the app.
+  adb shell cmd statusbar collapse >/dev/null 2>&1 || adb shell service call statusbar 2 >/dev/null
+  home; open_app
+  check "backup: both alarms listed with their labels" sh -c "has_text() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -q \"\$1\"; }; has_text bkone && has_text bkweek"
   cp bk-*.tar shots/ 2>/dev/null || true
   check "backup: no crash" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
   hook CLEAR
