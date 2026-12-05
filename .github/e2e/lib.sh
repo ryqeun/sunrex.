@@ -65,7 +65,12 @@ ring_diag() { # why the ring screen isn't on top: activity, power, notification 
 }
 ring_screen_top() { adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1 | grep -q 'RingActivity'; }
 hook() { local a=$1; shift; adb shell am broadcast -n $P/$C.E2eHooks -a com.runes.sunrex.e2e.$a "$@" >/dev/null; sleep 2; }
-armed() { adb shell dumpsys alarm | grep -q 'com.runes.sunrex.RING'; }
+# Armed = a RING alarm in dumpsys alarm's PENDING lists only (DAY 1 (c)): the whole dump also keeps delivered RING
+# alarms in its stats/history, so the old grep read "armed" after a force-stop had erased them. A dump with no
+# pending list at all fails both armed and not_armed (an unknown layout must never pass either way).
+pending_ring() { local d; d=$(adb shell dumpsys alarm | python3 .github/e2e/pending_alarms.py) || { log "  no pending list in dumpsys alarm"; return 2; }; grep -q 'com.runes.sunrex.RING' <<< "$d"; }
+armed() { pending_ring; }
+not_armed() { pending_ring; [ $? = 1 ]; }
 # run-as needs a debuggable APK; the release APK is read as root (emulators allow adb root).
 evlog() { adb shell "run-as $P cat /data/user_de/0/$P/files/events.log 2>/dev/null || cat /data/user_de/0/$P/files/events.log 2>/dev/null"; }
 evlog_has() { evlog | grep -q "$1"; }

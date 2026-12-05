@@ -24,6 +24,7 @@ n=$(grep -c 'android:exported="true"' app/src/main/AndroidManifest.xml)
 if [ "$n" -ne 2 ]; then echo "::error::Expected 2 exported components in the main manifest, found $n"; fail=1; fi
 # e2e sharding: every scenario still runs exactly once, no shard over ~10 min (shard.py).
 python3 .github/e2e/shard.py --self-test >/dev/null || { echo "::error::e2e shard split drops or doubles a scenario"; fail=1; }
+python3 .github/e2e/pending_alarms.py --self-test >/dev/null || { echo "::error::e2e pending-alarm parser (armed/not_armed) self-test failed"; fail=1; }
 # CORE-37: every third-party action is pinned to a full commit SHA (a moved tag can't change what CI runs).
 if grep -rhnE '^\s*-?\s*uses:' .github/workflows | grep -vE 'uses: \./' | grep -vE '@[0-9a-f]{40}( |$)'; then
   echo "::error::GitHub action not pinned to a full commit SHA (above)"; fail=1

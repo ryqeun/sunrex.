@@ -406,6 +406,9 @@ set_zen() { # set_zen 0|1|2 (off, priority, total silence): the shell command, t
   [ "$(adb shell settings get global zen_mode | tr -d '\r')" = "$1" ] || adb shell settings put global zen_mode "$1"
   sleep 1; log "  zen_mode now $(adb shell settings get global zen_mode | tr -d '\r') (want $1)"
 }
+put_backs() { evlog | grep -c 'alarm volume lowered to .* while ringing: put back to'; } # count, not contains: the log is shared by every check
+put_backs_above() { [ "$(put_backs)" -gt "$1" ]; }
+ringing_with_sound() { ringing && sound_on; }
 vol_is() { local v; v=$(alarm_vol); log "  alarm volume $v (want $1)"; [ "$v" = "$1" ]; }
 vol_down() { for _ in 1 2 3 4 5 6 7; do adb shell input keyevent KEYCODE_VOLUME_DOWN; done; sleep 1; }
 missed_posted() { adb shell dumpsys notification --noredact | grep "pkg=$P" -A3 | grep -q 'channel=missed'; }
@@ -424,17 +427,28 @@ scenario_escape() { # CORE-32: escape routes + force-stop that only unit tests o
   check "escape: alarm volume readable while ringing" test -n "$v0" # an empty read would make the next checks pass blind
   vol_down # row 44: the ring screen eats the volume keys
   check "escape: volume keys on the ring screen -> alarm volume unchanged" vol_is "$v0"
-  home; vol_down # row 44: from another screen the alarm volume is put back at once
-  check "escape: volume keys after Home -> alarm volume put back" wait_for 6 vol_is "$v0"
-  check "escape: volume put back logged" evlog_has "alarm volume lowered to .* while ringing: put back to"
-  set_alarm_vol 1 # also the alarm stream itself, as the volume panel's alarm slider moves it
+  # Row 44, DAY 1 (a): outside the ring screen the volume keys move the media stream, never the alarm stream (runs
+  # 47417560802, 47470993782 on 26/34/37), so there is nothing to put back: the alarm level must read unchanged at once
+  # (no wait that would hide a drop put back later) and no put-back line may appear for the key presses.
+  local pb0; pb0=$(put_backs)
+  home; vol_down
+  check "escape: volume keys after Home -> alarm volume unchanged" vol_is "$v0"
+  check "escape: volume keys after Home -> still ringing with sound" ringing_with_sound
+  check "escape: volume keys after Home -> alarm stream never dropped (no put-back logged)" test "$(put_backs)" = "$pb0"
+  set_alarm_vol 1 # the alarm stream itself, as the volume panel's alarm slider moves it (34: shell; 26/37: e2e hook)
   check "escape: alarm stream lowered from Home -> put back" wait_for 6 vol_is "$v0"
-  check "escape: alarm stream put back logged" evlog_has "alarm volume lowered to .* while ringing: put back to"
+  check "escape: alarm stream put back logged (a new line)" wait_for 6 put_backs_above "$pb0"
   check "escape: Home -> still ringing with sound" sound_on
   check "escape: Home -> mission back by itself" wait_for 20 ring_screen_top
+  # DAY 1 (b): the overview only pauses the ring screen (it is not "left", so nothing brings it back while the overview
+  # is up). What must hold there: the ring keeps sounding at its level; leaving the overview brings the mission back.
   adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3
   check "escape: Recents -> still ringing with sound" sound_on
-  check "escape: Recents -> mission back by itself" wait_for 20 ring_screen_top
+  check "escape: Recents -> RingService still started" ringing
+  check "escape: Recents -> alarm stream level held" vol_is "$v0"
+  home # leave the overview to the home screen: the ring screen is now left, the watchdog must bring it back
+  check "escape: leaving Recents -> mission back by itself" wait_for 20 ring_screen_top
+  adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3
   adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 2 # from Recents into another app
   check "escape: another app -> still ringing with sound" sound_on
   check "escape: another app -> mission back by itself" wait_for 20 ring_screen_top || ring_diag
@@ -452,7 +466,7 @@ scenario_escape() { # CORE-32: escape routes + force-stop that only unit tests o
   check "escape: two alarms armed" armed
   local m0; m0=$(evlog | grep -c 'MISSED #')
   adb shell am force-stop $P; sleep 3
-  check "escape: force-stop erased the alarms (Android)" sh -c "! adb shell dumpsys alarm | grep -q 'com.runes.sunrex.RING'"
+  check "escape: force-stop erased the alarms (Android)" not_armed
   clock_plus 240 # the 1-min alarm came due while stopped (missed = due + backup 60 s + 60 s)
   open_app
   check "escape: re-armed on app start" wait_for 20 armed
