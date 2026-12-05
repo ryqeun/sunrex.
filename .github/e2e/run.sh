@@ -1341,7 +1341,8 @@ perf_ring() { # perf_ring: one ring from the app's own "Test alarm in 1 minute" 
   # The button, not the e2e hook: main's published APK is a shipped build without E2eHooks (run 47486442330: no ring),
   # and both sides must ring the same way. Real time, no clock jump: the test alarm is armed for now + 60 s.
   local lat pss=0 v
-  open_app; has_text "Test alarm in 1 minute" || log "  test alarm button not on screen"
+  adb shell cmd statusbar collapse >/dev/null 2>&1 # the previous ring's solve can leave the shade down (run 47489604380, 34/37)
+  open_app >&2; has_text "Test alarm in 1 minute" || log "  test alarm button not on screen" >&2
   tap_text "Test alarm in 1 minute"; sleep 1; home; screen_off
   wait_for 80 ringing || { screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; echo "x x"; return 1; } # never leave the screen off (run 47486442330, API 37: every later cold start read nothing)
   for _ in 1 2 3; do sleep 3; v=$(perf_pss); [ -n "$v" ] && [ "$v" -gt "$pss" ] && pss=$v; done
@@ -1355,12 +1356,14 @@ maxof() { tr ' ' '\n' | grep -E '^-?[0-9]+$' | sort -n | tail -1; }
 # CORE-39: the shipped baseline profile (app/src/main/baseline-prof.txt + the libraries' own) must reach ART on a
 # sideloaded install (profileinstaller writes it on first start; INSTALL_PROFILE asks for it now), and code compiled
 # with it must start and show the ring screen no slower than the same APK without it (verify only: no AOT code).
-perf_profile_rules() { # our methods in the profile ART holds for Sunrex (dump-profiles writes text under /data/misc/profman)
-  # Newer Android lists methods only with --dump-classes-and-methods (run 47486442330: 0 found on 26 and 37 without it).
+perf_profile_rules() { # methods in the profile ART holds for Sunrex: prints "all ours" (dump-profiles writes text under /data/misc/profman)
+  # R8 renames most app classes, so the shipped (rewritten) profile names few as com/runes/sunrex (92 on 34/37, run
+  # 47489604380): "all" counts every method entry of the APK's profile (app + libraries, all in our dex).
   adb shell cmd package dump-profiles --dump-classes-and-methods $P >/dev/null 2>&1 || adb shell cmd package dump-profiles $P >/dev/null 2>&1
-  local n; n=$(adb shell "cat /data/misc/profman/$P*.txt 2>/dev/null" | grep -c 'Lcom/runes/sunrex/')
-  [ "$n" -gt 0 ] || log "  profman: $(adb shell "ls -l /data/misc/profman/ 2>&1 | grep -E '$P|denied|No such'" | tr -d '\r' | tr '\n' '|') $(adb shell "head -c 300 /data/misc/profman/$P*.txt 2>&1" | tr -d '\r' | tr '\n' '|')" >&2
-  echo "$n"
+  local d all ours; d=$(adb shell "cat /data/misc/profman/$P*.txt 2>/dev/null")
+  all=$(grep -c -- '->' <<< "$d"); ours=$(grep -c 'Lcom/runes/sunrex/' <<< "$d")
+  log "  profile dump: $(wc -c <<< "$d") bytes; first lines: $(head -n 8 <<< "$d" | tr -d '\r' | cut -c1-120 | tr '\n' '|')" >&2
+  echo "$all $ours"
 }
 perf_compile() { adb shell cmd package compile -f -m "$1" $P >/dev/null; sleep 2; }
 perf_profile() {
@@ -1368,8 +1371,8 @@ perf_profile() {
   perf_install "$APK" || return
   adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n $P/androidx.profileinstaller.ProfileInstallReceiver >/dev/null; sleep 5
   perf_compile speed-profile
-  local n; n=$(perf_profile_rules); log "  Sunrex methods in ART's profile: ${n:-0}"
-  check "profile: the shipped baseline profile reached ART (our methods in it)" sh -c "[ ${n:-0} -gt 100 ]"
+  local n; n=$(perf_profile_rules); log "  methods in ART's profile: ${n% *} (named com/runes/sunrex: ${n#* })"
+  check "profile: the shipped baseline profile reached ART (over 1000 methods in it)" sh -c "[ ${n% *} -gt 1000 ] 2>/dev/null"
   check "profile: compiled with it (speed-profile)" sh -c "adb shell dumpsys package dexopt | sed -n '/\\[$P\\]/,/^ *\\[[a-z]/p' | grep -q speed-profile"
   local mode h=16 r c cold_p="" cold_v="" scr_p="" scr_v=""
   for mode in speed-profile verify speed-profile verify; do
