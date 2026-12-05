@@ -19,7 +19,7 @@ WEIGHT = {"upgrade": 1.1, "perms": 1.4, "tz": 10.0, "flow": 2.8, "overlay": 0.9,
           "monkey": 6.7, "screenoff": 4.2, "escape": 3.5, "fuzz": 2.0, "backup": 2.5, "resume": 4.3, "reboot": 4.5, "extras": 2.7,
           "restrict": 7.8}  # CORE-34, run 47452734688 (not in "all": > 5 min)
 # Long manual/weekly scenarios: never share an emulator (each is its own measurement).
-SOLO = {"chaos", "soak", "longring", "idle", "user2", "instr", "memlimit", "faults"}
+SOLO = {"chaos", "soak", "longring", "idle", "user2", "instr", "memlimit", "faults", "perf"}  # perf: CORE-38 A/B timing
 TARGET = 10.0  # minutes of scenarios per shard (plus ~2 min emulator start)
 
 

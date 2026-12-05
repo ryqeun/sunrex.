@@ -1265,6 +1265,66 @@ scenario_backup() { # CORE-35, RELIABILITY 26: backup -> uninstall (new phone) -
   hook CLEAR
 }
 
+# CORE-38: regression gates measured A/B on ONE emulator: main's published APK (what "latest" has) vs this build,
+# installed fresh in turns (main, build, main, build) so emulator warm-up and drift hit both alike. An absolute baseline
+# flaked (cold start median of 3 moved 893 -> 1129 ms on API 34 between near-identical builds), a same-emulator ratio
+# doesn't. Per side: 10 cold starts (median), 4 rings (sound latency max = p95 for n < 20, PSS while ringing max).
+perf_cold() { # perf_cold N: N cold-start TotalTime values (process killed in the background, not force-stopped)
+  local out="" t
+  for _ in $(seq "$1"); do
+    home; adb shell am kill $P; sleep 2
+    t=$(adb shell am start -W -n $P/$C.MainActivity | grep -oE 'TotalTime: [0-9]+' | grep -oE '[0-9]+')
+    out="$out ${t:-x}"
+  done
+  echo $out
+}
+perf_install() { # a fresh install of $1 (uninstall first: main's versionCode is lower, a release can't be downgraded)
+  adb uninstall $P >/dev/null 2>&1
+  adb install "$1" >/dev/null || return 1
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  [ "$API" -ge 34 ] && adb shell appops set $P USE_FULL_SCREEN_INTENT allow
+  adb shell appops set $P SYSTEM_ALERT_WINDOW allow # as the run's own setup does for this build
+  open_app; home; sleep 3 # first start (setup skipped) is not measured
+}
+perf_pss() { adb shell dumpsys meminfo $P | grep -m1 -E '^ +TOTAL +[0-9]+' | grep -oE '[0-9]+' | head -1; } # KB, the table's TOTAL row
+perf_ring() { # perf_ring HOUR: one ring at HOUR:00; prints "latency_ms pss_kb"; leaves it solved and quiet
+  local lat pss=0 v
+  hook CLEAR; hook ADD --ei hour "$1" --ei minute 0 --es label perf; set_clock "$(printf %02d $(($1 - 1)))59" 40; screen_off
+  wait_for 60 ringing || { echo "x x"; return 1; }
+  for _ in 1 2 3; do sleep 3; v=$(perf_pss); [ -n "$v" ] && [ "$v" -gt "$pss" ] && pss=$v; done
+  lat=$(evlog | awk '/ ringing #/ {m = ""} /latency: sound started/ {m = $0} END {print m}' | grep -oE '[-0-9]+ms' | tr -d 'ms')
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+  wait_for 20 ring_screen_top; solve_rest >&2; wait_for 10 quiet; hook CLEAR
+  echo "${lat:-x} $pss"
+}
+median() { tr ' ' '\n' | grep -E '^[0-9]+$' | sort -n | awk '{a[NR] = $1} END {print (NR ? (NR % 2 ? a[(NR + 1) / 2] : int((a[NR / 2] + a[NR / 2 + 1]) / 2)) : "")}'; }
+maxof() { tr ' ' '\n' | grep -E '^-?[0-9]+$' | sort -n | tail -1; }
+scenario_perf() {
+  log "== CORE-38: cold start, ring latency and PSS while ringing: this build vs main's published APK, same emulator =="
+  check "perf: main's published APK is here (same package)" sh -c "[ -f '${OLD_APK:-}' ] && [ '$OLD_PKG' = '$P' ]" || return
+  local side apk h=10 r cold_main="" cold_new="" lat_main="" lat_new="" pss_main="" pss_new=""
+  for side in main new main new; do
+    apk=$APK; [ $side = main ] && apk=$OLD_APK
+    check "perf: $side installs" perf_install "$apk" || return
+    local c; c=$(perf_cold 5); log "  $side cold starts: $c"
+    local l="" m=""
+    for _ in 1 2; do h=$((h + 1)); r=$(perf_ring $h); log "  $side ring at $h:00: latency/pss $r"; l="$l ${r% *}"; m="$m ${r#* }"; done
+    if [ $side = main ]; then cold_main="$cold_main $c"; lat_main="$lat_main $l"; pss_main="$pss_main $m"
+    else cold_new="$cold_new $c"; lat_new="$lat_new $l"; pss_new="$pss_new $m"; fi
+  done
+  local cm cn lm ln pm pn
+  cm=$(echo $cold_main | median); cn=$(echo $cold_new | median)
+  lm=$(echo $lat_main | maxof); ln=$(echo $lat_new | maxof); pm=$(echo $pss_main | maxof); pn=$(echo $pss_new | maxof)
+  log "  perf summary (main -> this build): cold start median ${cm:-x} -> ${cn:-x} ms; sound latency max ${lm:-x} -> ${ln:-x} ms; PSS ringing max ${pm:-x} -> ${pn:-x} KB"
+  check "perf: 10 cold starts and 4 rings measured per side" sh -c "[ $(echo $cold_main $cold_new | tr ' ' '\n' | grep -cE '^[0-9]+$') = 20 ] && [ $(echo $lat_main $lat_new | tr ' ' '\n' | grep -cE '^-?[0-9]+$') = 8 ]"
+  check "perf: cold start median within main's + 20 % (docs/BUDGETS.md)" sh -c "[ -n '$cn' ] && [ -n '$cm' ] && [ $((${cn:-0} * 100)) -le $((${cm:-0} * 120)) ]"
+  check "perf: PSS while ringing within main's + 10 % (docs/BUDGETS.md)" sh -c "[ -n '$pn' ] && [ -n '$pm' ] && [ $((${pn:-0} * 100)) -le $((${pm:-0} * 110)) ]"
+  check "perf: ring sound latency p95 within the 5 s budget" sh -c "[ -n '$ln' ] && [ ${ln:-99999} -le 5000 ]"
+  check "perf: ring sound latency p95 within main's + 20 % (docs/BUDGETS.md)" sh -c "[ -n '$ln' ] && [ -n '$lm' ] && [ $((${ln:-0} * 100)) -le $(( (${lm:-0} < 1 ? 1 : ${lm:-0}) * 120)) ]"
+  adb uninstall $P >/dev/null 2>&1; adb install "$APK" >/dev/null # leave this build installed for any later scenario
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want perms && scenario_perms
 want tz && scenario_tz
@@ -1281,6 +1341,7 @@ adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time bef
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
 [[ " ${SCENARIOS:-} " == *" restrict "* ]] && scenario_restrict # CORE-34: ~8 min (> 5, so not in "all"): nightly + weekly
+[[ " ${SCENARIOS:-} " == *" perf "* ]] && scenario_perf         # CORE-38: A/B vs main's APK (~8 min): nightly + weekly + manual
 [[ " ${SCENARIOS:-} " == *" faults "* ]] && scenario_faults     # not yet in "all": CORE-33 (~12 min)
 [[ " ${SCENARIOS:-} " == *" user2 "* ]] && scenario_user2       # never part of "all": CORE-21 probe
 [[ " ${SCENARIOS:-} " == *" chaos "* ]] && scenario_chaos       # never part of "all": 30 min (CORE-19)
