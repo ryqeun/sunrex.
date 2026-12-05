@@ -7,5 +7,7 @@
     </queries>
     <application android:label="Other app" android:hasCode="true">
         <activity android:name=".Go" android:exported="true" />
+        <!-- D1-5: holds audio focus (media) and keeps playing: e2e faults "music" -->
+        <activity android:name=".Music" android:exported="true" />
     </application>
 </manifest>

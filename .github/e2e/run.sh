@@ -400,11 +400,21 @@ set_alarm_vol() { # shell first (what a user-level change looks like); the e2e h
   [ "$(alarm_vol)" = "$want" ] || { log "  shell volume set didn't take ($(echo "$out" | tr -d '\r' | head -c 150)): e2e hook"; hook SET_VOLUME --ei level "$1"; }
   log "  alarm volume now $(alarm_vol)"
 }
-set_zen() { # set_zen 0|1|2 (off, priority, total silence): the shell command, then the global setting where it didn't take (API 26)
-  local name; name=$(echo "off priority none" | cut -d' ' -f$(($1 + 1)))
-  adb shell cmd notification set_dnd "$name" >/dev/null 2>&1
-  [ "$(adb shell settings get global zen_mode | tr -d '\r')" = "$1" ] || adb shell settings put global zen_mode "$1"
-  sleep 1; log "  zen_mode now $(adb shell settings get global zen_mode | tr -d '\r') (want $1)"
+zen_now() { adb shell dumpsys notification | grep -m1 -oE 'mZenMode=[A-Z_]+' | cut -d= -f2 | tr -d '\r'; } # what Android applies
+set_zen() { # set_zen 0|1|2 (off, priority, total silence); returns 0 only once Android really applies it
+  # Shell first (API 34/37); then the global setting; then (API 26: neither takes, run 47417565479) the e2e hook asks
+  # NotificationManager from inside the app, with notification policy access granted from the shell and taken back.
+  local name want; name=$(echo "off priority none" | cut -d' ' -f$(($1 + 1)))
+  want=$(echo "ZEN_MODE_OFF ZEN_MODE_IMPORTANT_INTERRUPTIONS ZEN_MODE_NO_INTERRUPTIONS" | cut -d' ' -f$(($1 + 1)))
+  adb shell cmd notification set_dnd "$name" >/dev/null 2>&1; sleep 1
+  [ "$(zen_now)" = "$want" ] || { adb shell settings put global zen_mode "$1"; sleep 1; }
+  if [ "$(zen_now)" != "$want" ]; then
+    adb shell cmd notification allow_dnd $P >/dev/null 2>&1 || adb shell settings put secure enabled_notification_policy_access_packages $P
+    sleep 1; hook SET_DND --ei filter $(($1 + 1)); sleep 1
+    log "  DND via the e2e hook: $(evlog | grep 'e2e: DND filter' | tail -1)"
+    [ "$1" = 0 ] && { adb shell cmd notification disallow_dnd $P >/dev/null 2>&1 || adb shell settings delete secure enabled_notification_policy_access_packages >/dev/null; }
+  fi
+  log "  DND now $(zen_now) (want $want)"; [ "$(zen_now)" = "$want" ]
 }
 put_backs() { evlog | grep -c 'alarm volume lowered to .* while ringing: put back to'; } # count, not contains: the log is shared by every check
 put_backs_above() { [ "$(put_backs)" -gt "$1" ]; }
@@ -489,6 +499,9 @@ crash_diag() { # CORE-33: why Android didn't bring Sunrex back after a crash (pr
 fault_ring() { # fault_ring NAME HOUR [hook args]: alarm at HOUR:00, clock to 20 s before, screen off
   hook ADD --ei hour "$2" --ei minute 0 --es label "$1" "${@:3}"; set_clock "$(printf %02d $(($2 - 1)))59" 40; screen_off
 }
+fault_ring_at() { # fault_ring_at NAME HOUR MINUTE: like fault_ring, at HOUR:MINUTE (MINUTE >= 1)
+  hook ADD --ei hour "$2" --ei minute "$3" --es label "$1"; set_clock "$(printf %02d%02d "$2" $(($3 - 1)))" 40; screen_off
+}
 fault_solve() { # fault_solve NAME: mission up, solved, quiet, nothing left armed
   screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
   check "faults $1: mission screen on top" wait_for 20 ring_screen_top
@@ -527,22 +540,20 @@ scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with t
   fault_solve volume
   check "faults volume: restored after the ring" wait_for 6 vol_is "$vmin"
   # Row 19: DND priority (alarms allowed by default) rings with sound; total silence still rings (screen, mission) and is logged
-  if adb shell cmd notification set_dnd priority 2>&1 | grep -qiE 'unknown|error|usage'; then
-    note "faults dnd: 'cmd notification set_dnd' exists on API $API" false
-  else
-    set_zen 1
+  # D1-5: was a NOTE on API 26 (DND not settable from the shell); set_zen now reaches it through the e2e hook there.
+  if check "faults dnd: priority mode applied by Android" set_zen 1; then
     fault_ring dndpriority 14
     check "faults dnd priority: rings" wait_for 60 ringing
     check "faults dnd priority: sound playing" wait_for 10 sound_on
     check "faults dnd priority: mode logged" log_since_has "added #.* at 14:00" "Do Not Disturb priority"
     fault_solve "dnd priority"
-    set_zen 2 # total silence (filter NONE)
+    check "faults dnd: total silence applied by Android" set_zen 2 # filter NONE
     fault_ring dndnone 15
     check "faults dnd total silence: rings (service, vibration, screen)" wait_for 60 ringing
     check "faults dnd total silence: logged as a warning" log_since_has "added #.* at 15:00" "TOTAL SILENCE"
     fault_solve "dnd total silence"
-    set_zen 0
   fi
+  check "faults dnd: off again" set_zen 0
   # Row 35: a phone call when the alarm fires -> quiet with vibration during the call, full sound after it
   if adb emu gsm call 5551234 >/dev/null 2>&1; then
     sleep 5
@@ -555,6 +566,34 @@ scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with t
   else
     note "faults call: emulator console takes 'gsm call'" false
   fi
+  # D1-5, row 35: another app holds audio focus and keeps playing music (ignores focus loss) when the alarm fires ->
+  # Sunrex still gets focus and its alarm plays (the music may go on underneath), mission solvable.
+  local other=${OTHER_APK:-otherapp.apk}
+  if check "faults music: player app installs" adb install -r "$other"; then
+    adb logcat -c; screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+    adb shell am start -n fuzz.otherapp/.Music >/dev/null; sleep 3
+    check "faults music: player holds focus and plays" sh -c "adb logcat -d -s SunrexMusic:I | grep -q 'playing, focus request granted' && adb shell dumpsys audio | grep 'state:started' | grep -qE 'USAGE_MEDIA|usage=1 '"
+    fault_ring_at music 16 30 # screen off: the music plays on
+    check "faults music: rings" wait_for 60 ringing
+    check "faults music: alarm sound playing over the music app" wait_for 10 sound_on
+    check "faults music: Sunrex got audio focus (no 'not granted' line)" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | awk 'index(\$0, \"at 16:30\") {f = 1} f' | grep -q 'audio focus not granted'"
+    log "  music app: $(adb logcat -d -s SunrexMusic:I | grep SunrexMusic | tr -d '\r' | tail -3 | tr '\n' '|')"
+    fault_solve music
+    adb uninstall fuzz.otherapp >/dev/null
+  fi
+  # D1-5, row 31: the alarms database LOCKED by another connection when the alarm fires -> still rings (the ring needs
+  # no database), the database failure is logged with the snapshot re-arm, mission solvable, no crash.
+  fault_ring_at dblock 16 45; hook LOCK_DB --ei seconds 150
+  check "faults dblock: database locked by the hook" log_since_has "added #.* at 16:45" "e2e: database locked for 150 s"
+  check "faults dblock: rings with the database locked" wait_for 60 ringing
+  check "faults dblock: sound playing" wait_for 10 sound_on
+  check "faults dblock: locked database logged, re-armed from the snapshot" wait_for 30 log_since_has "added #.* at 16:45" "database failed while ringing (.*lock.*): re-arming #[0-9]* from the snapshot"
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1 # not fault_solve: its CLEAR would hit the hook's own lock
+  check "faults dblock: mission screen on top" wait_for 20 ring_screen_top
+  check "faults dblock: mission solved with the database locked" solve_rest
+  check "faults dblock: quiet" wait_for 10 quiet
+  check "faults dblock: lock released" wait_for 150 log_since_has "added #.* at 16:45" "e2e: database lock released"
+  hook CLEAR
   # Row 32: the ringing channel deleted -> re-created at the ring, full-screen alert and mission still come
   hook DELETE_CHANNEL
   check "faults channel: ringing channel deleted" sh -c "! adb shell dumpsys notification --noredact | grep \"mId='ringing'\" | grep -q 'mDeleted=false'"

@@ -8,7 +8,7 @@ jar=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 "$bt/aapt2" link -o "$w/base.apk" --manifest "$src/AndroidManifest.xml" -I "$jar" --min-sdk-version 26 --target-sdk-version 35 --version-code 1 --version-name 1
 mkdir "$w/classes" "$w/dex"
-javac -nowarn --release 11 -classpath "$jar" -d "$w/classes" "$src/Go.java"
+javac -nowarn --release 11 -classpath "$jar" -d "$w/classes" "$src/Go.java" "$src/Music.java"
 mapfile -t cls < <(find "$w/classes" -name '*.class')
 "$bt/d8" --min-api 26 --lib "$jar" --output "$w/dex" "${cls[@]}"
 (cd "$w/dex" && zip -q "$w/base.apk" classes.dex)
