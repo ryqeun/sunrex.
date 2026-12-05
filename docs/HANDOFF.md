@@ -18,19 +18,21 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-05 04:42 Dhaka (overnight 2, session 03:37) by [code]_
+_Last updated 2026-12-05 ~07:05 Dhaka (overnight 2, session 05:37) by [code]_
 
 - **Main = `99d9d4b`** (unchanged tonight). "latest" + "play-bundle" published from it.
-- **Branch `claude/perms`** = main + CORE-32/33/36/37/40/42 work. App changes on it: `764a83c` (re-arms one at a time;
-  force-stop via `getNextAlarmClock`), `b2187d9` (crash mid-ring: re-arm + end the process, no crash dialog freeze),
-  `b079ced` (no dependency block in the APK: reproducible). Each has unit tests; e2e proof in the Night log.
-- **Merge blocker (unchanged):** e2e `escape` (in `all`) fails 3 checks for test-spec reasons: chat decides (Notes,
-  01:37 session). Don't merge around it. Full sharded e2e on the tip (`98b1d39`, code = `6a7a1f0`): run 47440259366, dispatched 04:42: check it (only escape's 3 checks should be red; compare PASS counts with 47416102417 + fuzz 11).
-- **New CI:** `safety.yml` on every push/PR: gitleaks (all branches, full history), OSV gate, reproducible-APK check.
-  `checks.sh` fails on unpinned actions. e2e `fuzz` in `all` (6 shards per API now, still ~16 min).
-- **E2e scenarios:** `escape`, `fuzz` in `all`; `faults` manual (solo, ~25 min). Flake ledger: `docs/FLAKES.md`.
-- **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh` (if Gradle's daemon dies on a
-  7 GB box: `pkill -f GradleDaemon` and re-run). Unit tests: 138.
+- **Branch `claude/perms`** = main + CORE-32/33/34/36/37/38/40/41/42/43 work. App changes (unchanged this session):
+  `764a83c`, `b2187d9`, `b079ced`. This session changed only tests, CI and docs.
+- **Merge blocker (unchanged):** e2e `escape` fails its 3 known test-spec checks: chat decides (Notes, 01:37 session).
+  Full sharded e2e on `0ae7c3d`: **47454849094**: escape's known checks red (26/34/37) + **one new red: API 37
+  `resume` "rings again after reboot"** (Notes); everything else green (PASS 26 = 167, 34 = 179, 37 = 176).
+- **New CI:** APK size budget (`docs/BUDGETS.md`, `.github/budget.sh`) in safety.yml + android.yml + local CI.
+  e2e `restrict` (CORE-34, ~8 min) nightly + weekly. e2e `save_alarm` requires the editor to close; `ui()` reads
+  the dump from /dev/tty when ui.xml is empty (disk full on 37). pitest set: + AlarmScheduler, RescheduleReceiver,
+  PermissionState (87.3 %).
+- **E2e scenarios:** `escape`, `fuzz` in `all`; `restrict` nightly/weekly; `faults` manual. Flake ledger: `docs/FLAKES.md`.
+- **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh` (if Gradle's daemon dies:
+  `pkill -f GradleDaemon` and re-run; don't edit local-ci.sh while it runs). Unit tests: 143.
 - **App:** 11 permissions (unchanged).
 - **Untested:** every real-phone check (no secrets yet); reboot mid-ring on a real phone (VIVO-TEST step 8).
 - **Owner to do:** newest [code] note.
@@ -60,6 +62,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 07:10 [code] session 05:37 stops. Ticked **CORE-34** (restrict 47452734688 green 26/34/37). **CORE-38** APK size done, rest open. **CORE-41**: soak green on all 3 (47448794433), chaos 34 ×3 0 FAIL; chaos 37 ×3 red only in disk-fill rounds = test bug fixed `0ae7c3d`, replays **47454797075 / 47454805244 / 47454812923 still running**: read, tick 41 if green. **CORE-43** 87.3 %, open. Full e2e on `0ae7c3d` 47454849094: escape's 3 + **new API 37 resume red** (Notes; diag `314ca0c`). Free: 35, 39, 38 (rest), 43 (rest), 36 (second APK), 33 (rest).
 - 05:58 [code] claimed CORE-38 + CORE-43 (session 05:37). CORE-41 dispatched 05:42 on `7fb04d0`: soak 26/34/37 **47448794433**; chaos 34 seeds 1339819056 **47448797263**, 2000666480 **47448804887**, 974566425 **47448813127**; chaos 37 seeds 1314575797 **47448820333**, 1089398935 **47448827994**, 432875396 **47448835336**. CORE-34 e2e `restrict` + upgrade fix: **47450066681**. CORE-38 APK budget `9f3660f`.
 - 05:45 [code] claimed CORE-41 + CORE-34 (session 05:37). Full e2e 47440259366 (`98b1d39`): escape's 3 known checks red as expected, **plus a new red: API 34 upgrade "published app armed the alarm"** (Save tapped, editor stayed open: test-driver issue, fixing in the test now, FLAKES row).
 - 04:42 [code] session 03:37 stops. Full sharded e2e (all, 26/34/37) on `98b1d39` dispatched: **47440259366** (expect only escape's 3 known checks red). Ticked **CORE-37, 40, 42**. **CORE-33**: API 26 crash mid-ring fixed (`b2187d9`, faults 47436662700: crash case green on 26/34/37; 34 0 FAIL), rest of 33 open (list in its line). **CORE-36** e2e `fuzz` green on all APIs (47437211111), open: second test APK. Escape's 3 checks still wait for chat (no merge). Free: 34, 35, 38, 39, 41, 43.
@@ -91,9 +94,10 @@ can't be done right, leave it open with the reason instead of a half version.
   in the mission screen, the ring activity's process killed while the service lives. Each: still rings audibly with
   the documented fallback, mission solvable, event log explains it. Fix any red in the app with tests.
   → `fc07eaa`, `764a83c`, `11f4db6`: e2e `faults` (manual, solo shard): ringtone gone/unreadable, volume at minimum, DND priority/total silence, incoming call, ring channel deleted, injected main-thread crash, prefs garbled, DB overwritten. App fixes from it + `escape`: re-arms one at a time (missed alarm was reported/counted twice), force-stop detection via `getNextAlarmClock` (Android 8 keeps PendingIntents), unit tests in `MissedAlarmTest`. Run 47417565479: **API 34 0 FAIL**, API 26 6 FAIL, 37 2 FAIL (Notes). ~~API 26 crash mid-ring~~ **fixed** `b2187d9` (session 03:37): the crash dialog froze the process (diag run 47432019937); mid-ring the handler now re-arms the unsolved ring (~1.5 s) and ends the process: faults run 47436662700 API 26 crash case 10/10 PASS (mission back in 8 s, progress kept; prefs case green again), 37 the same; `CrashLogTest` 3 new tests. **Still open:** DND not settable on API 26 (idea: e2e-only hook + `enabled_notification_policy_access_packages`), volume not injectable on 37 (row 50), audio focus held by music, output routing, DB locked.
-- [ ] CORE-34. **Standby and restrictions:** `am set-standby-bucket` rare/restricted, background-restricted
+- [x] CORE-34. **Standby and restrictions:** `am set-standby-bucket` rare/restricted, background-restricted
   (`appops RUN_ANY_IN_BACKGROUND ignore`), exact-alarm permission revoked while armed (API 33+: re-arm path + banner),
   battery saver "extreme" where available. Rings or reports exactly as RELIABILITY says. Add to e2e `all` if ≤ 5 min.
+  → `68ed728`, `6a19de0`, `0ae7c3d` (session 05:37): e2e `restrict`: bucket rare + restricted, background-restricted (rings, logged at ring time, banner shown and gone once lifted), SCHEDULE_EXACT_ALARM op denied while armed (still armed, new alarms arm, rings). **47452734688 green on 26/34/37** (6/30/30 PASS). Finding: on API 31+ Android keeps Sunrex at working set (20) when asked for rare/restricted (exact-alarm apps), so that guarantee is the check there; API 26 has no buckets, 28–30 no emulator. ~8 min, so **not in `all`**: nightly (37) + weekly (26, 34). Battery saver "extreme" and an OEM refusing the ring service: real phone only (COVERAGE rows 3/11/36).
 - [ ] CORE-35. **Backup / restore and device transfer:** `bmgr` backup → wipe → restore (and the D2D rules on API
   31+): alarms come back **armed** without opening the app, or the documented behaviour; nothing sensitive in backup.
   Room migration chain test from every published schema version to now, with data.
@@ -108,6 +112,7 @@ can't be done right, leave it open with the reason instead of a half version.
 - [ ] CORE-38. **Regression gates so quality can't slide:** release APK size budget (fail if > baseline + 5 %),
   cold-start median from e2e (fail if > baseline + 20 %), ring latency p95 from the e2e/soak counters, PSS while
   ringing. Baselines measured tonight on main, stored in `docs/BUDGETS.md`, checked in CI. Only ratchet down.
+  → **APK size done** `9f3660f` (session 05:37): baseline 1,934,669 bytes (main's `sunrex.apk`), `.github/budget.sh` fails over +5 % and refuses a baseline raised above main's; safety.yml `repro` (every push; CI 1,930,569 bytes, 47450391804), android.yml release builds, local CI; pytest `test_budget.py`. **Open:** cold start, ring latency p95, PSS. For whoever takes it: e2e cold start is a median of 3 and moved 893 → 1129 ms on API 34 between two runs of near-identical code (47400934552 vs 47440259366), so a +20 % gate on it would flake: needs ≥ 10 samples, ideally main's APK and this build on the same emulator.
 - [ ] CORE-39. **Startup speed without behaviour change:** a Baseline Profile (+ Startup Profile) for app start and
   the ring path, generated on the emulator in CI (Macrobenchmark module, `BaselineProfileRule`), shipped in the
   release APK. Measure cold start before/after (median of ≥ 10) and ring-screen time-to-display; keep it only if it
@@ -119,12 +124,14 @@ can't be done right, leave it open with the reason instead of a half version.
 - [ ] CORE-41. **Long tests on every API, in parallel (no longer than one):** soak (G2) on 26, 34, 37 and chaos with
   3 fresh seeds on 34 and 37, all dispatched at once. Every red is either an app bug (fix + test) or a test bug
   (fix the test, never loosen it). Record seeds + counters.
+  → session 05:37, all dispatched 05:42 on `7fb04d0`: **soak 47448794433 green on 26/34/37** (each: 21 due, 21 on time, 0 late, 0 missed, 21 screens, 0 blocked). **Chaos 34** seeds 1339819056 (47448797263), 2000666480 (47448804887), 974566425 (47448813127): **0 FAIL** (64 PASS each). **Chaos 37** seeds 1314575797 (47448820333), 1089398935 (47448827994), 432875396 (47448835336): red only in the /data-fill rounds: test bug (empty uiautomator dump with the disk full; the mission was on screen), fixed `0ae7c3d`; replays 47454797075 / 47454805244 / 47454812923 (result in the Night log). Also from full run 47454849094: API 37 `resume` "rings again after reboot" red once (diag `314ca0c`; diag run 47456951013 green, cause still open): see Notes.
 - [x] CORE-42. **Flake ledger:** for every e2e check that failed tonight and passed on re-run, a row in
   `docs/FLAKES.md` (check, API, seed/run, cause). Fix the cause of each; a flaky check is a bug, never auto-retried
   to green.
   → `docs/FLAKES.md` (session 03:37): 7 rows (CORE-22b's four hidden dependencies, chaos landscape, faults prefs knock-on, fuzz spec), each with its fixing commit; none fixed by re-running. Later sessions: add rows there.
 - [ ] CORE-43. **Mutation ≥ 90 %** on the ring/scheduling classes (and add `AlarmScheduler` instance methods,
   `BootReceiver`/re-arm logic, `PermissionState` to the pitest set); survivors left must be shown equivalent in Notes.
+  → session 05:37 (`6a19de0`, `65ad428`): set widened to all of `AlarmScheduler`, `RescheduleReceiver`, `PermissionState` (395 mutants): 85.6 % → **87.3 %** (345/395) with `SchedulerTimesTest` (snooze/test/wake-check/wake-ring times, backups, cancel, log lines). **Open:** 30 survived + 19 no coverage, mostly `rearmFromSnapshot`, `scheduleNextLocked` conditions, `applyPendingDisables`, `alarmClockGone`, `RescheduleReceiver.onReceive` (no coverage under pitest). Caution: 110–175 mutants end TIMED_OUT (pitest counts them killed) and the number moves between runs: check they are real kills, not slow Robolectric minions, before calling 90 % reached.
 - [ ] CORE-44. **Final for the morning:** merge to main only when the full sharded e2e on the exact commit is green
   (publishes "latest"); Current state rewritten; one [code] note for chat: done / still running (run IDs) / failed
   and why / VIVO-TEST.md updated if the ring path changed / owner list = only what no Claude can do.
@@ -791,6 +798,28 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-05 [code] **Overnight 2, session 05:37: CORE-34 done, CORE-38/41/43 most of the way, two test-driver bugs fixed.**
+  - **Done:** CORE-34 (e2e `restrict` green on 26/34/37, 47452734688: background-restricted, buckets, exact-alarm op
+    denied: it rings every time; finding: Android 12+ won't put Sunrex below "working set", so rare/restricted
+    buckets can't happen to it). APK size budget (CORE-38 part). Soak green on all 3 APIs (21/21 on time each);
+    chaos 3 seeds on 34: 0 FAIL.
+  - **Test bugs found and fixed (no app bug):** upgrade test passed "saved" while the editor stayed open (now must
+    close); chaos on 37 with a full disk read an empty screen dump (mission was on screen). FLAKES rows added.
+  - **Needs a look (next session):** full run 47454849094, API 37 `resume`: after the reboot, Sunrex got no boot
+    broadcast until the test opened the app 4 min later (event log: boot lines arrive with "app opened"), so it
+    didn't ring by itself. Likely cause: the test force-stops Sunrex, opens it (un-stops it) and reboots ~6 s later,
+    before Android saved "not stopped" to disk, so it booted as stopped (no app can get broadcasts then). Passed
+    in 47440259366 and 47416102417. Diag added (`314ca0c`, logs the saved flag before each reboot); run
+    47456951013: green this time (saved flag had no `stopped`), which proves nothing for an intermittent red: **open**.
+    When it recurs, the "saved before reboot" line says which: `stopped="true"` = test timing (wait for the save
+    before rebooting); not stopped = look at the app's boot path on 37. Don't count a green re-run as a fix.
+  - **Still running at handover:** chaos 37 replays 47454797075 / 47454805244 / 47454812923 (seeds 432875396,
+    1314575797, 1089398935): next session reads them; green = tick CORE-41, red in a fill round = look again.
+  - **Still waiting for chat:** the 3 `escape` yes/no decisions (01:37 note). No merge to main.
+  - **VIVO-TEST.md:** ring path unchanged (no app change this session): no update.
+  - **Owner must do (no Claude can):** unchanged (2026-12-04 note: secrets, branch deletes, Vivo test, first Play
+    upload, landscape decision (a)).
 
 - 2026-12-05 [code] **Overnight 2, session 03:37: CORE-37/40/42 done, API 26 crash-mid-ring fixed, fuzz e2e green.**
   - **Fixed (ring-critical, `b2187d9`):** on Android 8 (and phones that show "app has stopped" dialogs) a crash while
