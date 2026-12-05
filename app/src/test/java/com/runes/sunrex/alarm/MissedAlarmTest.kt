@@ -24,6 +24,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class MissedAlarmTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val log = LogSince(context) // only this test's lines (EventLog is process-wide)
     private val nm get() = context.getSystemService(NotificationManager::class.java)
 
     @Before fun clean() {
@@ -113,7 +114,7 @@ class MissedAlarmTest {
         assertEquals(null, am.nextAlarmClock)
         scheduler.rescheduleAll()
         assertTrue("erased alarms flagged as a force-close", scheduler.wasKilled())
-        assertTrue(EventLog.read(context).contains("alarms were ERASED without a reboot"))
+        assertTrue(log.exactly("alarms were ERASED without a reboot"))
         scheduler.clearKilled()
 
         // Re-armed now: the next check is quiet again.

@@ -25,6 +25,7 @@ import org.robolectric.shadows.ShadowSettings
 @Config(sdk = [34])
 class PermissionStateTest {
     private val c: Context = ApplicationProvider.getApplicationContext()
+    private val log = LogSince(c) // only this test's lines (EventLog is process-wide)
 
     private fun read(item: Item, brand: String = "google") = PermissionState.realReaders { brand }.getValue(item)(c)
 
@@ -147,7 +148,7 @@ class PermissionStateTest {
         var lines = emptyList<String>()
         repeat(50) {
             // EventLog writes on its own thread when called from the main thread
-            lines = EventLog.read(c).lines().filter { it.contains("permissions (test)") }
+            lines = log.lines().filter { it.contains("permissions (test)") }
             if (lines.size >= 2) return@repeat
             Thread.sleep(20)
         }
@@ -157,5 +158,26 @@ class PermissionStateTest {
     @Test
     fun copiedLogHasOneLinePerItem() {
         assertEquals(Item.entries.size, EventLog.read(c).lines().count { it.startsWith("Allowed? ") })
+    }
+
+    @Test
+    fun onlyFixableItemsGetASetupPage() { // D1-3: the setup flow can't fix restricted mode, a missed screen or a force-stop
+        assertEquals(setOf(Item.BACKGROUND, Item.SCREEN, Item.NOT_KILLED), Item.entries.filter { !it.step }.toSet())
+    }
+
+    @Test
+    fun readUsesTheRealReadersAndCoversEveryItem() { // D1-3
+        ShadowSettings.setCanDrawOverlays(true)
+        val s = PermissionState.read(c)
+        assertEquals(Item.entries.toSet(), s.status.keys)
+        assertEquals(Status.ALLOWED, s[Item.OVERLAY])
+        ShadowSettings.setCanDrawOverlays(false)
+        assertEquals(Status.MISSING, PermissionState.read(c)[Item.OVERLAY])
+    }
+
+    @Test
+    fun everyBrandWithReadableSwitchesHasGuideSteps() { // D1-3: a readable brand without steps would hide its fix
+        assertTrue(PermissionState.GUIDED_BRANDS.containsAll(OemPermissions.READABLE_BRANDS))
+        PermissionState.GUIDED_BRANDS.forEach { assertEquals(it, Status.MISSING, read(Item.BRAND_GUIDE, it)) }
     }
 }

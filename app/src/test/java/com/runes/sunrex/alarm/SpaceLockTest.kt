@@ -29,6 +29,7 @@ import org.robolectric.shadows.ShadowActivityManager
 @Config(sdk = [34])
 class SpaceLockTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val log = LogSince(context) // only this test's lines (EventLog is process-wide)
     private val nm get() = context.getSystemService(NotificationManager::class.java)
     private val am get() = shadowOf(context.getSystemService(ActivityManager::class.java))
 
@@ -77,7 +78,7 @@ class SpaceLockTest {
 
     private fun missedTexts() = shadowOf(nm).allNotifications.map { it.extras.getString(NotificationCompat.EXTRA_TEXT).orEmpty() }
 
-    private fun logHas(text: String) = (1..100).any { EventLog.read(context).contains(text) || false.also { Thread.sleep(20) } }
+    private fun logHas(text: String) = log.waitFor(text)
 
     @Test
     fun lockedSpaceIsNotAForceClose() {
@@ -94,7 +95,7 @@ class SpaceLockTest {
         val scheduler = armThenErase(ApplicationExitInfo.REASON_USER_REQUESTED)
         assertTrue(scheduler.wasKilled())
         assertTrue(missedTexts().single().contains("force-closed"))
-        assertFalse(EventLog.read(context).contains("exit: space locked"))
+        assertFalse(log.has("exit: space locked"))
     }
 
     @Test

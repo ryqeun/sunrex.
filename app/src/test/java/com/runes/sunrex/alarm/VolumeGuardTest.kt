@@ -17,6 +17,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class VolumeGuardTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val log = LogSince(context) // only this test's lines (EventLog is process-wide)
     private val audio get() = context.getSystemService(AudioManager::class.java)
     private val max get() = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
 
@@ -38,13 +39,7 @@ class VolumeGuardTest {
         assertTrue(VolumeGuard.hold(context, max)) // one step lower: put back
         assertEquals(max, VolumeGuard.level(context))
         assertFalse(VolumeGuard.hold(context, 0)) // ring level 0 is never "lowered"
-        var log = ""
-        repeat(50) {
-            log = EventLog.read(context)
-            if (log.contains("put back to $max")) return@repeat
-            Thread.sleep(20)
-        }
-        assertTrue(log, log.contains("alarm volume lowered to ${max - 1} while ringing: put back to $max"))
+        assertTrue(log.lines().toString(), log.exactly("alarm volume lowered to ${max - 1} while ringing: put back to $max"))
     }
 
     @Test

@@ -25,6 +25,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class SchedulerPathsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val log = LogSince(context) // only this test's lines (EventLog is process-wide)
     private val am get() = shadowOf(context.getSystemService(AlarmManager::class.java))
     private val nm get() = shadowOf(context.getSystemService(NotificationManager::class.java))
     private val prefs get() = DeviceStorage.prefs(context, "scheduler")
@@ -44,7 +45,7 @@ class SchedulerPathsTest {
         prefs.edit().putLong("at_1", now + 3_600_000).putString("label_1", "work").putLong("at_2", now - 60_000).commit()
         scheduler.rearmFromSnapshot()
         assertEquals(2, am.scheduledAlarms.size) // ring + backup of #1 only
-        assertTrue(EventLog.read(context).contains("re-armed 1 alarm(s) from snapshot") || waitLog("re-armed 1 alarm(s)"))
+        assertTrue(log.waitFor("re-armed 1 alarm(s)"))
     }
 
     @Test
@@ -119,5 +120,5 @@ class SchedulerPathsTest {
         assertTrue(prefs.contains("at_${AlarmScheduler.WAKE_ID}"))
     }
 
-    private fun waitLog(s: String) = (1..100).any { EventLog.read(context).contains(s) || false.also { Thread.sleep(20) } }
+    private fun waitLog(s: String) = log.waitFor(s)
 }

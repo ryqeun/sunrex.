@@ -18,6 +18,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class CrashLogTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val log = LogSince(context) // only this test's lines (EventLog is process-wide)
     private val original = Thread.getDefaultUncaughtExceptionHandler()
 
     @After fun restore() {
@@ -53,9 +54,8 @@ class CrashLogTest {
         assertEquals(AlarmReceiver.ACTION_RESUME, i.action)
         assertEquals(8L, i.getLongExtra(AlarmScheduler.EXTRA_ID, 0))
         assertEquals(at, i.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0))
-        val log = EventLog.read(context)
-        assertTrue(log, log.contains("RESUMING unsolved ring #8 after a crash mid-ring (1 min after its time)"))
-        assertTrue(log, log.contains("IllegalStateException: mission"))
+        assertTrue(log.lines().toString(), log.exactly("RESUMING unsolved ring #8 after a crash mid-ring (1 min after its time)"))
+        assertTrue(log.lines().toString(), log.has("IllegalStateException: mission"))
     }
 
     @Test
@@ -71,7 +71,7 @@ class CrashLogTest {
         assertEquals(1, killed)
         assertNull(passedOn)
         assertTrue(armed().isEmpty())
-        assertTrue(EventLog.read(context).contains("crash mid-ring: no unsolved ring saved, Android restarts the ring service"))
+        assertTrue(log.exactly("crash mid-ring: no unsolved ring saved, Android restarts the ring service"))
     }
 
     @Test
@@ -100,8 +100,9 @@ class CrashLogTest {
         Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), boom)
 
         assertSame("the crash still reaches Android's handler", boom, passedOn)
-        val log = EventLog.read(context)
-        assertTrue(log, log.contains("Sunrex crashed last time:") && log.contains("IllegalStateException: boom"))
-        assertTrue(log, log.contains("CRASH on thread") && log.contains("CrashLogTest"))
+        val copied = EventLog.read(context) // the Copy-log header comes from this test's own prefs
+        assertTrue(copied, copied.contains("Sunrex crashed last time:") && CrashLog.last(context).orEmpty().contains("IllegalStateException: boom"))
+        val since = log.lines().joinToString("\n") // the stack trace follows the CRASH line
+        assertTrue(since, "CRASH on thread" in since && "CrashLogTest" in since.substringAfter("CRASH on thread"))
     }
 }

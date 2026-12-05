@@ -21,6 +21,7 @@ import org.robolectric.shadows.ShadowLooper
 @Config(sdk = [34])
 class RescheduleReceiverTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val log = LogSince(context) // only this test's lines (EventLog is process-wide)
     private val am get() = shadowOf(context.getSystemService(AlarmManager::class.java))
 
     @Before fun clean() {
@@ -48,7 +49,7 @@ class RescheduleReceiverTest {
         assertTrue(am.scheduledAlarms.isEmpty())
         send("android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED")
         waitFor("alarm armed") { am.scheduledAlarms.isNotEmpty() }
-        assertTrue(EventLog.read(context).contains("reschedule after SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"))
+        assertTrue(log.exactly("reschedule after SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"))
         assertTrue("no false force-stop warning", !AlarmScheduler(context).wasKilled())
     }
 
@@ -110,5 +111,16 @@ class RescheduleReceiverTest {
         val ms = (System.nanoTime() - t0) / 1_000_000
         println("RescheduleReceiver re-armed 50 alarms in $ms ms")
         assertTrue("took $ms ms", ms < 3_000)
+    }
+
+    /** D1-3: anything but the system actions (another app aiming at the exported receiver) is logged and ignored. */
+    @Test
+    fun unexpectedActionIsIgnoredAndLoggedAndFinishes() = runBlocking {
+        AppDatabase.get(context).alarmDao().upsert(Alarm(hour = 6, minute = 15, days = 127, label = "keep"))
+        context.sendBroadcast(Intent("evil.POKE").setClassName(context, RescheduleReceiver::class.java.name))
+        waitFor("ignored line") { log.has("ignored unexpected broadcast: evil.POKE") }
+        assertTrue("nothing armed for a foreign action", am.scheduledAlarms.isEmpty())
+        assertTrue(log.lines().toString(), log.exactly("ignored unexpected broadcast: evil.POKE"))
+        assertTrue("no reschedule line", !log.has("reschedule after"))
     }
 }

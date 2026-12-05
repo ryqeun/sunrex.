@@ -18,6 +18,12 @@ class MathMissionTest {
     }
 
     @Test
+    fun sumTextIsWhatTheScreenAndTheE2eSolverRead() { // D1-3: "a + b" / "a − b" (U+2212), shown before "="
+        assertEquals("12 + 34", MathMission.Problem(12, 34, true).text)
+        assertEquals("50 − 7", MathMission.Problem(50, 7, false).text)
+    }
+
+    @Test
     fun plusOrMinusIsTheRandomDraw() { // CORE-20: a swapped if (plus) survived the test above
         repeat(200) { seed ->
             val p = MathMission.next(Random(seed))

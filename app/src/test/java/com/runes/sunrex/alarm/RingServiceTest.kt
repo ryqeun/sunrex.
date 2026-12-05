@@ -24,6 +24,7 @@ import org.robolectric.shadows.util.DataSource
 @Config(sdk = [34])
 class RingServiceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val log = LogSince(context) // only this test's lines (EventLog is process-wide)
     private val audio get() = context.getSystemService(AudioManager::class.java)
 
     @Before fun setUp() {
@@ -90,14 +91,14 @@ class RingServiceTest {
         audio.mode = AudioManager.MODE_NORMAL
         service.checkCall()
         assertEquals("ramp restarts at half volume after the call", 0.5f, service.volume, 0.001f)
-        assertTrue(EventLog.read(context).contains("call ended: full alarm"))
+        assertTrue(log.waitFor("call ended: full alarm"))
         c.withIntent(stop()).startCommand(0, 2).destroy()
     }
 
     @Test
     fun outputsAreLogged() {
         Robolectric.buildService(RingService::class.java, ring(2, 120_000, "out")).create().startCommand(0, 1).destroy()
-        assertTrue(EventLog.read(context).contains("audio outputs:"))
+        assertTrue(log.waitFor("audio outputs:"))
     }
 
     /** A1: while ringing a guard alarm stays ~30 s ahead; it is gone once the ring ends. */
@@ -121,7 +122,6 @@ class RingServiceTest {
         val c = Robolectric.buildService(RingService::class.java, ring(5, 300_000, "on")).create().startCommand(0, 1)
 
         // Log lines from the main thread are written in the background: poll briefly.
-        fun logged(s: String) = (1..100).any { EventLog.read(context).contains(s) || false.also { Thread.sleep(20) } }
         assertTrue(logged("direct start tried +"))
         assertEquals(1, watches().size)
         RingState.screenVisible = false
@@ -131,7 +131,7 @@ class RingServiceTest {
         val line = Regex("bringing the ring screen back \\(display turned on .*")
         assertTrue(
             Regex("display over apps (allowed|off), full-screen alert (allowed|BLOCKED); direct start tried")
-                .containsMatchIn(line.find(EventLog.read(context))?.value.orEmpty())
+                .containsMatchIn(line.find(log.lines().joinToString("\n"))?.value.orEmpty())
         )
         c.withIntent(stop()).startCommand(0, 2).destroy()
         assertEquals(0, watches().size)
@@ -158,7 +158,7 @@ class RingServiceTest {
 
     private fun tick() = shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(11))
 
-    private fun logged(s: String) = (1..100).any { EventLog.read(context).contains(s) || false.also { Thread.sleep(20) } }
+    private fun logged(s: String) = log.waitFor(s)
 
     private fun ringSince(id: Long, minutesAgo: Long): org.robolectric.android.controller.ServiceController<RingService> {
         val at = System.currentTimeMillis() - minutesAgo * 60_000
@@ -208,7 +208,7 @@ class RingServiceTest {
             .let { f -> f.setLong(c.get(), f.getLong(c.get()) - 4 * 60 * 60_000) }
         tick()
         assertTrue(RingState.ringing.value)
-        assertFalse(EventLog.read(context).contains("MISSED #15"))
+        assertFalse(log.has("MISSED #15"))
         c.withIntent(stop()).startCommand(0, 2).destroy()
     }
 

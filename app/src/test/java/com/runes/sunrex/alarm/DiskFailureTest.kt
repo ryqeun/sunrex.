@@ -24,6 +24,7 @@ import org.robolectric.shadows.util.DataSource
 @Config(sdk = [34])
 class DiskFailureTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val log = LogSince(context) // only this test's lines (EventLog is process-wide)
     private val logFile get() = File(DeviceStorage.context(context).filesDir, "events.log")
     private val crashes = mutableListOf<Throwable>()
     private val original = Thread.getDefaultUncaughtExceptionHandler()
@@ -63,13 +64,16 @@ class DiskFailureTest {
         val service = Robolectric.buildService(RingService::class.java, ring(7)).create().startCommand(0, 1).get()
 
         assertTrue("still rings", RingState.ringing.value)
-        waitFor("snapshot re-arm logged") { EventLog.read(context).contains("re-arming #7 from the snapshot") }
+        waitFor("snapshot re-arm logged") { log.has("re-arming #7 from the snapshot") }
         assertTrue(crashes.toString(), crashes.isEmpty())
         service.onDestroy()
     }
 
     @Test
     fun ringsWhenTheLogCannotBeWritten() {
+        freshEventLogFile() // break the file EventLog really writes to (it kept an earlier test's file before)
+        EventLog.addNow(context, "before the break")
+        assertTrue("EventLog writes to this test's file", logFile.readText().contains("before the break"))
         logFile.delete()
         logFile.mkdirs() // appending to a directory throws, like a full disk
         EventLog.add(context, "this write fails quietly")
