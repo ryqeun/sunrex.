@@ -21,7 +21,7 @@ red until then.
 |---|---|---|---|
 | 1 | Rings with the process dead / phone idle | E `doze`: rings in Doze + saver; E `flow`: ringing comes back after process death | — |
 | 2 | Doze, saver, low battery | E `doze` (all 11 checks); E `chaos` (Doze steps, saver toggles) | — |
-| 3 | Ring service blocked from starting | Code path only | Real phone only (OEM block). Emulator can't refuse `startForegroundService` for an exact-alarm app without new permissions; **→ CORE-34** tries `appops RUN_ANY_IN_BACKGROUND ignore` |
+| 3 | Ring service blocked from starting | Code path only | Real phone only (OEM block). CORE-34: background-restricted (`appops RUN_ANY_IN_BACKGROUND ignore`, API 26 `RUN_IN_BACKGROUND`) does **not** block it: e2e `restrict` "bgrestricted: rings / sound / mission" (47452734688, 26/34/37). The refusal itself stays real-phone only |
 | 4 | Backup ring 60 s later | U `RingServiceTest`, `SchedulerPathsTest`; E `two`: no extra rings from backups | Backup actually *ringing* when the main ring never started: **→ CORE-33** (ring activity/service fault) |
 | 5 | Force-stop erases alarms → re-arm, banner, missed notice | U `MissedAlarmTest` (incl. CORE-33: Android 8 keeps the PendingIntents → `getNextAlarmClock` check; concurrent re-arms report once), `SpaceLockTest`; E `resume` (ringing case); **E `escape` (CORE-32a): force-stop erased the alarms, re-armed on app start, ERASED logged, missed logged once with the force-close reason, missed notification posted, force-closed banner shown** | Vivo swipe-away: VIVO-TEST step 6 / `realphones.yml` Appium force-stop |
 | 6 | Reboot re-arms | E `reboot` (26/34/37), `soak` day 3 | — |
@@ -29,7 +29,7 @@ red until then.
 | 8 | FDE secure startup (≤ 9) | None possible (Android waits for PIN) | Known limit |
 | 9 | Clock / zone changed | U `MissedAlarmTest`, `EdgeCaseTest`; E `tz` (zone moves), `chaos` (clock ±10 min, zone) | — |
 | 10 | App update re-arms | E top: alarm still armed after the upgrade (no app open) | — |
-| 11 | Exact-alarm permission revoked | Code path | **→ CORE-34** (API 33+ revoke while armed) |
+| 11 | Exact-alarm permission revoked | Code path; e2e `restrict` "exactop" | API 33+: USE_EXACT_ALARM can't be revoked; denying the SCHEDULE_EXACT_ALARM op while armed keeps the alarm armed, new alarms arm, it rings (47452734688, 34/37). API 31–32 revoke: no emulator image here, unit only |
 | 12 | DST gap / overlap | U `YearSimulationTest`, `NextTriggerPropertyTest`; E `tz` (17 checks) | — |
 | 13 | Two alarms same minute | U `RingServiceTest`; E `two`: same-minute alarms merged | — |
 | 14 | Alarm due while ringing | U `RingServiceTest`; E `two`: queued alarm rings next … second mission solved | — |
@@ -54,7 +54,7 @@ red until then.
 | 33 | Exact alarm granted later (API 31–32) | U `RescheduleReceiverTest` | Emulator set is 26/34/37: no API 31–32 image; unit only |
 | 34 | Locale changed | U `RescheduleReceiverTest` | `LOCALE_CHANGED` is protected; `cmd locale` isn't on every image: unit only (no ring-path effect) |
 | 35 | Call during a ring | U `RingServiceTest`; E `faults` call: rings during an emulator call, quiet mode logged, full sound after it (26/34/37 green) | — |
-| 36 | Restricted bucket / background-restricted | U `BackgroundStatusTest` | **→ CORE-34** |
+| 36 | Restricted bucket / background-restricted | U `BackgroundStatusTest`; e2e `restrict` | Background-restricted: rings, logged at ring time, banner shown and gone once lifted. Buckets: on API 31+ Android holds Sunrex at working set (20) when asked for rare/restricted; rings and logs the bucket (47452734688). API 26: no buckets. API 28–30 (would take the bucket): no emulator here. Battery saver "extreme": OEM/Pixel only, real phone |
 | 37 | Ring latency | E `flow`/`doze`/`overlay`: latency checks (5 s sound, 10 s screen); `soak`, `chaos` | Gate over time (p95): **→ CORE-38** |
 | 38 | Monkey | E `monkey` (20k + 5k) | — |
 | 39 | Schema changed without migration | CI | — |
