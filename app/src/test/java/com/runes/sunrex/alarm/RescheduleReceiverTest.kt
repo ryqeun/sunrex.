@@ -54,8 +54,49 @@ class RescheduleReceiverTest {
 
     @Test
     fun localeChangeRefreshesNotificationsWithoutRescheduling() {
+        val line = "language changed: refreshing notifications"
+        val before = EventLog.read(context).split(line).size // EventLog outlives each test: count, don't search
         send(Intent.ACTION_LOCALE_CHANGED)
-        waitFor("logged") { EventLog.read(context).contains("language changed: refreshing notifications") }
+        waitFor("logged") { EventLog.read(context).split(line).size == before + 1 }
+    }
+
+    /** CORE-43: the ring channel is re-created (in the new language) on a locale change, and nothing is re-armed. */
+    @Test
+    fun localeChangeRecreatesTheRingChannel() = runBlocking {
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        AppDatabase.get(context).alarmDao().upsert(Alarm(hour = 6, minute = 15, days = 127, label = "locale"))
+        nm.deleteNotificationChannel(RingService.CHANNEL_ID)
+        send(Intent.ACTION_LOCALE_CHANGED)
+        waitFor("ring channel back") { nm.getNotificationChannel(RingService.CHANNEL_ID) != null }
+        assertTrue("locale change re-arms nothing", am.scheduledAlarms.isEmpty())
+    }
+
+    /**
+     * CORE-43: alarms gone after an app update or an exact-alarm grant are expected (no force-close banner); the same
+     * loss seen on a clock change is a force-stop.
+     */
+    @Test
+    fun onlyAnUnexpectedLossIsFlaggedAsAForceClose() = runBlocking {
+        val manager = context.getSystemService(android.app.AlarmManager::class.java)
+        val dao = AppDatabase.get(context).alarmDao()
+        val alarm = Alarm(id = 7_700L, hour = 6, minute = 15, days = 127, label = "lost")
+        dao.upsert(alarm)
+        val scheduler = AlarmScheduler(context)
+        fun loseAll() {
+            am.scheduledAlarms.toList().forEach { manager.cancel(it.operation!!) }
+            assertTrue(am.scheduledAlarms.isEmpty())
+        }
+        for (expected in listOf(Intent.ACTION_MY_PACKAGE_REPLACED, "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED")) {
+            scheduler.schedule(alarm)
+            loseAll()
+            send(expected)
+            waitFor("re-armed after $expected") { am.scheduledAlarms.isNotEmpty() }
+            assertTrue("$expected is no force-close", !scheduler.wasKilled())
+        }
+        loseAll()
+        send(Intent.ACTION_TIME_CHANGED)
+        waitFor("flagged after TIME_SET") { scheduler.wasKilled() }
+        waitFor("re-armed after TIME_SET") { am.scheduledAlarms.isNotEmpty() }
     }
 
     /** D6: a goAsync receiver must finish well inside Android's 10 s broadcast limit, even with 50 alarms. */
