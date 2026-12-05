@@ -174,7 +174,7 @@ can't be done right, leave it open with the reason instead of a half version.
   the ring path, generated on the emulator in CI (Macrobenchmark module, `BaselineProfileRule`), shipped in the
   release APK. Measure cold start before/after (median of ≥ 10) and ring-screen time-to-display; keep it only if it
   is faster and every e2e stays green.
-  → DAY 1 (`03680d6`, `5c1aa57`): no new profile needed: `app/src/main/baseline-prof.txt` already ships (wildcards over all app code, plus the libraries' profiles; `profileinstaller` in the APK). e2e `perf` proves it reaches ART on a sideloaded install (6779 methods on 34/37) and compares speed-profile vs verify (no AOT) on the same APK: **34: 1001 → 902 ms, 37: 986 → 954 ms (faster); 26: 116 → 117 ms and earlier 92 → 99 ms (not faster)**, ring screen 133 → 107 ms on 26. Startup Profile / `BaselineProfileRule` need a Macrobenchmark module: claude.md requires one module, so not done. **Open:** chat/owner decides whether "keep only if faster" fails the profile for API 26 (Android 8, ~1–7 ms slower in 2 runs, inside noise) or holds since 34/37 are faster; the 26 check is left red, not loosened. 26 profile count fix verifying in 47497098148.
+  → DAY 1 (`03680d6`, `5c1aa57`): no new profile needed: `app/src/main/baseline-prof.txt` already ships (wildcards over all app code, plus the libraries' profiles; `profileinstaller` in the APK). e2e `perf` proves it reaches ART on a sideloaded install (6779 methods on 34/37) and compares speed-profile vs verify (no AOT) on the same APK: **34: 1001 → 902 ms, 37: 986 → 954 ms (faster); 26: 116 → 117 ms and earlier 92 → 99 ms (not faster)**, ring screen 133 → 107 ms on 26. Startup Profile / `BaselineProfileRule` need a Macrobenchmark module: claude.md requires one module, so not done. **Open:** chat/owner decides whether "keep only if faster" fails the profile for API 26 (Android 8, ~1–7 ms slower in 2 runs, inside noise) or holds since 34/37 are faster; the 26 check is left red, not loosened. 26 profile count fixed (47497098148: 6779 methods; speed red a third time, 111 → 112 ms).
 - [x] CORE-40. **Reproducible release:** build the release APK twice from clean (different paths/times) and compare;
   fix non-determinism; archive the R8 `mapping.txt` with every published release (asset) so Play crash stacks can
   be decoded.
@@ -873,8 +873,9 @@ _Open:_
     in 2 runs, inside noise): **chat decides** whether that fails "keep only if faster" for Android 8; the check is
     left red there, not loosened. Startup Profile needs a Macrobenchmark module, which the one-module rule forbids.
     D1-2 (API 37 `resume`) didn't recur: nothing to fix, still watched.
-  - **Still running at handover:** perf on API 26 only, 47497098148 (checks the profile method count for 26's dump
-    layout; expect only the known "profile no slower" red).
+  - **Still running at handover:** nothing. Last run, perf on API 26 (47497098148, `5c1aa57`): CORE-38 gates green
+    (PSS 27,861 → 30,037 KB = +7.8 %, under the 10 % limit, but the closest to it: watch), the profile reaches ART
+    (6779 methods), and only the known "profile no slower than none" is red (111 → 112 ms; third run in a row on 26).
   - **Failed and why:** first faults run 47486884620 and first perf runs 47486442330 / 47489604380 were red from
     test bugs (the LOCK_DB hook blocked the broadcast queue → ANR; main's published APK has no e2e hooks; screen left
     off; shade left down; profile dump read wrong): all fixed, rows in `docs/FLAKES.md`, none by re-running. **My
