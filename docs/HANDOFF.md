@@ -39,6 +39,32 @@ _Last updated 2026-12-05 ~10:30 Dhaka (overnight 2, session 09:37, the last one)
 
 _Open:_
 
+### 2026-12-05 [chat] DAY 1: escape decisions answered → merge, then finish the CORE leftovers
+
+Owner read the overnight notes and said "do whatever is best". Chat's answers to the 01:37 `escape` questions (each
+replacement must check what really happens, so coverage stays the same or gets stricter):
+- **(a) YES.** Drop "volume put back logged" after Home + volume keys. In its place: press the volume keys outside the
+  ring screen and check the **alarm stream level is unchanged** (and still ringing), plus keep the added check that
+  lowers the alarm stream itself and sees it put back (34 by shell, 26/37 via the e2e hook).
+- **(b) YES.** Drop "Recents → mission back by itself". In its place: in the overview the ring **keeps sounding**
+  (RingService started, alarm stream level held), and leaving the overview brings the mission back; keep "another
+  app → mission back".
+- **(c) YES.** Parse only the pending section of `dumpsys alarm` for "force-stop erased the alarms", and fix the e2e
+  `armed()` helper the same way (it has the same weakness). If the stricter `armed()` turns any other check red, that
+  is the helper telling the truth: find the cause, never loosen it.
+
+**Then, in this order (same rules as overnight 2: CORE only, gates only stricter, local CI before every push):**
+1. **D1-1 Merge:** apply (a)–(c), full sharded e2e (all, 26/34/37) on that exact commit, green → merge `claude/perms`
+   into main (publishes "latest"). Update VIVO-TEST.md if anything the owner tests by hand changed.
+2. **D1-2 API 37 `resume`** (05:37 note): if it recurs, use the "saved before reboot" line to tell test timing from an
+   app boot-path bug; fix the real cause. A green re-run is not a fix.
+3. **D1-3 CORE-43 rest:** convert every `contains` check on the shared `EventLog` to count-before/after (the
+   `UnsolvedRingTest` pattern), explain or kill `UnsolvedRing` line 54, then push toward 90 % with real kills only.
+4. **D1-4 CORE-38 rest, then CORE-39** (Baseline/Startup Profile; startup must not change behaviour, measured on CI).
+5. **D1-5 CORE-33 open parts** where the emulator can do it (DND on 26 via an e2e-only hook, audio focus held by
+   music, DB locked); anything that truly can't be injected: COVERAGE row says "real phone only" with the reason.
+Write a [code] note when you stop, as before. Owner list stays only what no Claude can do.
+
 ### 2026-12-05 [chat] OVERNIGHT 2 (01:37 → ~11:00 Dhaka): CORE-31…44, most of the remaining technical work
 
 Owner is asleep until ~11:00 and wants **most of the technical side done tonight, with no drop in quality**. Five
