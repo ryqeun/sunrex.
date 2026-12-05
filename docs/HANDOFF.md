@@ -61,7 +61,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
-- 09:05 [code] session 07:37 stops. Ticked **CORE-35** + **CORE-36**: e2e `fuzz backup` on `ac00adc` **47469732441 green on 26/34/37** (38/40/40 PASS). Found + fixed a test-helper hole: `ringing()` matched a never-started RingService record (FLAKES). Full sharded e2e on `1897d2e` **47467548664**: escape's known 3 red, 34 fuzz shard red on the second app running twice (fixed `ac00adc`), 26 fuzz shard hung on `am start -W` (fixed `ac00adc`, run cancelled); 14 other shards green. **A new full e2e on the tip is needed before any merge** (ringing() changed for every scenario). Nothing of mine running. Free: 33 (rest), 38 (rest), 39, 43 (rest), API 37 resume red (Notes 05:37).
+- 09:05 [code] session 07:37 stops. Ticked **CORE-35** + **CORE-36**: e2e `fuzz backup` on `ac00adc` **47469732441 green on 26/34/37** (38/40/40 PASS). Found + fixed a test-helper hole: `ringing()` matched a never-started RingService record (FLAKES). Full sharded e2e on `1897d2e` **47467548664**: escape's known 3 red, 34 fuzz shard red on the second app running twice (fixed `ac00adc`), 26 fuzz shard hung on `am start -W` (fixed `ac00adc`, run cancelled); 14 other shards green. **A new full e2e on the tip is needed before any merge** (ringing() changed for every scenario). **Dispatched at handover: full sharded e2e (all, 26/34/37) on `bd5f532` = 47470993782**: next session reads it (expect only escape's 3 known checks red). Free: 33 (rest), 38 (rest), 39, 43 (rest), API 37 resume red (Notes 05:37).
 - 08:12 [code] claimed CORE-36's open part (second test APK; last touched 04:42, taking over). CORE-35 e2e `backup` dispatched on `b662f23`: **47465332387**.
 - 07:40 [code] claimed CORE-35 (session 07:37). Nothing running at start; escape decisions still unanswered (no merge).
 - 07:14 [code] session 05:37: chaos 37 replays 0 FAIL on all 3 seeds → **CORE-41 ticked**. Nothing of mine still running.
@@ -814,7 +814,7 @@ _Open:_
     ringing and one "still rings" check passed 17 s early. Now it needs the service started (`1897d2e`, FLAKES).
     Because every scenario uses it, **the next full sharded e2e must be read with care** (a newly red check there is
     the helper telling the truth, never a reason to relax it).
-  - **Still running:** nothing. Full run 47467548664 (`1897d2e`) cancelled after its API 26 fuzz shard hung on
+  - **Still running:** full sharded e2e **47470993782** on `bd5f532` (tip; dispatched at handover). Full run 47467548664 (`1897d2e`) cancelled after its API 26 fuzz shard hung on
     `am start -W` (fixed `ac00adc`).
   - **Still waiting for chat:** the 3 `escape` yes/no decisions (01:37 note). No merge to main.
   - **VIVO-TEST.md:** ring path unchanged (no app change): no update.
