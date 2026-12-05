@@ -45,33 +45,34 @@ class UnsolvedRingTest {
 
     private fun armed() = shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms
 
-    private fun logHas(text: String): Boolean {
-        repeat(50) {
-            if (EventLog.read(context).contains(text)) return true
-            Thread.sleep(20)
-        }
-        return false
+    // CORE-43: EventLog is process-wide and outlives each test (pitest re-runs a test many times in one JVM), so a
+    // plain "log contains" passed on a line from an earlier run: count the line before and after [action] instead.
+    private fun count(text: String) = EventLog.read(context).split(text).size - 1
+    private fun <T> logsOnce(text: String, action: () -> T): T {
+        val before = count(text)
+        val result = action()
+        assertTrue(text, (1..50).any { count(text) == before + 1 || false.also { Thread.sleep(20) } })
+        return result
     }
 
     @Test
     fun resumeWindowEdgesSoundAndLog() { // CORE-20: mutants that survived at the 0 / 3 h edges and in the log
         val now = System.currentTimeMillis()
         UnsolvedRing.save(context, ring(8, now + 60_000)) // alarm time in the future (clock moved back): not resumed
-        assertFalse(UnsolvedRing.resume(context, "TIME_SET"))
-        assertTrue(logHas("unsolved ring #8 not resumed after TIME_SET"))
+        assertFalse(logsOnce("unsolved ring #8 not resumed after TIME_SET: 0 min after its time") { UnsolvedRing.resume(context, "TIME_SET") })
         assertFalse(UnsolvedRing.resume(context, "TIME_SET")) // and forgotten
 
         UnsolvedRing.save(context, ring(9, now - LongRing.MAX_AFTER_ALARM_MS + 60_000).putExtra(AlarmScheduler.EXTRA_SOUND, "builtin:siren"))
-        assertTrue(UnsolvedRing.resume(context, "boot")) // a minute inside the 3 h window
-        assertTrue(logHas("RESUMING unsolved ring #9 after boot (179 min after its time)"))
+        // a minute inside the 3 h window
+        assertTrue(logsOnce("RESUMING unsolved ring #9 after boot (179 min after its time)") { UnsolvedRing.resume(context, "boot") })
         val alarm = armed().single()
         assertTrue(alarm.triggerAtMs - now in 1_000L..5_000L) // ~1.5 s out, never "now"
         assertEquals("builtin:siren", shadowOf(alarm.operation).savedIntent.getStringExtra(AlarmScheduler.EXTRA_SOUND))
         UnsolvedRing.clear(context)
 
         UnsolvedRing.save(context, ring(10, System.currentTimeMillis() - LongRing.MAX_AFTER_ALARM_MS - 1_000))
-        assertFalse(UnsolvedRing.resume(context, "boot")) // just past 3 h
-        assertTrue(logHas("unsolved ring #10 not resumed after boot: 180 min after its time"))
+        // just past 3 h
+        assertFalse(logsOnce("unsolved ring #10 not resumed after boot: 180 min after its time") { UnsolvedRing.resume(context, "boot") })
         assertFalse(DeviceStorage.prefs(context, "unsolved_ring").contains("at")) // forgotten, not kept for later
     }
 
@@ -87,8 +88,10 @@ class UnsolvedRingTest {
         assertTrue("1 ms inside 3 h", resumesAt(at + LongRing.MAX_AFTER_ALARM_MS - 1))
         assertFalse("exactly 3 h after", resumesAt(at + LongRing.MAX_AFTER_ALARM_MS))
         UnsolvedRing.save(context, ring(12, at))
-        assertTrue(UnsolvedRing.resume(context, "boot", at + 125 * 60_000 + 59_999))
-        assertTrue(logHas("RESUMING unsolved ring #12 after boot (125 min after its time)"))
+        val resumed = logsOnce("RESUMING unsolved ring #12 after boot (125 min after its time)") {
+            UnsolvedRing.resume(context, "boot", at + 125 * 60_000 + 59_999)
+        }
+        assertTrue(resumed)
         UnsolvedRing.clear(context)
     }
 
