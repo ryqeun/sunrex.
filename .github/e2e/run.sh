@@ -1361,7 +1361,8 @@ perf_profile_rules() { # methods in the profile ART holds for Sunrex: prints "al
   # 47489604380): "all" counts every method entry of the APK's profile (app + libraries, all in our dex).
   adb shell cmd package dump-profiles --dump-classes-and-methods $P >/dev/null 2>&1 || adb shell cmd package dump-profiles $P >/dev/null 2>&1
   local d all ours; d=$(adb shell "cat /data/misc/profman/$P*.txt 2>/dev/null")
-  all=$(grep -c -- '->' <<< "$d"); ours=$(grep -c 'Lcom/runes/sunrex/' <<< "$d")
+  # Two layouts: "HSPLa01;-><clinit>()V" (34/37) and, under "methods:", "void a01.<clinit>()[]," (API 26).
+  all=$(grep -cE -- '->|\)\[' <<< "$d"); ours=$(grep -cE 'Lcom/runes/sunrex/|com\.runes\.sunrex\.' <<< "$d")
   log "  profile dump: $(wc -c <<< "$d") bytes; first lines: $(head -n 8 <<< "$d" | tr -d '\r' | cut -c1-120 | tr '\n' '|')" >&2
   echo "$all $ours"
 }
