@@ -18,21 +18,20 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-05 ~07:05 Dhaka (overnight 2, session 05:37) by [code]_
+_Last updated 2026-12-05 ~09:05 Dhaka (overnight 2, session 07:37) by [code]_
 
 - **Main = `99d9d4b`** (unchanged tonight). "latest" + "play-bundle" published from it.
-- **Branch `claude/perms`** = main + CORE-32/33/34/36/37/38/40/41/42/43 work. App changes (unchanged this session):
-  `764a83c`, `b2187d9`, `b079ced`. This session changed only tests, CI and docs.
-- **Merge blocker (unchanged):** e2e `escape` fails its 3 known test-spec checks: chat decides (Notes, 01:37 session).
-  Full sharded e2e on `0ae7c3d`: **47454849094**: escape's known checks red (26/34/37) + **one new red: API 37
-  `resume` "rings again after reboot"** (Notes); everything else green (PASS 26 = 167, 34 = 179, 37 = 176).
-- **New CI:** APK size budget (`docs/BUDGETS.md`, `.github/budget.sh`) in safety.yml + android.yml + local CI.
-  e2e `restrict` (CORE-34, ~8 min) nightly + weekly. e2e `save_alarm` requires the editor to close; `ui()` reads
-  the dump from /dev/tty when ui.xml is empty (disk full on 37). pitest set: + AlarmScheduler, RescheduleReceiver,
-  PermissionState (87.3 %).
-- **E2e scenarios:** `escape`, `fuzz` in `all`; `restrict` nightly/weekly; `faults` manual. Flake ledger: `docs/FLAKES.md`.
+- **Branch `claude/perms`** = main + CORE-32…43 work. App changes (unchanged since 03:37): `764a83c`, `b2187d9`,
+  `b079ced`. This session changed only tests, CI and docs.
+- **Merge blockers:** (1) e2e `escape`'s 3 test-spec checks wait for chat (01:37 note). (2) `ringing()` in the e2e
+  lib changed (`1897d2e`: needs RingService *started*), so the full sharded e2e must run again on the tip; the last full
+  run (47467548664, `1897d2e`) was green on 14 of 18 shards (escape ×3 known; fuzz shards 34/26 = second-app driver
+  bugs fixed in `ac00adc`, re-run green in 47469732441). (3) API 37 `resume` red once (05:37 note), still open.
+- **New this session:** e2e `backup` (in `all`, CORE-35), second test app `.github/e2e/otherapp` in `fuzz` (CORE-36),
+  `MigrationTest` guards every published DB version.
+- **E2e scenarios:** `escape`, `fuzz`, `backup` in `all`; `restrict` nightly/weekly; `faults` manual. Flake ledger: `docs/FLAKES.md`.
 - **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh` (if Gradle's daemon dies:
-  `pkill -f GradleDaemon` and re-run; don't edit local-ci.sh while it runs). Unit tests: 143.
+  `pkill -f GradleDaemon` and re-run; don't edit local-ci.sh while it runs). Unit tests: 145.
 - **App:** 11 permissions (unchanged).
 - **Untested:** every real-phone check (no secrets yet); reboot mid-ring on a real phone (VIVO-TEST step 8).
 - **Owner to do:** newest [code] note.
@@ -62,6 +61,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 09:05 [code] session 07:37 stops. Ticked **CORE-35** + **CORE-36**: e2e `fuzz backup` on `ac00adc` **47469732441 green on 26/34/37** (38/40/40 PASS). Found + fixed a test-helper hole: `ringing()` matched a never-started RingService record (FLAKES). Full sharded e2e on `1897d2e` **47467548664**: escape's known 3 red, 34 fuzz shard red on the second app running twice (fixed `ac00adc`), 26 fuzz shard hung on `am start -W` (fixed `ac00adc`, run cancelled); 14 other shards green. **A new full e2e on the tip is needed before any merge** (ringing() changed for every scenario). Nothing of mine running. Free: 33 (rest), 38 (rest), 39, 43 (rest), API 37 resume red (Notes 05:37).
 - 08:12 [code] claimed CORE-36's open part (second test APK; last touched 04:42, taking over). CORE-35 e2e `backup` dispatched on `b662f23`: **47465332387**.
 - 07:40 [code] claimed CORE-35 (session 07:37). Nothing running at start; escape decisions still unanswered (no merge).
 - 07:14 [code] session 05:37: chaos 37 replays 0 FAIL on all 3 seeds → **CORE-41 ticked**. Nothing of mine still running.
@@ -101,13 +101,15 @@ can't be done right, leave it open with the reason instead of a half version.
   (`appops RUN_ANY_IN_BACKGROUND ignore`), exact-alarm permission revoked while armed (API 33+: re-arm path + banner),
   battery saver "extreme" where available. Rings or reports exactly as RELIABILITY says. Add to e2e `all` if ≤ 5 min.
   → `68ed728`, `6a19de0`, `0ae7c3d` (session 05:37): e2e `restrict`: bucket rare + restricted, background-restricted (rings, logged at ring time, banner shown and gone once lifted), SCHEDULE_EXACT_ALARM op denied while armed (still armed, new alarms arm, rings). **47452734688 green on 26/34/37** (6/30/30 PASS). Finding: on API 31+ Android keeps Sunrex at working set (20) when asked for rare/restricted (exact-alarm apps), so that guarantee is the check there; API 26 has no buckets, 28–30 no emulator. ~8 min, so **not in `all`**: nightly (37) + weekly (26, 34). Battery saver "extreme" and an OEM refusing the ring service: real phone only (COVERAGE rows 3/11/36).
-- [ ] CORE-35. **Backup / restore and device transfer:** `bmgr` backup → wipe → restore (and the D2D rules on API
+- [x] CORE-35. **Backup / restore and device transfer:** `bmgr` backup → wipe → restore (and the D2D rules on API
   31+): alarms come back **armed** without opening the app, or the documented behaviour; nothing sensitive in backup.
   Room migration chain test from every published schema version to now, with data.
-- [ ] CORE-36. **Exported surface fuzz:** the exported receiver and launcher get garbage/oversized/missing extras and
+  → `b662f23`, `1fd17e4` (session 07:37): e2e `backup` (in `all` + nightly, ~2.5 min): `bmgr backupnow` on the local transport, the backup holds only `_manifest` + `db/sunrex.db` (+ its journal), cloud rules and on API 31+ the D2D rules (`is_device_transfer=true`); `adb uninstall` (new phone), `adb install` restores at install: both alarms armed with the app **never opened** (`restored from backup: alarms re-armed`), it rings at 13:00, mission solved, labels kept. **47469732441 green on 26/34/37.** Unit: `MigrationTest` checks every published DB version (1–3) has an exported schema + test DB (a new version without one fails) and a v1 backup restored over the open DB is migrated (all fields) and armed. Real Google cloud backup / real phone transfer: real phone only (COVERAGE row 26). Seen in the log, not a bug: the quiet "next alarm" notification can't start from the restore agent (Android 12+ background FGS rule); it starts with the ring or the next app open.
+- [x] CORE-36. **Exported surface fuzz:** the exported receiver and launcher get garbage/oversized/missing extras and
   intents from `am` and from a second test APK: no crash, no alarm change. E2e hooks verified absent from the
   release APK (assert in `check-apk.sh`).
   → `834b705`, `92b58d8`: e2e `fuzz` (in `all` + nightly, ~2 min): 6 garbage/private-action/wrong-typed/30 KB intents at `RescheduleReceiver` + 4 at the launcher from `am`: no crash/ANR, each logged as ignored, launcher only re-arms the same schedule, the armed alarm still rings. **47437211111 green on 26/34/37 (11/11 each).** `check-apk.sh` fails on E2eHooks in a shipped APK (verified red on the e2eRelease APK). **Open:** the second test APK (another app's uid; also the overlay/tapjacking APK for RELIABILITY 47).
+  → second app done (session 07:37, `abc5cad`, `1897d2e`, `ac00adc`): `.github/e2e/otherapp` (own uid, no permissions, built in e2e.yml with aapt2/javac/d8, no Gradle: Sunrex stays one module) sends alien Serializable extras to the receiver and launcher, spoofs BOOT/TIME/PACKAGE_REPLACED (Android refuses all 3), and tries the non-exported RingService/RingActivity (refused) and AlarmReceiver (not delivered): no crash, 4 logged as ignored, schedule unchanged, Sunrex not ringing, the alarm still rings. **47469732441 green on 26/34/37.** It also exposed `ringing()` reading a never-started RingService record as ringing (fixed: needs started). Still open elsewhere: the tapjacking overlay APK (RELIABILITY 47, COVERAGE row 47): the second app could host it later.
 - [x] CORE-37. **Public-repo safety in CI:** gitleaks (full history once, then every push; fail on a finding, the
   owner rotates anything real: list it in Notes), OSV-Scanner on Gradle + pip deps (fail on high/critical with a fix
   available, otherwise note), and SHA-pinned actions check stays green.
@@ -801,6 +803,23 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-05 [code] **Overnight 2, session 07:37: CORE-35 + CORE-36 done, one e2e helper hole closed.**
+  - **Done:** CORE-35: backup → uninstall → install on the emulator restores the alarms **armed without opening the
+    app**, they ring, only the alarms DB is in the backup (cloud + D2D rules). CORE-36: a second, unprivileged app
+    attacks the exported surface; Android refuses the spoofs, Sunrex ignores the rest, nothing crashes or changes.
+    Both green on 26/34/37: **47469732441**. No app bug found; no app code changed.
+  - **Test hole found and closed (important for every scenario):** the e2e `ringing()` only grepped the service name
+    in `dumpsys`; Android keeps a record even for a refused start by another app, so "ringing" read true with nothing
+    ringing and one "still rings" check passed 17 s early. Now it needs the service started (`1897d2e`, FLAKES).
+    Because every scenario uses it, **the next full sharded e2e must be read with care** (a newly red check there is
+    the helper telling the truth, never a reason to relax it).
+  - **Still running:** nothing. Full run 47467548664 (`1897d2e`) cancelled after its API 26 fuzz shard hung on
+    `am start -W` (fixed `ac00adc`).
+  - **Still waiting for chat:** the 3 `escape` yes/no decisions (01:37 note). No merge to main.
+  - **VIVO-TEST.md:** ring path unchanged (no app change): no update.
+  - **Owner must do (no Claude can):** unchanged (2026-12-04 note: secrets, branch deletes, Vivo test, first Play
+    upload, landscape decision (a)).
 
 - 2026-12-05 [code] **Overnight 2, session 05:37: CORE-34 done, CORE-41 done, CORE-38/43 most of the way, two test-driver bugs fixed.**
   - **Done:** CORE-34 (e2e `restrict` green on 26/34/37, 47452734688: background-restricted, buckets, exact-alarm op
