@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CORE-36: a second, unprivileged app (its own uid, no permissions) that pokes Sunrex's exported surface the way any
+     installed app could. Built by build.sh without Gradle (Sunrex stays a single-module app); e2e scenario `fuzz`. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="fuzz.otherapp">
+    <queries>
+        <package android:name="spry.sunrex" />
+    </queries>
+    <application android:label="Other app" android:hasCode="true">
+        <activity android:name=".Go" android:exported="true" />
+    </application>
+</manifest>

@@ -1147,6 +1147,25 @@ scenario_fuzz() { # CORE-36: garbage intents at the two exported components (fro
   # Opening the app (any launcher intent) logs "app opened" and re-arms the list as it is: the same schedule line, nothing else.
   check "fuzz: launcher: only 'app opened' and the unchanged schedule ($sched0)" \
     sh -c "[ -n '$sched0' ] && ! cut -d' ' -f3- fuzz-launcher.txt | tr -d '\r' | grep -vxF -e 'app opened' -e '$sched0' | grep -q ."
+  # CORE-36: the same from a second, unprivileged app (its own uid, no shell rights): alien Serializable extras that
+  # Sunrex can't unparcel, spoofed system broadcasts, its non-exported ring service/activity/receiver.
+  local other=${OTHER_APK:-otherapp.apk} fz n2 n3
+  check "fuzz: second app installs" adb install -r "$other" && {
+    n2=$(evlog | wc -l); adb logcat -c
+    adb shell am start -W -n fuzz.otherapp/.Go >/dev/null; sleep 4; home
+    fz=$(adb logcat -d -s SunrexFuzz:I | tr -d '\r'); echo "$fz" | grep SunrexFuzz | sed 's/^/    /'; echo "$fz" > fuzz-otherapp-log.txt
+    evlog | tail -n +"$((n2 + 1))" > fuzz-otherapp.txt; cp fuzz-otherapp.txt fuzz-otherapp-log.txt shots/ 2>/dev/null || true
+    check "fuzz: second app: 6 sent, 5 refused by Android, 0 errors" grep -q 'done sent=6 blocked=5 errors=0' fuzz-otherapp-log.txt
+    for x in receiver-spoof-boot receiver-spoof-time receiver-spoof-replaced ring-service ring-activity; do
+      check "fuzz: second app: $x refused" grep -q "blocked $x:" fuzz-otherapp-log.txt
+    done
+    check "fuzz: second app: process never died" sh -c "[ \"\$(adb shell pidof $P | tr -d '\r')\" = '$pid0' ]"
+    check "fuzz: second app: no crash" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
+    check "fuzz: second app: 4 receiver intents logged as ignored" sh -c "[ \$(grep -c 'ignored unexpected broadcast' fuzz-otherapp.txt) -eq 4 ]"
+    check "fuzz: second app: only those, 'app opened' and the unchanged schedule ($sched0)" sh -c "[ -n '$sched0' ] && ! cut -d' ' -f3- fuzz-otherapp.txt | tr -d '\r' | grep -v 'ignored unexpected broadcast' | grep -vxF -e 'app opened' -e '$sched0' | grep -q ."
+    n3=$(grep -c 'app opened' fuzz-otherapp.txt); log "  second app: launcher opened Sunrex $n3 time(s)"
+    adb uninstall fuzz.otherapp >/dev/null
+  }
   check "fuzz: not ringing" quiet
   # The alarm itself still rings on time, untouched.
   set_clock 1059 40; screen_off
