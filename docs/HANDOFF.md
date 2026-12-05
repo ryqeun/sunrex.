@@ -62,6 +62,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 08:12 [code] claimed CORE-36's open part (second test APK; last touched 04:42, taking over). CORE-35 e2e `backup` dispatched on `b662f23`: **47465332387**.
 - 07:40 [code] claimed CORE-35 (session 07:37). Nothing running at start; escape decisions still unanswered (no merge).
 - 07:14 [code] session 05:37: chaos 37 replays 0 FAIL on all 3 seeds → **CORE-41 ticked**. Nothing of mine still running.
 - 07:10 [code] session 05:37 stops. Ticked **CORE-34** (restrict 47452734688 green 26/34/37). **CORE-38** APK size done, rest open. **CORE-41**: soak green on all 3 (47448794433), chaos 34 ×3 0 FAIL; chaos 37 ×3 red only in disk-fill rounds = test bug fixed `0ae7c3d`, replays **47454797075 / 47454805244 / 47454812923 still running**: read, tick 41 if green. **CORE-43** 87.3 %, open. Full e2e on `0ae7c3d` 47454849094: escape's 3 + **new API 37 resume red** (Notes; diag `314ca0c`). Free: 35, 39, 38 (rest), 43 (rest), 36 (second APK), 33 (rest).
