@@ -17,6 +17,8 @@ public class Go extends Activity {
     static final String P = "spry.sunrex";
     static final String C = "com.runes.sunrex";
     int sent, blocked, errors;
+    /** Once per process: Android re-created this activity once on API 34 (run 47467548664) and every intent went twice. */
+    static boolean ran;
 
     /** A class Sunrex doesn't have: unparcelling the extras there would throw ClassNotFound / BadParcelable. */
     static class Alien implements Serializable {
@@ -46,6 +48,8 @@ public class Go extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (ran) { Log.i("SunrexFuzz", "skipped: already ran in this process"); finish(); return; }
+        ran = true;
         String r = ".alarm.RescheduleReceiver";
         StringBuilder big = new StringBuilder();
         for (int k = 0; k < 30000; k++) big.append('x');

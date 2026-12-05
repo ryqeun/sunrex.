@@ -1152,7 +1152,7 @@ scenario_fuzz() { # CORE-36: garbage intents at the two exported components (fro
   local other=${OTHER_APK:-otherapp.apk} fz n2 n3
   check "fuzz: second app installs" adb install -r "$other" && {
     n2=$(evlog | wc -l); adb logcat -c
-    adb shell am start -W -n fuzz.otherapp/.Go >/dev/null; sleep 4
+    adb shell am start -n fuzz.otherapp/.Go >/dev/null; sleep 6 # no -W: API 26 jobs hung past 40 min here (47466036068, 47467548664)
     check "fuzz: second app: its launcher intent (alien extra) opened Sunrex" sh -c "adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1 | grep -q '$C.MainActivity'"
     log "  RingService record after the second app: $(ring_record | head -4 | tr '\n' '|')"
     home

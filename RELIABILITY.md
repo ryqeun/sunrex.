@@ -32,7 +32,7 @@ Vivo V2453A (Android 16) via the event log.
 | 23 | Fell back asleep after the mission | "Still up?" 3 min later, 60 s to answer | Full re-ring with mission | E |
 | 24 | Migration fails | Exception while opening Room | Pre-migration copy restored, error rethrown; data kept for a fixed update | U (failing migration restored) |
 | 25 | Destructive migration added by mistake | CI grep | Build fails | CI (`checks.sh`) |
-| 26 | New phone / restore | Restore agent | Only alarms restored; re-armed immediately; device state not restored | U (rules + re-arm) |
+| 26 | New phone / restore | Restore agent | Only alarms restored; re-armed immediately; device state not restored | U (rules + re-arm + old-version restore), E `backup` |
 | 27 | Event log grows forever | — | Rotates at 64 KB, two files max | U |
 | 28 | Another app pokes the exported receiver | Action not in the system set | Ignored and logged | Code + CI (2 exported components) |
 | 29 | Network permission sneaks in via a library | APK permission dump | Build fails | CI (`check-apk.sh`) |

@@ -19,6 +19,9 @@ re-run until green. Each row says what failed, where, and the fixed cause. Infra
 | chaos: "solved" / "quiet" in the /data-fill rounds only | 37 | seeds 1314575797 (47448820333), 1089398935 (47448827994), 432875396 (47448835336) | The mission was on screen (screenshot) but every `uiautomator dump` read empty: with /data nearly full API 37 writes an empty ui.xml without an error | CORE-41 `0ae7c3d`: `ui()` streams the dump from /dev/tty when the file is empty; replays of the 3 seeds: 47454797075, 47454805244, 47454812923 |
 
 None of these was fixed by re-running: each cause was found in the logs and fixed in the test or the app.
+| `fuzz: not ringing` red, then "the armed alarm still rings" passed 17 s before the alarm time | 34, 37 | 47466036068 | `ringing()` grepped `dumpsys activity services` for the name RingService; the CORE-36 second app's refused start left a (never started) RingService record there. Nothing rang (event log). The early pass was the dangerous half | `1897d2e`: `ringing()` needs the record to say started |
+| `backup: both alarms listed` | 34, 37 | 47465332387 | `solve_rest`'s look for a sum swiped down after the ring screen closed and pulled the quick-settings shade over the app | closes the shade before opening the app (CORE-35) |
+| `fuzz: second app: 4 receiver intents logged as ignored` (8) | 34 | 47467548664 | Android created the second app's activity twice, so it sent everything twice (its own log shows two runs); Sunrex ignored all 8 correctly | the second app runs once per process |
 
 ## Infra (no check ran)
 
