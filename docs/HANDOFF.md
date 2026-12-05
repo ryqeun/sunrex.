@@ -62,6 +62,7 @@ can't be done right, leave it open with the reason instead of a half version.
   you have, tick, write the log line.
 
 **Night log** (newest first; one line per claim/finish/handover):
+- 07:14 [code] session 05:37: chaos 37 replays 0 FAIL on all 3 seeds → **CORE-41 ticked**. Nothing of mine still running.
 - 07:10 [code] session 05:37 stops. Ticked **CORE-34** (restrict 47452734688 green 26/34/37). **CORE-38** APK size done, rest open. **CORE-41**: soak green on all 3 (47448794433), chaos 34 ×3 0 FAIL; chaos 37 ×3 red only in disk-fill rounds = test bug fixed `0ae7c3d`, replays **47454797075 / 47454805244 / 47454812923 still running**: read, tick 41 if green. **CORE-43** 87.3 %, open. Full e2e on `0ae7c3d` 47454849094: escape's 3 + **new API 37 resume red** (Notes; diag `314ca0c`). Free: 35, 39, 38 (rest), 43 (rest), 36 (second APK), 33 (rest).
 - 05:58 [code] claimed CORE-38 + CORE-43 (session 05:37). CORE-41 dispatched 05:42 on `7fb04d0`: soak 26/34/37 **47448794433**; chaos 34 seeds 1339819056 **47448797263**, 2000666480 **47448804887**, 974566425 **47448813127**; chaos 37 seeds 1314575797 **47448820333**, 1089398935 **47448827994**, 432875396 **47448835336**. CORE-34 e2e `restrict` + upgrade fix: **47450066681**. CORE-38 APK budget `9f3660f`.
 - 05:45 [code] claimed CORE-41 + CORE-34 (session 05:37). Full e2e 47440259366 (`98b1d39`): escape's 3 known checks red as expected, **plus a new red: API 34 upgrade "published app armed the alarm"** (Save tapped, editor stayed open: test-driver issue, fixing in the test now, FLAKES row).
@@ -121,10 +122,10 @@ can't be done right, leave it open with the reason instead of a half version.
   fix non-determinism; archive the R8 `mapping.txt` with every published release (asset) so Play crash stacks can
   be decoded.
   → `b079ced`, `6a7a1f0`: two clean builds differed only in the APK signing block (AGP's encrypted dependency list, random key) → `dependenciesInfo.includeInApk = false` (the bundle keeps it for Play). `.github/repro.sh` + safety.yml `repro` job on every push: **byte-identical** (local ecfab19d…, CI 47439163216). `mapping.txt` attached to "latest" (`sunrex-mapping.txt`) and "play-bundle" (`sunrex-play-mapping.txt`) + artifacts: first appears with the next main build.
-- [ ] CORE-41. **Long tests on every API, in parallel (no longer than one):** soak (G2) on 26, 34, 37 and chaos with
+- [x] CORE-41. **Long tests on every API, in parallel (no longer than one):** soak (G2) on 26, 34, 37 and chaos with
   3 fresh seeds on 34 and 37, all dispatched at once. Every red is either an app bug (fix + test) or a test bug
   (fix the test, never loosen it). Record seeds + counters.
-  → session 05:37, all dispatched 05:42 on `7fb04d0`: **soak 47448794433 green on 26/34/37** (each: 21 due, 21 on time, 0 late, 0 missed, 21 screens, 0 blocked). **Chaos 34** seeds 1339819056 (47448797263), 2000666480 (47448804887), 974566425 (47448813127): **0 FAIL** (64 PASS each). **Chaos 37** seeds 1314575797 (47448820333), 1089398935 (47448827994), 432875396 (47448835336): red only in the /data-fill rounds: test bug (empty uiautomator dump with the disk full; the mission was on screen), fixed `0ae7c3d`; replays 47454797075 / 47454805244 / 47454812923 (result in the Night log). Also from full run 47454849094: API 37 `resume` "rings again after reboot" red once (diag `314ca0c`; diag run 47456951013 green, cause still open): see Notes.
+  → session 05:37, all dispatched 05:42 on `7fb04d0`: **soak 47448794433 green on 26/34/37** (each: 21 due, 21 on time, 0 late, 0 missed, 21 screens, 0 blocked). **Chaos 34** seeds 1339819056 (47448797263), 2000666480 (47448804887), 974566425 (47448813127): **0 FAIL** (64 PASS each). **Chaos 37** seeds 1314575797 (47448820333), 1089398935 (47448827994), 432875396 (47448835336): red only in the /data-fill rounds: test bug (empty uiautomator dump with the disk full; the mission was on screen), fixed `0ae7c3d`; replays **47454797075 / 47454805244 / 47454812923: 0 FAIL** (57 PASS each, disk-fill rounds read via /dev/tty). Also from full run 47454849094: API 37 `resume` "rings again after reboot" red once (diag `314ca0c`; diag run 47456951013 green, cause still open): see Notes.
 - [x] CORE-42. **Flake ledger:** for every e2e check that failed tonight and passed on re-run, a row in
   `docs/FLAKES.md` (check, API, seed/run, cause). Fix the cause of each; a flaky check is a bug, never auto-retried
   to green.
@@ -799,7 +800,7 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 
 _Open:_
 
-- 2026-12-05 [code] **Overnight 2, session 05:37: CORE-34 done, CORE-38/41/43 most of the way, two test-driver bugs fixed.**
+- 2026-12-05 [code] **Overnight 2, session 05:37: CORE-34 done, CORE-41 done, CORE-38/43 most of the way, two test-driver bugs fixed.**
   - **Done:** CORE-34 (e2e `restrict` green on 26/34/37, 47452734688: background-restricted, buckets, exact-alarm op
     denied: it rings every time; finding: Android 12+ won't put Sunrex below "working set", so rare/restricted
     buckets can't happen to it). APK size budget (CORE-38 part). Soak green on all 3 APIs (21/21 on time each);
@@ -814,8 +815,8 @@ _Open:_
     47456951013: green this time (saved flag had no `stopped`), which proves nothing for an intermittent red: **open**.
     When it recurs, the "saved before reboot" line says which: `stopped="true"` = test timing (wait for the save
     before rebooting); not stopped = look at the app's boot path on 37. Don't count a green re-run as a fix.
-  - **Still running at handover:** chaos 37 replays 47454797075 / 47454805244 / 47454812923 (seeds 432875396,
-    1314575797, 1089398935): next session reads them; green = tick CORE-41, red in a fill round = look again.
+  - **Chaos 37 replays (same 3 seeds) after the fix: 0 FAIL** (47454797075 / 47454805244 / 47454812923). CORE-41 ticked.
+    Nothing still running.
   - **Still waiting for chat:** the 3 `escape` yes/no decisions (01:37 note). No merge to main.
   - **VIVO-TEST.md:** ring path unchanged (no app change this session): no update.
   - **Owner must do (no Claude can):** unchanged (2026-12-04 note: secrets, branch deletes, Vivo test, first Play
