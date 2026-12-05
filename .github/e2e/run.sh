@@ -1158,6 +1158,70 @@ scenario_fuzz() { # CORE-36: garbage intents at the two exported components (fro
   hook CLEAR
 }
 
+bk_transport() { adb shell bmgr list transports 2>/dev/null | tr -d '\r* ' | grep -im1 'localtransport'; }
+bk_file() { adb shell "find /data/cache/backup /cache/backup -type f -path '*_full*' -name $P 2>/dev/null" | tr -d '\r' | head -1; }
+bk_entries() { # bk_entries OUT: the file names inside Sunrex's full backup on the local transport (a tar stream)
+  local f; f=$(bk_file); [ -n "$f" ] || { log "  no full-backup file for $P under /data/cache/backup or /cache/backup"; return 1; }
+  adb exec-out cat "$f" > "$1"
+  python3 -c '
+import re, sys, tarfile
+p = sys.argv[1]
+try:
+    with tarfile.open(p, ignore_zeros=True) as t:
+        names = t.getnames()
+except Exception:
+    names = sorted(set(m.decode() for m in re.findall(rb"apps/[A-Za-z0-9._]+/[^\x00]+", open(p, "rb").read())))
+print("\n".join(names))' "$1"
+}
+bk_only_db() { # every entry is the manifest or the alarms database (nothing from prefs, files, user_de, no_backup)
+  local n; n=$(bk_entries "$1") || return 1
+  log "  backup ($1): $(echo "$n" | tr '\n' ' ')"
+  echo "$n" | grep -q "^apps/$P/db/sunrex.db$" && ! echo "$n" | grep -vxE "apps/$P/(_manifest|db/sunrex\.db(-journal)?)" | grep -q .
+}
+bk_now() { local o; o=$(adb shell bmgr backupnow $P 2>&1 | tr -d '\r'); log "  bmgr backupnow: $(echo "$o" | tail -2 | tr '\n' ' ')"; echo "$o" | grep -q 'Success'; }
+scenario_backup() { # CORE-35, RELIABILITY 26: backup -> uninstall (new phone) -> install restores the alarms, armed without opening the app
+  log "== CORE-35: backup / restore: only the alarms DB leaves the phone, restored alarms are armed at install =="
+  adb logcat -c; open_app; hook CLEAR
+  hook ADD --ei hour 13 --ei minute 0 --es label bkone; hook ADD --ei hour 8 --ei minute 30 --ei days 31 --es label bkweek
+  home
+  adb shell bmgr enable true >/dev/null; adb shell bmgr activate true >/dev/null 2>&1 || true
+  local tr; tr=$(bk_transport); log "  transports: $(adb shell bmgr list transports | tr -d '\r' | tr '\n' ' ')"
+  check "backup: local transport available" [ -n "$tr" ] || return 0
+  adb shell bmgr transport "$tr" >/dev/null
+  adb shell settings put secure backup_auto_restore 1
+  if [ "$API" -ge 31 ]; then # Android 12+: the device-transfer rules (D2D) are their own section; the local transport can act as D2D
+    adb shell settings put secure backup_local_transport_parameters is_device_transfer=true; sleep 2
+    check "backup D2D: bmgr backupnow" bk_now
+    check "backup D2D: only the alarms database is transferred" bk_only_db bk-d2d.tar
+    adb shell settings delete secure backup_local_transport_parameters >/dev/null; sleep 2
+  fi
+  check "backup: bmgr backupnow" bk_now
+  check "backup: only the alarms database is backed up" bk_only_db bk-cloud.tar
+  # A new phone: the app is gone (no prefs, no event log, no alarms), then installed; Android restores at install.
+  adb uninstall $P >/dev/null
+  check "backup: app gone (no scheduler state)" sh -c "[ -z \"\$(adb shell pm list packages $P | tr -d '\r')\" ]"
+  check "backup: installs again (restore at install)" adb install "$APK"
+  check "backup: restored alarms armed without opening the app" wait_for 60 sh -c "[ -n \"\$(adb shell cat /data/user_de/0/$P/shared_prefs/scheduler.xml 2>/dev/null | grep -oE 'name=\"at_[0-9]+\"')\" ]"
+  check "backup: log says restored and re-armed" wait_for 10 evlog_has "restored from backup: alarms re-armed"
+  check "backup: app never opened before the re-arm" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | grep -q 'app opened'"
+  # Like a user who set the phone up: the grants the install wiped (run.sh's start does the same).
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  [ "$API" -ge 34 ] && adb shell appops set $P USE_FULL_SCREEN_INTENT allow
+  adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+  set_clock 1259 40; screen_off
+  check "backup: restored alarm rings" wait_for 60 ringing
+  check "backup: sound playing" wait_for 10 sound_on
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+  check "backup: mission screen on top" wait_for 20 ring_screen_top
+  check "backup: mission solved" solve_rest
+  check "backup: quiet" wait_for 10 quiet
+  open_app
+  check "backup: both alarms listed with their labels" sh -c "has() { adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -q \"\$1\"; }; has bkone && has bkweek"
+  cp bk-*.tar shots/ 2>/dev/null || true
+  check "backup: no crash" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
+  hook CLEAR
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want perms && scenario_perms
 want tz && scenario_tz
@@ -1169,6 +1233,7 @@ want monkey && scenario_monkey
 want screenoff && scenario_screenoff
 want escape && scenario_escape
 want fuzz && scenario_fuzz
+want backup && scenario_backup
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs

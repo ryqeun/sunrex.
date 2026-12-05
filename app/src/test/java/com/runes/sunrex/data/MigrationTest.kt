@@ -1,5 +1,6 @@
 package com.runes.sunrex.data
 
+import android.app.AlarmManager
 import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
@@ -9,13 +10,17 @@ import androidx.room.PrimaryKey
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The alarms table exactly as version 1 of the app stored it. */
@@ -106,5 +111,50 @@ class MigrationTest {
             assertEquals(5, it.snoozeMinutes)
             assertEquals(0L, it.skipAt)
         }
+    }
+
+    /**
+     * CORE-35: the chain covers every version that ever shipped. Each version below the current one needs its
+     * exported schema from a test database here (DbV1, DbV2, ...: the table exactly as that version stored it, used
+     * by the tests above), and the current one is the app's own. A new version without one fails here.
+     */
+    @Test
+    fun everyPublishedVersionHasAnExportedSchemaAndATestDatabase() {
+        val dir = listOf(File("schemas"), File("app/schemas")).first { it.isDirectory }
+        val byVersion = dir.walkTopDown().filter { it.isFile && it.extension == "json" }
+            .groupBy({ it.nameWithoutExtension.toInt() }, { it.parentFile!!.name })
+        assertEquals((1..AppDatabase.VERSION).toList(), byVersion.keys.sorted())
+        assertEquals(listOf(AppDatabase::class.java.name), byVersion[AppDatabase.VERSION])
+        for (v in 1 until AppDatabase.VERSION) {
+            assertEquals("test database for v$v", listOf("com.runes.sunrex.data.DbV$v"), byVersion[v])
+        }
+    }
+
+    /**
+     * CORE-35: a backup made by an older app (v1 database) restored over the current, open database: the restore
+     * agent re-opens it, migrates it with every field kept, and arms it without the app being opened.
+     */
+    @Test
+    fun oldBackupRestoredOverAnOpenDatabaseIsMigratedAndArmed() = runBlocking {
+        val old = Room.databaseBuilder(context, DbV1::class.java, "old.db").allowMainThreadQueries().build()
+        old.dao().insert(AlarmV1(hour = 6, minute = 15, days = 0b1000001, label = "Old phone ☀", enabled = true))
+        old.dao().insert(AlarmV1(hour = 22, minute = 0, days = 0, label = "off", enabled = false))
+        old.close()
+        AppDatabase.get(context).alarmDao().upsert(Alarm(hour = 9, minute = 0, label = "this phone"))
+        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+
+        // What Auto Backup does: the restored file replaces the database while the app's copy is still open.
+        context.getDatabasePath("old.db").copyTo(context.getDatabasePath("sunrex.db"), overwrite = true)
+        File(context.getDatabasePath("sunrex.db").path + "-journal").delete()
+        Robolectric.buildBackupAgent(RestoreAgent::class.java).create().get().onRestoreFinished()
+
+        val restored = AppDatabase.get(context).alarmDao().getAll().sortedBy { it.id }
+        assertEquals(listOf("Old phone ☀", "off"), restored.map { it.label })
+        assertEquals(listOf(6 to 15, 22 to 0), restored.map { it.hour to it.minute })
+        assertEquals(listOf(0b1000001, 0), restored.map { it.days })
+        assertEquals(listOf(true, false), restored.map { it.enabled })
+        assertEquals(listOf("builtin:beeps", "builtin:beeps"), restored.map { it.sound })
+        assertTrue("restored alarm not armed", alarms.scheduledAlarms.isNotEmpty())
     }
 }
