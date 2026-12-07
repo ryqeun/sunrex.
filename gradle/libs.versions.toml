@@ -1,9 +1,9 @@
 # Every version pinned exactly. Update deliberately, one at a time, with CI green.
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 ksp = "2.3.15"
-composeBom = "2024.12.01"
+composeBom = "2026.12.00"
 activityCompose = "1.10.1"
 coreKtx = "1.16.0"
 profileinstaller = "1.4.1"
