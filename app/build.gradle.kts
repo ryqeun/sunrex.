@@ -24,6 +24,11 @@ android {
         versionName = "0.3.$run"
         // G3: real-phone ring test (Firebase Test Lab, debug build only). Never in the APK the owner installs.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // A5 (#7): build-time switch for the quiet "next alarm" foreground service (systemExempted). Default on, as
+        // shipped; STANDBY_SERVICE=off builds the same app without it, for the e2e A/B run (never a shipped build).
+        val standby = System.getenv("STANDBY_SERVICE")?.trim()?.lowercase() ?: "on"
+        require(standby == "on" || standby == "off") { "STANDBY_SERVICE must be on or off, not '$standby'" }
+        buildConfigField("boolean", "STANDBY_SERVICE", (standby == "on").toString())
     }
 
     signingConfigs {
@@ -77,7 +82,10 @@ android {
         getByName("e2eRelease").kotlin.srcDir("src/e2eShared/java")
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true // A5: STANDBY_SERVICE
+    }
     // CORE-40: AGP puts an encrypted dependency list (random key) into the APK signing block, so two builds of the same
     // commit differed only there (.github/repro.sh). Play reads it from the bundle, which keeps it; the APK doesn't need it.
     dependenciesInfo {

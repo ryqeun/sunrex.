@@ -49,6 +49,20 @@ class StandbyServiceTest {
         assertEquals(StandbyService::class.java.name, app.nextStoppedService.component!!.className)
     }
 
+    /** A5: a build made with STANDBY_SERVICE=off never starts it; shipped builds have it on. */
+    @Test
+    fun switchedOffBuildStartsNothing() = runBlocking {
+        assertTrue(com.runes.sunrex.BuildConfig.STANDBY_SERVICE) // the default build, as shipped
+        AppDatabase.get(context).alarmDao().upsert(Alarm(hour = 7, minute = 0))
+        StandbyService.enabled = false
+        try {
+            StandbyService.update(context)
+            assertEquals(null, app.nextStartedService)
+        } finally {
+            StandbyService.enabled = true
+        }
+    }
+
     @Test
     fun showsTheNextAlarmTime() {
         val c = Robolectric.buildService(StandbyService::class.java, Intent().putExtra("next", 0L)).create().startCommand(0, 1)

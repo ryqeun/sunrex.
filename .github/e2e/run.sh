@@ -34,6 +34,7 @@ if [ -f "${OLD_APK:-}" ] && [ "$OLD_PKG" = "$P" ] && { [ "${SCENARIOS:-all}" = a
   hook CLEAR
 fi
 adb install -r "$APK" >/dev/null || exit 1
+log "standby service in this build: ${STANDBY_SERVICE:-on} (A5)"
 [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 if [ "$API" -ge 34 ]; then
   # Like a user who finished setup. Log the image's default first.
@@ -75,6 +76,7 @@ hardening_ok() { # after a ring: no hardening entry for Sunrex, no SecurityExcep
 }
 harden
 
+quiet_standby_for() { local t=$1; while [ "$t" -gt 0 ]; do adb shell dumpsys activity services $P | grep -q StandbyService && return 1; sleep 2; t=$((t - 2)); done; return 0; }
 scenario_flow() {
   log "== A1: create alarm in the UI -> it fires -> sound -> mission -> Still up? =="
   open_app; hook CLEAR
@@ -82,6 +84,13 @@ scenario_flow() {
   check "editor opens from +" open_editor # the first tap on a just-booted emulator is sometimes lost
   check "save alarm" save_alarm
   check "rings-in shown" wait_for 6 has_text "Rings in"
+  # A5: the quiet "next alarm" service follows the build switch (STANDBY_SERVICE, default on as shipped).
+  standby_running() { adb shell dumpsys activity services $P | grep -q 'StandbyService'; }
+  if [ "${STANDBY_SERVICE:-on}" = off ]; then
+    check "standby service not running (built without it)" quiet_standby_for 6
+  else
+    check "standby service running with an alarm armed" wait_for 10 standby_running
+  fi
   set_clock 0659 40; screen_off
   check "rings at 07:00" wait_for 60 ringing
   check "alarm sound playing" wait_for 10 sound_on
@@ -873,7 +882,8 @@ scenario_idle() { # I4, manual only: standby cost with alarms armed and no ring,
   open_app; hook CLEAR
   for h in 6 7 8; do hook ADD --ei hour $h --ei minute 30 --ei days 127 --es label "idle$h"; done
   set_clock 1200 00; sleep 5 # alarms are 18+ hours away
-  check "standby service running" sh -c "adb shell dumpsys activity services $P | grep -q StandbyService"
+  if [ "${STANDBY_SERVICE:-on}" = off ]; then log "  standby service built off (A5): idle cost measured without it"
+  else check "standby service running" sh -c "adb shell dumpsys activity services $P | grep -q StandbyService"; fi
   home; screen_off; adb shell dumpsys battery unplug
   adb shell dumpsys batterystats --reset >/dev/null
   local start; start=$(date +%s)

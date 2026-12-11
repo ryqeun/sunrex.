@@ -12,6 +12,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.runes.sunrex.BuildConfig
 import com.runes.sunrex.MainActivity
 import com.runes.sunrex.R
 import com.runes.sunrex.data.AppDatabase
@@ -63,8 +64,12 @@ class StandbyService : Service() {
         private const val NOTIFICATION_ID = 3
         private const val EXTRA_NEXT = "next"
 
+        /** A5 (#7): false only in a build made with STANDBY_SERVICE=off (e2e A/B run); shipped builds have it on. */
+        internal var enabled = BuildConfig.STANDBY_SERVICE
+
         /** Show the standby notification for the earliest armed alarm (or test), or stop it if none. */
         suspend fun update(c: Context) {
+            if (!enabled) return // built without the standby service: nothing is started (or left running)
             if (!DeviceStorage.isUnlocked(c)) return // needs the database; back after unlock
             val now = System.currentTimeMillis()
             val next = (

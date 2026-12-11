@@ -25,6 +25,9 @@ on:
       split:
         description: "Split scenarios across parallel emulators (~12 min instead of ~45); false = one emulator per API (old way)"
         default: "true"
+      standby:
+        description: "A5: quiet 'next alarm' standby service (systemExempted) built on (as shipped) or off (A/B run)"
+        default: "on"
       hardening:
         description: "Android 17 background-audio hardening test mode on API 37+: empty (off), enable or throw (RELIABILITY 49-50)"
         default: ""
@@ -65,7 +68,7 @@ jobs:
       # Higher than any published versionCode, so the upgrade test can install over the "latest" APK.
       - if: steps.m.outputs.runs != '[]'
         run: ./gradlew assembleE2e assembleE2eRelease assembleDebug assembleDebugAndroidTest
-        env: { VERSION_CODE: "2000000000" }
+        env: { VERSION_CODE: "2000000000", STANDBY_SERVICE: "${{ inputs.standby || 'on' }}" }
       - if: steps.m.outputs.runs != '[]'
         run: |
           mkdir apks && cp app/build/outputs/apk/e2e/app-e2e.apk apks/debug.apk
@@ -96,7 +99,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        env: { AUDIO_HARDENING: "${{ inputs.hardening }}", IDLE_MIN: "${{ inputs.idle_min }}", CHAOS_SEED: "${{ inputs.chaos_seed }}" }
+        env: { STANDBY_SERVICE: "${{ inputs.standby || 'on' }}", AUDIO_HARDENING: "${{ inputs.hardening }}", IDLE_MIN: "${{ inputs.idle_min }}", CHAOS_SEED: "${{ inputs.chaos_seed }}" }
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
