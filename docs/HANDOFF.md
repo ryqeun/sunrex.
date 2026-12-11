@@ -18,21 +18,19 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-05 ~10:30 Dhaka (overnight 2, session 09:37, the last one) by [code]_
+_Last updated 2026-12-11 by [code] (audit fixes A1–A7)_
 
-- **Main = `99d9d4b`** (unchanged tonight). "latest" + "play-bundle" published from it.
-- **Branch `claude/perms`** = main + CORE-32…43 work. App changes (unchanged since 03:37): `764a83c`, `b2187d9`,
-  `b079ced`. Sessions 05:37–09:37 changed only tests, CI and docs.
-- **Full sharded e2e on `bd5f532` (47470993782): 16/19 shards green; only the 3 `escape` shards red, on exactly the
-  3 known test-spec checks.** Every app commit is the same on the tip (`63f0f95` adds unit tests + docs only).
-- **Merge blockers:** (1) chat's yes/no on the 3 `escape` checks (01:37 note); once applied, one more full sharded e2e
-  on that exact commit, then merge. (2) API 37 `resume` red once (05:37 note): didn't recur in 47470993782, still open.
-- **E2e scenarios:** `escape`, `fuzz`, `backup` in `all`; `restrict` nightly/weekly; `faults` manual. Flake ledger: `docs/FLAKES.md`.
-- **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh` (if Gradle's daemon dies:
-  `pkill -f GradleDaemon` and re-run; don't edit local-ci.sh while it runs). Unit tests: 163.
-- **Mutation (CORE-43):** 87.1 % on CI 47477254458, now with 12 TIMED_OUT (was 110–175): 332/395 real kills. Open.
-- **App:** 11 permissions (unchanged).
-- **Untested:** every real-phone check (no secrets yet); reboot mid-ring on a real phone (VIVO-TEST step 8).
+- **Main = `09719d2`** (+ this doc-only commit): `claude/audit-fixes` merged by fast-forward (audit 2026-12-11,
+  base `38dd6f8`). "latest" publishes from it.
+- **Full sharded e2e on the merged tip `09719d2`: green, 21/21 shards + build on API 26/34/37 (run 48768687850).**
+- **E2e scenarios:** `rearm` (A1) and `queue` (A4) added to `all`; `tz` and `escape` got the A2/A3 checks. Workflow
+  input `standby` (on/off, default on) builds with/without the standby service (A5).
+- **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`. Needs `dl.google.com` (cloud
+  environment "sunrex." allows it). If KSP says "Number of loaded files in snapshots differs": `rm -rf app/build/kspCaches`.
+  Unit tests: 187. Kover ≥ 90 % (93.9 % app lines).
+- **App:** 11 permissions (unchanged; no INTERNET). New: Settings "Privacy policy" card (off until `PrivacyPolicy.URL` is set).
+- **Untested:** every real-phone check; VIVO-TEST steps 9–11 (recent apps while ringing; clear all locked/unlocked);
+  standby service on/off on a real phone (issue #7); API 38 (no emulator image yet, RELIABILITY row 60).
 - **Owner to do:** newest [code] note.
 
 ## Requests to Claude Code (from chat)
@@ -831,6 +829,46 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-11 [code] **Audit fixes A1–A7 (reliability hardening), merged to main.**
+  - **Commits:** `a6af324` A1–A4 (saved rings re-armed on restart incl. snooze + wake check; clock moved past a due
+    alarm → it rings at once, once, with the mission; no Sunrex task in recent apps while ringing; alarms waiting in
+    line saved next to the unsolved ring and restored). `8c595fc` A5 build switch `STANDBY_SERVICE` (default on).
+    `7f3894e` A6 privacy policy entry + PLAY_POLICY wording. `60afea3` docs (RELIABILITY rows 55–60, COVERAGE, VIVO-TEST
+    9–11). `941983f`, `abc036b`, `abd5d2a`, `3eab8d7`, `09719d2` e2e-driver fixes (below).
+  - **E2e:** targeted runs 48750868473 and 48754752793 (`rearm queue tz escape`, green after the fixes below); full
+    sharded green, 21/21 shards + build on API 26/34/37 (run 48768687850).
+  - **Test-driver fixes (no check loosened):** (1) `queue`: the second alarm rings as soon as the first mission is
+    solved, so the old "solve until quiet" helper ran on into its sums; now it solves the first mission only, so the
+    "second mission solved" check covers the whole second mission. (2) `escape`: on API 34/37 Android trims the main
+    screen's task while it is hidden from recent apps behind Home (it never came back within 10 s). The check now
+    covers that Sunrex is listed again on the next app start, and the old task is a NOTE. (3) `flow` "rings-in
+    shown" missed the ~4 s message once; now read from the same dump that sees the editor close. (4) The upgrade
+    test lost one tap on "+" on API 34 (full run 48758228043, otherwise 20/21 green); it now retries like `flow` does.
+    The re-run (48761996244) showed the published app's setup flow coming up after `open_app` had seen the list;
+    `open_editor` now skips it first. (5) `monkey` on API 37 (48765385280): the launcher crashed under monkey key events, which stops monkey for every app; it now goes on with the remaining events, and still
+    fails on any Sunrex crash/ANR.
+  - **A5: the standby service off, on the emulator (run 48751508565, all scenarios, 26/34/37):** nothing app-side
+    changed. Every ring, Doze, screen-off, resume, reboot, force-stop and clock check passed the same as with it on.
+    The only red checks were driver issues (1) and (2), red on the "on" build too, and (3), a timing miss that passed
+    twice on a re-run with the service off (48756471408). So on stock Android the
+    standby service is not what keeps alarms ringing; its value (if any) is against OEM background killers, which
+    emulators don't have. Only a real-phone A/B can decide issue #7 (VIVO-TEST, owner).
+  - **A7:** no API 38 emulator image in any sdkmanager channel today (≤ 37.x), so no `memlimit`/`resume` shard on 38.
+    RELIABILITY row 60 has the TODO.
+  - **A3 on real phones:** Android may drop the hidden main-screen task during a ring (see above), so after a ring the
+    Sunrex card can be missing from recent apps until the next app start, and solving the mission can land on the home
+    screen instead of the alarm list. VIVO-TEST step 9 asks whether the lock still holds then. **For chat:** say if the
+    home-screen landing is not OK; the fix would be UI-side (reopen the list after a ring), which this audit kept out.
+  - **Issues #7–#10:** commented with SHAs and results; left open.
+  - **Full sharded e2e before the merge:** three re-runs were needed, each for a test-driver issue (4)–(5) above, never a
+    Sunrex failure; every run's app checks were green. FLAKES has a row for each.
+  - **Owner to do (no Claude can):** (1) VIVO-TEST steps 9–11 on the Vivo (recent apps while ringing; clear all with
+    Sunrex locked / unlocked). (2) Real-phone A/B for issue #7: a week each with the standby service on and off (ask chat →
+    code for an installable "off" build: the e2e workflow's APK is a test build, not for the phone), then decide. (3) Give
+    chat the privacy policy URL and the support e-mail, so code can fill `PrivacyPolicy.URL` and
+    `ReportProblem.SUPPORT_EMAIL` (DATA_SAFETY.md says "verify" until then). (4) Close issues #7–#10 when satisfied.
+    (5) When an API 38 emulator image ships, ask code for the row-60 shard.
 
 - 2026-12-05 [code] **Overnight 2, session 09:37 (last): full e2e read, CORE-43 further; no merge.**
   - **Full sharded e2e on `bd5f532` (47470993782):** 16 of 19 shards green; the 3 red shards are `escape` on 26/34/37
