@@ -24,7 +24,7 @@ if [ -f "${OLD_APK:-}" ] && [ "$OLD_PKG" = "$P" ] && { [ "${SCENARIOS:-all}" = a
   check "published APK installs" adb install "$OLD_APK"
   [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
   open_app
-  tap_desc "Add alarm"; wait_for 10 has_text "Save"
+  check "editor opens in the published app" open_editor # one lost tap on "+": run 48758228043, API 34
   check "alarm saved in the published app" save_alarm
   check "published app armed the alarm" wait_for 10 armed
   check "new build installs over it" adb install -r "$APK"
@@ -80,7 +80,6 @@ quiet_standby_for() { local t=$1; while [ "$t" -gt 0 ]; do adb shell dumpsys act
 scenario_flow() {
   log "== A1: create alarm in the UI -> it fires -> sound -> mission -> Still up? =="
   open_app; hook CLEAR
-  open_editor() { for _ in 1 2 3; do tap_desc "Add alarm"; wait_for 6 has_text "Save" && return 0; done; return 1; }
   check "editor opens from +" open_editor # the first tap on a just-booted emulator is sometimes lost
   SAW_RINGS_IN=; check "save alarm" save_alarm
   check "rings-in shown" wait_for 6 rings_in_seen

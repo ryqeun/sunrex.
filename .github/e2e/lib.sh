@@ -46,6 +46,8 @@ editor_closed() { local u; u=$(ui); grep -q 'Rings in' <<< "$u" && SAW_RINGS_IN=
 rings_in_seen() { [ -n "${SAW_RINGS_IN:-}" ] || has_text "Rings in"; }
 # Save in the alarm editor, and the editor must really close (a lost tap used to pass "saved" with the editor still
 # open: run 47440259366, API 34 upgrade test, then "armed" failed). On failure, log what had the focus.
+# The first tap on a just-booted emulator is sometimes lost (flow; upgrade on API 34, run 48758228043): tap again.
+open_editor() { for _ in 1 2 3; do tap_desc "Add alarm"; wait_for 6 has_text "Save" && return 0; done; return 1; }
 save_alarm() {
   tap_settled "Save" && wait_for 6 editor_closed && return 0
   log "  editor still open after Save: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"; return 1
