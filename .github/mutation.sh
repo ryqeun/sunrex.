@@ -25,8 +25,8 @@ A=$PWD/$R; cd app
 java -cp "$(ls $A/lib/*.jar | paste -sd:):$(tr ':' '\n' < $A/cp.txt | grep junit | paste -sd:)" \
   org.pitest.mutationtest.commandline.MutationCoverageReport --reportDir $A --outputFormats HTML,CSV \
   --sourceDirs src/main/java --classPath "$A/main,$CP" --mutableCodePaths $A/main \
-  --targetClasses 'com.runes.sunrex.alarm.LongRing*,com.runes.sunrex.alarm.MathMission*,com.runes.sunrex.alarm.Sounds*,com.runes.sunrex.alarm.MissionProgress*,com.runes.sunrex.alarm.VolumeGuard*,com.runes.sunrex.alarm.UnsolvedRing*,com.runes.sunrex.alarm.AlarmScheduler*,com.runes.sunrex.alarm.RescheduleReceiver*,com.runes.sunrex.alarm.PermissionState*' \
-  --targetTests 'com.runes.sunrex.alarm.*Test,com.runes.sunrex.alarm.SkipNextTest' --excludedTestClasses 'com.runes.sunrex.alarm.YearSimulationTest' \
+  --targetClasses 'com.runes.sunrex.alarm.LongRing*,com.runes.sunrex.alarm.MathMission*,com.runes.sunrex.alarm.Sounds*,com.runes.sunrex.alarm.MissionProgress*,com.runes.sunrex.alarm.VolumeGuard*,com.runes.sunrex.alarm.UnsolvedRing*,com.runes.sunrex.alarm.AlarmScheduler*,com.runes.sunrex.alarm.RescheduleReceiver*,com.runes.sunrex.alarm.PermissionState*,com.runes.sunrex.alarm.MissedCheck*,com.runes.sunrex.alarm.RingLog*,com.runes.sunrex.alarm.RingActions*,com.runes.sunrex.alarm.RecentsGuard*,com.runes.sunrex.alarm.RingGuard*,com.runes.sunrex.alarm.AlarmReceiver*,com.runes.sunrex.alarm.RingService*' \
+  --targetTests 'com.runes.sunrex.alarm.*Test,com.runes.sunrex.alarm.SkipNextTest' --excludedTestClasses 'com.runes.sunrex.alarm.YearSimulationTest,com.runes.sunrex.alarm.RingLifecyclePropertyTest' \
   --jvmArgs=-Drobolectric.dependency.repo.url=$M/ --threads 4 --timestampedReports=false --timeoutConst 10000
 cd "$A/.." && python3 - "$A/mutations.csv" <<'PY'
 import csv, collections, sys

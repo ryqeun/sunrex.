@@ -132,6 +132,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
@@ -144,6 +145,10 @@ jobs:
         with:
           validate-wrappers: true
           cache-read-only: true
+      # Downloads only: 8 shards at once got HTTP 429 from Maven Central (run 48849055690).
+      # A small Robolectric test pulls the whole test runtime; retried with backoff. The property test runs once.
+      - name: Dependencies and test runtime
+        run: for i in 1 2 3 4; do ./gradlew -q testDebugUnitTest --tests '*MissionProgressTest' && break; sleep $((i * 30 + RANDOM % 20)); done
       - name: Ring lifecycle property test (2 500 sequences)
         run: |
           export LIFECYCLE_SEQUENCES=2500

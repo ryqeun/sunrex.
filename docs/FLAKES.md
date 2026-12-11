@@ -26,9 +26,11 @@ None of these was fixed by re-running: each cause was found in the logs and fixe
 | `fuzz: not ringing` red, then "the armed alarm still rings" passed 17 s before the alarm time | 34, 37 | 47466036068 | `ringing()` grepped `dumpsys activity services` for the name RingService; the CORE-36 second app's refused start left a (never started) RingService record there. Nothing rang (event log). The early pass was the dangerous half | `1897d2e`: `ringing()` needs the record to say started |
 | `backup: both alarms listed` | 34, 37 | 47465332387 | `solve_rest`'s look for a sum swiped down after the ring screen closed and pulled the quick-settings shade over the app | closes the shade before opening the app (CORE-35) |
 | `fuzz: second app: 4 receiver intents logged as ignored` (8) | 34 | 47467548664 | Android created the second app's activity twice, so it sent everything twice (its own log shows two runs); Sunrex ignored all 8 correctly | the second app runs once per process |
+| `queue crash: second alarm waits in line` / `line restored` | 34 | scoped 48849060849 | Test timing: the two alarms were added at 18:45:59 and 18:46:01, so the second landed on the next minute (18:48) and came due after the 100 s wait. The event log shows it queued at 18:48:00 and rang after the first mission, never reported missed | `queue_round` adds both alarms before second 45 of a minute (L1 run) |
 
 ## Infra (no check ran)
 
 | What | Run | Note |
 |---|---|---|
+| lifecycle shard 4: Maven Central 429 (8 shards resolving at once) | 48849055690 | `lifecycle` warm-up step with retries, at most 4 shards at a time (L1 run) |
 | e2e APK build: Maven Central 429 | 47434928554 (first attempt) | Build job re-run (rerun-failed-jobs); no check had run |
