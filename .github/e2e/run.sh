@@ -480,7 +480,13 @@ scenario_escape() { # CORE-32: escape routes + force-stop that only unit tests o
   adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; sleep 2
   check "escape: mission solved" solve_rest
   check "escape: quiet after mission" wait_for 10 quiet
-  visible_recents >/dev/null && check "escape: main screen back in recent apps after the ring" wait_for 10 main_in_recents
+  if visible_recents >/dev/null; then
+    # Android trims a task hidden from recent apps once it falls behind Home (run 48750868473, API 34/37), so the old
+    # main screen may be gone after the ring; the next app start must list Sunrex again.
+    note "escape: old main screen still listed right after the ring" main_in_recents || true
+    open_app; home
+    check "escape: main screen in recent apps after the next app start" wait_for 10 main_in_recents
+  fi
   hook CLEAR # also drops the "Still up?" check
   # Row 5: a force-stop erases armed alarms; the next app start re-arms them, warns, and reports the one that came due.
   hook ADD --ei inMinutes 1 --es label stopped; hook ADD --ei hour 4 --ei minute 0 --es label later; home
@@ -861,7 +867,16 @@ queue_round() { # queue_round kill|crash
   screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
   wait_for 30 ring_screen_top || open_app
   adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; sleep 2
-  check "queue $k: first mission solved" solve_rest
+  # The second alarm rings the moment the first mission is done, so solve_rest (which runs until quiet) would go
+  # on into its sums: solve the first mission only, until the second alarm's label is on the ring screen.
+  first_solved() {
+    for _ in 1 2 3 4 5 6; do
+      has_text "qsecond$k" && return 0
+      if wait_for 8 has_sum; then has_text "qsecond$k" && return 0; solve 1 || return 1; fi
+    done
+    wait_for 20 has_text "qsecond$k"
+  }
+  check "queue $k: first mission solved" first_solved
   check "queue $k: second alarm rings next" wait_for 20 ringing
   check "queue $k: second alarm's mission shown" wait_for 30 has_text "qsecond$k"
   check "queue $k: second mission solved" solve_rest

@@ -9,6 +9,8 @@ import com.runes.sunrex.MainActivity
  * A3: while a ring is active no Sunrex task is listed in recent apps. The ring screen never is (manifest); the main
  * screen's task is hidden here for the length of the ring, because on some phones (Vivo) removing a task from recent
  * apps force-stops the whole app. Shown again when the ring ends, or on the next app start if the process died.
+ * Android 10+ may trim the hidden task once it is behind Home (e2e run 48750868473); the next app start then opens
+ * a fresh main screen, listed as usual.
  */
 object RecentsGuard {
     fun hide(c: Context) = set(c, true)
