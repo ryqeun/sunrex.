@@ -44,6 +44,39 @@ class PermissionStateTest {
     }
 
     @Test
+    fun dndTotalSilenceOrAlarmsOffIsMissing() { // L6
+        val nm = c.getSystemService(NotificationManager::class.java)
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        assertEquals(Status.ALLOWED, read(Item.DND))
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
+        assertEquals(Status.MISSING, read(Item.DND))
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS)
+        assertEquals(Status.ALLOWED, read(Item.DND))
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+        nm.notificationPolicy = NotificationManager.Policy(NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS, 0, 0)
+        assertEquals(Status.ALLOWED, read(Item.DND))
+        nm.notificationPolicy = NotificationManager.Policy(NotificationManager.Policy.PRIORITY_CATEGORY_CALLS, 0, 0)
+        assertEquals(Status.MISSING, read(Item.DND))
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+    }
+
+    @Test
+    fun armingUnderTotalSilenceIsLoggedEachTime() { // L6
+        val nm = c.getSystemService(NotificationManager::class.java)
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
+        val s = AlarmScheduler(c)
+        s.schedule(com.runes.sunrex.data.Alarm(id = 41, hour = 7, minute = 0))
+        s.schedule(com.runes.sunrex.data.Alarm(id = 42, hour = 8, minute = 0))
+        val log = EventLog.read(c)
+        assertTrue(log, log.contains("WARNING: #41 armed while Do Not Disturb blocks alarms"))
+        assertTrue(log, log.contains("WARNING: #42 armed while Do Not Disturb blocks alarms"))
+        assertTrue(log, log.contains("permissions (arming #41): missing: ") && log.contains("Do Not Disturb lets alarms through"))
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        s.schedule(com.runes.sunrex.data.Alarm(id = 43, hour = 9, minute = 0))
+        assertTrue(!EventLog.read(c).contains("#43 armed while Do Not Disturb"))
+    }
+
+    @Test
     fun overlay() {
         ShadowSettings.setCanDrawOverlays(false)
         assertEquals(Status.MISSING, read(Item.OVERLAY))

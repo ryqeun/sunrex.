@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- L7: test-only screen reader for the e2e "a11y" scenario (never shipped). It turns on explore-by-touch like
+     TalkBack, logs what a screen reader would read on Sunrex's ring screen, and solves the mission only through
+     accessibility actions on labelled nodes, as a TalkBack user does with a double tap. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="spry.sunrex.e2e.reader">
+    <application android:label="e2e reader">
+        <service android:name=".Reader" android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/reader" />
+        </service>
+        <receiver android:name=".Cmd" android:exported="true" />
+    </application>
+</manifest>

@@ -106,7 +106,17 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 Spacer(Modifier.height(8.dp))
-                Text("${problem.text} =", fontSize = 48.sp, fontWeight = FontWeight.Bold)
+                // L7: read out as words, and announced each time a new sum appears (a screen reader user can't see it change)
+                val sumDesc = stringResource(if (problem.plus) R.string.mission_sum_plus else R.string.mission_sum_minus, problem.a, problem.b)
+                Text(
+                    "${problem.text} =",
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics {
+                        contentDescription = sumDesc
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                )
                 val answerDesc = if (typed.isEmpty()) stringResource(R.string.mission_answer_empty) else stringResource(R.string.mission_answer, typed)
                 Text(
                     typed.ifEmpty { "?" },

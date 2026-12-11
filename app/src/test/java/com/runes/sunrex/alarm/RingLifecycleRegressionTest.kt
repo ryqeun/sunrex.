@@ -134,6 +134,15 @@ class RingLifecycleRegressionTest(private val name: String, private val story: S
                 "a wake re-ring erased by a force-stop is re-armed or reported",
                 "start 2027-04-03T12:04:40Z Australia/Sydney, alarms 02:15 days 0 snooze 0x5, " +
                     "steps [clock -120min, wait 6660s, wait 17100s, solve+die, wait 104s, wait 76s, force-stop, confirm]"
+            ),
+            arrayOf(
+                "two clock jumps past the same alarm: one catch-up ring covers both times",
+                "start 2027-11-07T05:05:31Z America/New_York, alarms 04:52 days 0 snooze 2x10, steps [clock +1440min, clock +1440min]"
+            ),
+            arrayOf(
+                "a ring that starts late keeps its alarm's next time if that came due while it waited",
+                "start 2027-10-02T14:41:05Z America/Los_Angeles, alarms 11:48 days 103 snooze 1x5, 08:48 days 43 snooze 3x10, " +
+                    "steps [wait 5760s, clock +1440min, wait 15840s]"
             )
         )
 

@@ -11,7 +11,7 @@ on:
         description: "APK: release (R8, what the owner runs), debug (LeakCanary + StrictMode) or both"
         default: release
       scenarios:
-        description: "Scenarios: all, or any of upgrade perms tz flow overlay two doze monkey screenoff escape fuzz backup (CORE-35 backup/restore) oldapk (L2 upgrade from 38dd6f8 + interrupted v2->v3 migration) restrict (CORE-34, ~8 min: nightly + weekly, not in all) rearm (A1 saved snooze + Still up? after restarts) queue (A4 waiting alarms after a process death) resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only) instr (real-phone instrumentation tests, manual only) chaos (30 min random disruptions, manual + weekly) user2 (private space probe, manual only) faults (CORE-33 ring-time faults, manual for now)"
+        description: "Scenarios: all, or any of upgrade perms tz flow overlay two doze monkey screenoff escape fuzz backup (CORE-35 backup/restore) oldapk (L2 upgrade from 38dd6f8 + interrupted v2->v3 migration) dnd (L6 armed under DND total silence) a11y (L7 mission with a screen reader on) restrict (CORE-34, ~8 min: nightly + weekly, not in all) rearm (A1 saved snooze + Still up? after restarts) queue (A4 waiting alarms after a process death) resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only) instr (real-phone instrumentation tests, manual only) chaos (30 min random disruptions, manual + weekly) user2 (private space probe, manual only) faults (CORE-33 ring-time faults, manual for now)"
         default: all
       idle_min:
         description: "Minutes for the idle scenario (I4)"
@@ -77,6 +77,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk apks/plain-debug.apk # CORE-15 instr scenario
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/test.apk
           bash .github/e2e/otherapp/build.sh apks/otherapp.apk # CORE-36: second app for the fuzz scenario
+          bash .github/e2e/reader/build.sh apks/reader.apk # L7: test-only screen reader for the a11y scenario
           gh release download latest -p sunrex.apk -O apks/published.apk || gh release download latest -p sunrex-debug.apk -O apks/published.apk || echo "no published APK yet"
           # L2: the APK published from 38dd6f8 (pre-audit), from its main build (run 47487267316, kept to 2027-03-05);
           # once that artifact expires, the same commit rebuilt (CORE-40: builds are reproducible, same debug key).

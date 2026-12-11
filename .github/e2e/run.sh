@@ -873,6 +873,8 @@ scenario_rearm() {
 queue_round() { # queue_round kill|crash
   local k=$1 q0 r0
   hook CLEAR
+  # Both alarms in the same minute of adding (run 48849060849: added at :59 and :01, the second landed a minute late).
+  while [ "$(adb shell date +%S | tr -d '\r')" -ge 45 ] 2>/dev/null; do sleep 2; done
   hook ADD --ei inMinutes 1 --es label "qfirst$k"; hook ADD --ei inMinutes 2 --es label "qsecond$k"
   home; screen_off
   q0=$(evlog | grep -c 'queued #'); r0=$(evlog | grep -c 'alarm(s) waiting in line')
@@ -1447,10 +1449,14 @@ fresh_old() {
   [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
   [ "$API" -ge 34 ] && adb shell appops set $P USE_FULL_SCREEN_INTENT allow
   adb shell appops set $P SYSTEM_ALERT_WINDOW allow
-  set_clock 0650; open_app
+  adb shell cmd statusbar collapse >/dev/null 2>&1 || adb shell service call statusbar 2 >/dev/null # run 48849060849: shade left open
+  home; set_clock 0650; open_app
+}
+tap_scrolled() { # tap_scrolled TEXT: scroll the editor down until TEXT is on screen (the old build's snooze chips sit low)
+  local n; for n in 0 1 2 3 4; do tap_text "$1" && return 0; swipe_up; done; return 1
 }
 db_is() { [ "$(db_version)" = "$1" ]; }
-tap_snooze() { tap_text "Snooze 10" || { swipe_up; tap_text "Snooze 10"; }; }
+tap_snooze() { tap_scrolled "Snooze 10"; }
 snooze_saved() { [ -n "$(any_snooze_at)" ]; }
 to_ring_screen() { screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; wait_for 20 ring_screen_top || open_app; }
 scenario_oldapk() {
@@ -1458,8 +1464,8 @@ scenario_oldapk() {
   [ -f "$OLD38" ] || { check "oldapk: 38dd6f8 APK available" false; return; }
   fresh_old || return
   check "oldapk: editor opens (old build)" open_editor
-  tap_text "1×" || { swipe_up; tap_text "1×"; }
-  tap_text "10 min" || { swipe_up; tap_text "10 min"; }
+  check "oldapk: one snooze chosen in the editor (old build)" tap_scrolled "1×"
+  check "oldapk: 10-min snooze chosen in the editor (old build)" tap_scrolled "10 min"
   check "oldapk: 07:00 alarm with one 10-min snooze saved" save_alarm
   set_clock 0659 40; screen_off
   check "oldapk: alarm rings (old build)" wait_for 90 ringing
@@ -1537,6 +1543,78 @@ scenario_oldapk() {
   adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # real time again
 }
 
+# L6: an alarm armed while Do Not Disturb mutes alarms (total silence) is logged at arming, the existing banner and
+# Settings check say so (read only: Sunrex asks for no DND access and changes nothing), and the alarm still rings.
+dnd_warnings() { evlog | grep -c 'armed while Do Not Disturb blocks alarms'; }
+scenario_dnd() {
+  log "== L6: armed under Do Not Disturb total silence =="
+  [ "$API" -ge 28 ] || { log "  dnd: API $API (Android 9+ only: priority-mode alarm policy)"; return 0; }
+  open_app; hook CLEAR
+  set_zen 2
+  local w0; w0=$(dnd_warnings)
+  set_clock 0930
+  hook ADD --ei hour 9 --ei minute 40 --es label dndsilent
+  check "dnd: arming under total silence logged" sh -c "[ \$(adb shell cat /data/user_de/0/$P/files/events.log | grep -c 'armed while Do Not Disturb blocks alarms') -gt $w0 ]"
+  home; open_app
+  check "dnd: banner on the alarm list" wait_for 10 has_text "Do Not Disturb is muting all alarms"
+  set_clock 0939 40; screen_off
+  check "dnd: alarm still rings (service, screen, mission) under total silence" wait_for 60 ringing
+  to_ring_screen
+  check "dnd: mission solved" solve_rest
+  check "dnd: quiet" wait_for 10 quiet
+  set_zen 0
+  home; open_app
+  check "dnd: banner gone once alarms are let through" wait_for 10 no_text "Do Not Disturb is muting all alarms"
+  hook CLEAR
+  adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null
+}
+
+# L7: the mission must be solvable with a screen reader on (a ring a blind user can't stop is a reliability bug).
+# reader.apk (test-only AccessibilityService, .github/e2e/reader) turns on explore-by-touch like TalkBack, logs what
+# it would speak, and solves every sum by reading its spoken label and activating labelled keys (accessibility actions).
+SRP=spry.sunrex.e2e.reader
+sr_lines() { adb logcat -d -s SunrexReader:I | tr -d '\r'; }
+sr() { # sr SOLVE|AUDIT: prints that command's result line
+  local n; n=$(sr_lines | grep -c 'result:')
+  adb shell am broadcast -n $SRP/.Cmd -a "sr.$1" >/dev/null
+  for _ in 1 2 3 4 5; do sleep 1; [ "$(sr_lines | grep -c 'result:')" -gt "$n" ] && break; done
+  sr_lines | grep 'result:' | tail -1
+}
+reader_off() { adb shell settings put secure enabled_accessibility_services '""' >/dev/null; adb shell settings put secure accessibility_enabled 0; }
+scenario_a11y() {
+  log "== L7: mission solved with a screen reader on (explore-by-touch, accessibility actions only) =="
+  [ -f "${READER_APK:-reader.apk}" ] || { check "a11y: reader.apk available" false; return; }
+  check "a11y: test screen reader installs" adb install -r "${READER_APK:-reader.apk}"
+  open_app; hook CLEAR; set_clock 1015; hook ADD --ei hour 10 --ei minute 16 --es label a11yring; home
+  adb logcat -c
+  adb shell settings put secure enabled_accessibility_services $SRP/.Reader
+  adb shell settings put secure accessibility_enabled 1
+  touch_explore() { adb shell settings get secure touch_exploration_enabled | tr -d '\r' | grep -qx 1; }
+  check "a11y: screen reader on, explore-by-touch on (as with TalkBack)" wait_for 20 touch_explore
+  screen_off
+  check "a11y: rings with the screen reader on" wait_for 120 ringing
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; wait_for 20 ring_screen_top
+  local r; r=$(sr AUDIT); log "  $r"
+  check "a11y: every control on the ring screen is labelled" sh -c "echo '$r' | grep -qE 'audit: [1-9][0-9]* controls, 0 unlabelled'"
+  local solved=0
+  for _ in 1 2 3 4 5 6; do
+    quiet && break
+    r=$(sr SOLVE); log "  $r"
+    [[ $r == *"solved one"* ]] && solved=$((solved + 1))
+    sleep 2
+  done
+  log "  sums solved by accessibility actions: $solved"
+  check "a11y: mission solved with accessibility actions only" wait_for 15 quiet
+  check "a11y: sums read out as words (\"What is N plus/minus M?\")" sh -c "adb logcat -d -s SunrexReader:I | grep -qE 'sum read: What is [0-9]+ (plus|minus) [0-9]+'"
+  check "a11y: the next sum is announced by itself (live region)" sh -c "adb logcat -d -s SunrexReader:I | grep -qE 'spoken: What is [0-9]+ (plus|minus)'"
+  check "a11y: progress announced" sh -c "adb logcat -d -s SunrexReader:I | grep -qE 'spoken: .*[0-9]'"
+  reader_off
+  check "a11y: screen reader off again" wait_for 20 sh -c "! adb shell settings get secure touch_exploration_enabled | tr -d '\r' | grep -qx 1"
+  adb uninstall $SRP >/dev/null 2>&1
+  hook CLEAR
+  adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want perms && scenario_perms
 want tz && scenario_tz
@@ -1550,6 +1628,8 @@ want escape && scenario_escape
 want fuzz && scenario_fuzz
 want backup && scenario_backup
 want oldapk && scenario_oldapk
+want dnd && scenario_dnd
+want a11y && scenario_a11y
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want rearm && scenario_rearm
 want queue && scenario_queue

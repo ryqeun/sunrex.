@@ -33,7 +33,8 @@ object PermissionState {
         BRAND_GUIDE("brand battery steps (user confirmed)"),
         BACKGROUND("not in restricted battery mode", step = false),
         SCREEN("last ring screen was seen", step = false),
-        NOT_KILLED("not force-stopped", step = false)
+        NOT_KILLED("not force-stopped", step = false),
+        DND("Do Not Disturb lets alarms through", step = false) // L6: read only, never changed
     }
 
     data class Snapshot(val status: Map<Item, Status>) {
@@ -86,8 +87,28 @@ object PermissionState {
         Item.BRAND_GUIDE to { c -> if (brand() in GUIDED_BRANDS) of(brandGuideDone(c)) else Status.NOT_NEEDED },
         Item.BACKGROUND to { c -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) Status.NOT_NEEDED else of(!EventLog.restricted(c)) },
         Item.SCREEN to { c -> of(!ScreenCheck.blocked(c)) },
-        Item.NOT_KILLED to { c -> of(!AlarmScheduler(c).wasKilled()) }
+        Item.NOT_KILLED to { c -> of(!AlarmScheduler(c).wasKilled()) },
+        Item.DND to ::dnd
     )
+
+    /**
+     * L6: Do Not Disturb set to "total silence", or (Android 9+) to priority only without alarms, mutes every alarm
+     * sound and no app may override it. Only read here (no policy access asked, nothing changed).
+     */
+    private fun dnd(c: Context): Status {
+        val nm = c.getSystemService(NotificationManager::class.java)
+        return when (nm.currentInterruptionFilter) {
+            NotificationManager.INTERRUPTION_FILTER_NONE -> Status.MISSING
+
+            NotificationManager.INTERRUPTION_FILTER_PRIORITY -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                Status.ALLOWED // before Android 9 priority mode always lets alarms through
+            } else {
+                of(nm.notificationPolicy.priorityCategories and NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS != 0)
+            }
+
+            else -> Status.ALLOWED
+        }
+    }
 
     internal fun notificationPermissionGranted(c: Context) = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED

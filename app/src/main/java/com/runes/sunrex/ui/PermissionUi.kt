@@ -56,6 +56,7 @@ fun bannerSpec(item: Item): BannerSpec = when (item) {
     Item.BACKGROUND -> BannerSpec(R.string.banner_restricted, R.string.fix)
     Item.SCREEN -> BannerSpec(R.string.banner_screen_blocked, R.string.fix)
     Item.NOT_KILLED -> BannerSpec(R.string.banner_killed, R.string.fix)
+    Item.DND -> BannerSpec(R.string.banner_dnd, R.string.fix)
 }
 
 /** Setup page title and one-line reason per step item. */

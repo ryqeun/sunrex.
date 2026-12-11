@@ -100,7 +100,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Triple(PermissionState.Item.OVERLAY, R.string.check_overlay, R.string.check_overlay_why),
                     Triple(PermissionState.Item.MAKER_LOCK, R.string.check_maker_lock, R.string.check_maker_lock_why),
                     Triple(PermissionState.Item.MAKER_POPUPS, R.string.check_maker_popups, R.string.check_maker_lock_why),
-                    Triple(PermissionState.Item.EXACT, R.string.check_exact, R.string.check_exact_why)
+                    Triple(PermissionState.Item.EXACT, R.string.check_exact, R.string.check_exact_why),
+                    Triple(PermissionState.Item.DND, R.string.check_dnd, R.string.check_dnd_why)
                 )
                 rows.filter { shown(it.first) }.forEach { (item, title, why) ->
                     CheckRow(stringResource(title), stringResource(why), ok(item)) { Permissions.openFor(context, item) }

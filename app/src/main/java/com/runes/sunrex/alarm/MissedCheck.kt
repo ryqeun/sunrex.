@@ -45,14 +45,17 @@ internal class MissedCheck(private val context: Context, private val rebooted: B
     }
 
     /** Rang, waits in line to ring, or was solved or reported already (L1: the clock may have brought it back). */
-    private fun handled(id: Long, at: Long) = RingLog.hasStarted(context, id, at) || UnsolvedRing.isWaiting(context, id, at) || RingLog.isDone(context, id, at)
+    internal fun handled(id: Long, at: Long) = RingLog.hasStarted(context, id, at) || UnsolvedRing.isWaiting(context, id, at) || RingLog.isDone(context, id, at)
 
     /** [countFrom]: where the 3 h ring limit counts from (the moved clock's now: by real time it is on time). */
-    private fun catchUp(id: Long, at: Long, cause: String, countFrom: Long = at) {
+    internal fun catchUp(id: Long, at: Long, cause: String, countFrom: Long = at) {
         try {
             armCatchUp(id, at, countFrom)
             // L1: saved, so a force-stop or reboot before it rings still ends in a ring or a missed notice.
-            prefs.edit().putString("$CATCH_UP$id", "$at,$now").apply()
+            // L1: one catch-up per alarm: a second clock jump past the same alarm (now due at its next time) joins
+            // the one still waiting, so the ring that comes covers both times and neither is lost.
+            val waiting = parse(prefs.getString("$CATCH_UP$id", null)).first.filter { it != at && !handled(id, it) }
+            prefs.edit().putString("$CATCH_UP$id", encode(waiting + at, now)).apply()
             val time = DateFormat.getDateTimeInstance().format(Date(at))
             EventLog.add(
                 context,
@@ -89,18 +92,17 @@ internal class MissedCheck(private val context: Context, private val rebooted: B
     private fun reportCatchUpsThatNeverRang(cause: String?) {
         prefs.all.keys.filter { it.startsWith(CATCH_UP) }.forEach { key ->
             val id = key.removePrefix(CATCH_UP).toLongOrNull()
-            val saved = prefs.getString(key, null).orEmpty().split(",").mapNotNull { it.toLongOrNull() }
-            val at = saved.getOrElse(0) { 0L }
-            val armedAt = saved.getOrElse(1) { 0L }
+            val (ats, armedAt) = parse(prefs.getString(key, null))
+            val owed = if (id == null) emptyList() else ats.filter { !handled(id, it) }
             when {
-                id == null || at == 0L || handled(id, at) -> prefs.edit().remove(key).apply()
+                id == null || owed.isEmpty() -> prefs.edit().remove(key).apply()
 
                 now in armedAt until armedAt + LATE_MS -> Unit
 
                 // on its way
 
                 else -> {
-                    report(id, at, cause, " (catch-up never rang)")
+                    owed.forEach { report(id, it, cause, " (catch-up never rang)") }
                     prefs.edit().remove(key).apply()
                 }
             }
@@ -127,13 +129,53 @@ internal class MissedCheck(private val context: Context, private val rebooted: B
         fun reportedElsewhere(c: Context, id: Long, at: Long) {
             val p = DeviceStorage.prefs(c, AlarmScheduler.PREFS)
             if (p.getLong("${AlarmScheduler.AT}$id", 0) == at) p.edit().remove("${AlarmScheduler.AT}$id").apply()
-            catchUpRang(c, id, at)
+            catchUpReported(c, id, at)
         }
 
-        /** The catch-up for [id] due at [at] started ringing: nothing left to report for it. */
+        /**
+         * L1: [id]'s armed time is about to be replaced by its next time (a ring of it started late, e.g. after
+         * waiting in line). If that armed time already came due and never rang, it rings first, on its own slot.
+         */
+        fun keepDueTime(c: Context, id: Long) {
+            val p = DeviceStorage.prefs(c, AlarmScheduler.PREFS)
+            val at = p.getLong("${AlarmScheduler.AT}$id", 0)
+            val now = WallClock.now()
+            if (at <= 0 || at > now || at in parse(p.getString("$CATCH_UP$id", null)).first) return
+            val check = MissedCheck(c, rebooted = false, erased = false)
+            if (!check.handled(id, at)) check.catchUp(id, at, "next time armed before it rang", countFrom = now)
+        }
+
+        /** Saved as "at;at…,armedAt" (one time before L1's merge: "at,armedAt", read the same way). */
+        private fun parse(v: String?): Pair<List<Long>, Long> {
+            val parts = v.orEmpty().split(',')
+            return parts[0].split(';').mapNotNull { it.toLongOrNull() } to (parts.getOrNull(1)?.toLongOrNull() ?: 0L)
+        }
+
+        private fun encode(ats: List<Long>, armedAt: Long) = ats.joinToString(";") + ",$armedAt"
+
+        /**
+         * The catch-up for [id] due at [at] started ringing: nothing left to report for it. Any earlier time of the
+         * same alarm that joined it (the clock jumped past it twice) rings in this same ring: noted as rung and done.
+         */
         fun catchUpRang(c: Context, id: Long, at: Long) {
             val p = DeviceStorage.prefs(c, AlarmScheduler.PREFS)
-            if (p.getString("$CATCH_UP$id", null)?.substringBefore(',')?.toLongOrNull() == at) p.edit().remove("$CATCH_UP$id").apply()
+            val (ats, _) = parse(p.getString("$CATCH_UP$id", null))
+            if (at !in ats) return
+            (ats - at).forEach {
+                RingTrace.note(RingTrace.Kind.RANG, id, it)
+                RingLog.markDone(c, id, it)
+                EventLog.add(c, "ring #$id also covers its time ${DateFormat.getDateTimeInstance().format(Date(it))} (the clock was moved past both)")
+            }
+            p.edit().remove("$CATCH_UP$id").apply()
+        }
+
+        /** [id] due at [at] got its missed notice elsewhere: only that time leaves the catch-up list. */
+        private fun catchUpReported(c: Context, id: Long, at: Long) {
+            val p = DeviceStorage.prefs(c, AlarmScheduler.PREFS)
+            val (ats, armedAt) = parse(p.getString("$CATCH_UP$id", null))
+            if (at !in ats) return
+            val left = ats - at
+            p.edit().apply { if (left.isEmpty()) remove("$CATCH_UP$id") else putString("$CATCH_UP$id", encode(left, armedAt)) }.apply()
         }
     }
 }

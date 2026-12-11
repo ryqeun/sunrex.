@@ -29,6 +29,7 @@
     <string name="banner_killed">Your phone force-closed Sunrex and erased your alarms. Lock Sunrex in recent apps and allow it in the background.</string>
     <string name="banner_setup">Set up Sunrex for your %1$s so the alarm can\'t be killed. Takes a minute.</string>
     <string name="banner_notifications">Sunrex needs notifications to ring and show the Stop screen.</string>
+    <string name="banner_dnd">Do Not Disturb is muting all alarms. Sunrex will ring without sound. Allow alarms in Do Not Disturb.</string>
     <string name="banner_restricted">Your phone put Sunrex in \"Restricted\" battery mode. Alarms may not ring. Set battery to \"Unrestricted\".</string>
     <string name="banner_screen_blocked">Your phone hid the alarm screen: the alarm rang, but you couldn\'t see the mission. Fix it in 2 taps.</string>
     <string name="guide_blocked_here">Your phone blocked the alarm screen last time. Do this step first.</string>
@@ -83,6 +84,8 @@
     <string name="mission_snooze_left">Snooze %1$d min (%2$d left)</string>
     <string name="mission_no_snoozes">No snoozes left. Math time.</string>
     <string name="mission_never_mind">Never mind, I\'ll do the full mission</string>
+    <string name="mission_sum_plus">What is %1$d plus %2$d?</string>
+    <string name="mission_sum_minus">What is %1$d minus %2$d?</string>
     <string name="key_delete">Delete</string>
     <string name="key_submit">Submit</string>
     <string name="still_up_title">Still up?</string>
@@ -152,6 +155,8 @@
     <string name="check_fsi_why">Needed so the alarm appears even when your phone is locked.</string>
     <string name="check_exact">Exact alarms</string>
     <string name="check_exact_why">Needed so the alarm rings on the exact minute.</string>
+    <string name="check_dnd">Do Not Disturb lets alarms through</string>
+    <string name="check_dnd_why">Total silence mutes every alarm, Sunrex too. Allow alarms in Do Not Disturb.</string>
     <string name="log_title">Event log</string>
     <string name="log_body">Alarm misbehaving? Copy this and send it to the developer. Sunrex wants answers too.</string>
     <string name="loading">Loading…</string>

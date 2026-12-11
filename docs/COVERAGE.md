@@ -90,6 +90,7 @@ red until then.
 | 71 | Clock moved back: missed time reported once (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
 | 72 | Clock-jump catch-up rings its full 3 h (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` | — |
 | 73 | Update from the pre-audit build with pending rings; interrupted migration (L2) | E `oldapk` | The published 38dd6f8 artifact expires 2027-03-05; after that the job rebuilds that commit (reproducible, same key) |
+| 74 | Armed under DND total silence: logged, banner, Settings check (L6) | U `PermissionStateTest`; E `dnd` (34/37) | API 26–27: no priority-mode alarm policy; total silence itself covered by row 19 (`faults`) |
 
 ## Escape routes (H1)
 

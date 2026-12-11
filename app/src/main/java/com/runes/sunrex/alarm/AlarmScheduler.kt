@@ -20,6 +20,7 @@ class AlarmScheduler(private val context: Context) {
 
     fun schedule(alarm: Alarm) {
         if (!alarm.enabled) return cancel(alarm.id)
+        MissedCheck.keepDueTime(context, alarm.id) // L1: its armed time came due but hasn't rung yet: not replaced
         val at = nextRing(alarm.hour, alarm.minute, alarm.days, alarm.skipAt)
         scheduleAt(alarm.id, at, alarm.label, alarm.sound, Snooze(alarm.id, alarm.snoozeCount, alarm.snoozeMinutes, 0))
         // Enough to compute the next ring without the database (before first unlock).
@@ -96,6 +97,7 @@ class AlarmScheduler(private val context: Context) {
         val p = prefs
         val days = p.getInt("$DAYS$id", -1)
         val hm = p.getInt("$HM$id", -1)
+        MissedCheck.keepDueTime(context, id)
         when {
             days > 0 && hm >= 0 -> scheduleAt(
                 id,
@@ -229,7 +231,11 @@ class AlarmScheduler(private val context: Context) {
         val time = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(at))
         // PERMS-3: read (never act on) what the phone allows before arming; logged only when it changed.
         try {
-            PermissionState.logIfChanged(context, "arming #$id")
+            val s = PermissionState.logIfChanged(context, "arming #$id")
+            // L6: armed while Do Not Disturb mutes alarms: logged each time (the banner and Settings say how to fix it)
+            if (s[PermissionState.Item.DND] == PermissionState.Status.MISSING) {
+                EventLog.add(context, "WARNING: #$id armed while Do Not Disturb blocks alarms: it will ring silently")
+            }
         } catch (_: Exception) {}
         try {
             alarmManager.setAlarmClock(

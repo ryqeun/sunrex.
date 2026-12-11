@@ -35,12 +35,17 @@ object Permissions {
 
             PermissionState.Item.BACKGROUND -> openAppInfo(c)
 
+            PermissionState.Item.DND -> openDndSetting(c)
+
             PermissionState.Item.RECENTS_LOCK -> Unit
 
             // no settings page: done in recent apps, confirmed by the user
             PermissionState.Item.BRAND_GUIDE, PermissionState.Item.SCREEN, PermissionState.Item.NOT_KILLED -> openAutostartSetting(c)
         }
     }
+
+    /** L6: the phone's Do Not Disturb page, where alarms can be let through (Sunrex never changes it itself). */
+    fun openDndSetting(c: Context) = open(c, Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)) || open(c, Intent(Settings.ACTION_SOUND_SETTINGS))
 
     private fun pkg(c: Context) = Uri.parse("package:${c.packageName}")
 
