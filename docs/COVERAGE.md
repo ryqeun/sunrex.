@@ -71,6 +71,12 @@ red until then.
 | 51 | Memory limiter | E `memlimit` (manual) | Limiter disabled on the emulator: real Android 17 phone |
 | 52–53 | Android 17 API checks | grep / no orientation lock | — |
 | 54 | Private space locked | U `SpaceLockTest`; E `user2` (manual, API 37) | — |
+| 55 | Clock moved past an alarm / snooze (A2) | U `ClockJumpTest`; E `tz` "clock moved past an armed alarm / a pending snooze -> rings", "nothing reported missed" | — |
+| 56 | Saved snooze / "Still up?" after force-stop or reboot (A1) | U `RestartRearmTest`; E `rearm` (force-stop → app start, reboot, both fire) | — |
+| 57 | Queued alarm after a process death (A4, #9) | U `RingQueueTest`; E `queue` (kill -9, injected crash) | — |
+| 58 | Sunrex task in Recents while ringing (A3) | U `RecentsGuardTest`, `PermissionStateTest`; E `escape` "main screen not in recent apps while ringing" (API 29+; NOTE on 26) | **Real phone only:** the OEM force-stop on removing a task (emulators don't do it): VIVO-TEST steps 9–11 |
+| 59 | StandbyService switch (A5, #7) | U `StandbyServiceTest`; E `flow` standby check; full suite with `standby=off` | Real-phone A/B: owner |
+| 60 | Android 18 memory limits (A7, #10) | — | TODO: no API 38 emulator image yet; then an API 38 shard (`memlimit`, `resume`, `queue`) |
 
 ## Escape routes (H1)
 
