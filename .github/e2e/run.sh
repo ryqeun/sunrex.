@@ -82,8 +82,8 @@ scenario_flow() {
   open_app; hook CLEAR
   open_editor() { for _ in 1 2 3; do tap_desc "Add alarm"; wait_for 6 has_text "Save" && return 0; done; return 1; }
   check "editor opens from +" open_editor # the first tap on a just-booted emulator is sometimes lost
-  check "save alarm" save_alarm
-  check "rings-in shown" wait_for 6 has_text "Rings in"
+  SAW_RINGS_IN=; check "save alarm" save_alarm
+  check "rings-in shown" wait_for 6 rings_in_seen
   # A5: the quiet "next alarm" service follows the build switch (STANDBY_SERVICE, default on as shipped).
   standby_running() { adb shell dumpsys activity services $P | grep -q 'StandbyService'; }
   if [ "${STANDBY_SERVICE:-on}" = off ]; then

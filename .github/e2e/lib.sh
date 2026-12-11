@@ -40,7 +40,10 @@ tap_settled() { # tap text $1 only once two dumps a second apart give it the sam
   while [ "$t" -gt 0 ]; do sleep 1; b=$(bounds text "$1"); [ -n "$b" ] && [ "$a" = "$b" ] && break; a=$b; t=$((t - 1)); done
   tap text "$1"
 }
-editor_closed() { ! ui | grep -q 'text="Save"'; }
+# Also notes the short "Rings in" message if it is in the same dump: it lasts ~4 s, and a slow close can use that
+# up before a separate check dumps the screen (flow, API 34, standby-off run 48751508565).
+editor_closed() { local u; u=$(ui); grep -q 'Rings in' <<< "$u" && SAW_RINGS_IN=1; ! grep -q 'text="Save"' <<< "$u"; }
+rings_in_seen() { [ -n "${SAW_RINGS_IN:-}" ] || has_text "Rings in"; }
 # Save in the alarm editor, and the editor must really close (a lost tap used to pass "saved" with the editor still
 # open: run 47440259366, API 34 upgrade test, then "armed" failed). On failure, log what had the focus.
 save_alarm() {
