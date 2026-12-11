@@ -58,9 +58,11 @@ class UnsolvedRingTest {
     @Test
     fun resumeWindowEdgesSoundAndLog() { // CORE-20: mutants that survived at the 0 / 3 h edges and in the log
         val now = System.currentTimeMillis()
-        UnsolvedRing.save(context, ring(8, now + 60_000)) // alarm time in the future (clock moved back): not resumed
-        assertFalse(logsOnce("unsolved ring #8 not resumed after TIME_SET: 0 min after its time") { UnsolvedRing.resume(context, "TIME_SET") })
-        assertFalse(UnsolvedRing.resume(context, "TIME_SET")) // and forgotten
+        // L1: alarm time in the future (the clock moved back mid-ring): the ring was going on, so it resumes
+        UnsolvedRing.save(context, ring(8, now + 60_000))
+        assertTrue(logsOnce("RESUMING unsolved ring #8 after TIME_SET (clock moved back: 1 min before its time)") { UnsolvedRing.resume(context, "TIME_SET") })
+        UnsolvedRing.clear(context)
+        armed().forEach { it.operation?.let(context.getSystemService(android.app.AlarmManager::class.java)::cancel) }
 
         UnsolvedRing.save(context, ring(9, now - LongRing.MAX_AFTER_ALARM_MS + 60_000).putExtra(AlarmScheduler.EXTRA_SOUND, "builtin:siren"))
         // a minute inside the 3 h window
@@ -84,7 +86,7 @@ class UnsolvedRingTest {
             return UnsolvedRing.resume(context, "boot", now).also { UnsolvedRing.clear(context) }
         }
         assertTrue("at the alarm instant", resumesAt(at))
-        assertFalse("1 ms before the alarm time (clock moved back)", resumesAt(at - 1))
+        assertTrue("1 ms before the alarm time (clock moved back mid-ring, L1)", resumesAt(at - 1))
         assertTrue("1 ms inside 3 h", resumesAt(at + LongRing.MAX_AFTER_ALARM_MS - 1))
         assertFalse("exactly 3 h after", resumesAt(at + LongRing.MAX_AFTER_ALARM_MS))
         UnsolvedRing.save(context, ring(12, at))

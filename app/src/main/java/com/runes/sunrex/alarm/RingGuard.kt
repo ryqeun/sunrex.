@@ -18,7 +18,7 @@ object RingGuard {
         val show = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         try {
             c.getSystemService(AlarmManager::class.java)
-                .setAlarmClock(AlarmManager.AlarmClockInfo(System.currentTimeMillis() + inMs, show), intent(c, ring))
+                .setAlarmClock(AlarmManager.AlarmClockInfo(WallClock.now() + inMs, show), intent(c, ring))
         } catch (e: SecurityException) {
             EventLog.add(c, "could not arm the ring guard: $e")
         }

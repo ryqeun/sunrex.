@@ -72,8 +72,13 @@ class StandbyService : Service() {
             if (!enabled) return // built without the standby service: nothing is started (or left running)
             if (!DeviceStorage.isUnlocked(c)) return // needs the database; back after unlock
             val now = System.currentTimeMillis()
+            val all = try {
+                AppDatabase.get(c).alarmDao().getAll()
+            } catch (e: Exception) {
+                return EventLog.add(c, "standby notice not updated: database unavailable ($e)")
+            }
             val next = (
-                AppDatabase.get(c).alarmDao().getAll().filter { it.enabled }
+                all.filter { it.enabled }
                     .map { AlarmScheduler.nextTrigger(it.hour, it.minute, it.days) } +
                     AlarmScheduler.pendingTest(c).takeIf { it > now }
                 )

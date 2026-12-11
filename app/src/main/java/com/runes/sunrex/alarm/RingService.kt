@@ -13,7 +13,6 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.ToneGenerator
-import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -37,7 +36,7 @@ import kotlinx.coroutines.launch
 /** Plays the alarm (sound ramp + vibration) until Stop is pressed. */
 class RingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var player: MediaPlayer? = null
     private var tone: ToneGenerator? = null
     private var vibrator: Vibrator? = null
@@ -54,24 +53,14 @@ class RingService : Service() {
 
     private var currentId = Long.MIN_VALUE
     private var currentAt = 0L
+    private var countFrom = 0L // L1: the 3 h limit counts from here (the alarm time, or a clock-jump catch-up's start)
 
     /** Alarms that came due while another was ringing; each rings after the current mission. */
     private val queue = ArrayDeque<Intent>()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startedAt = System.currentTimeMillis()
-        if (intent?.action == ACTION_STOP) {
-            val next = queue.removeFirstOrNull() ?: run {
-                stopSelf()
-                return START_NOT_STICKY
-            }
-            EventLog.add(this, "next alarm in line: #${next.getLongExtra(AlarmScheduler.EXTRA_ID, 0)}")
-            UnsolvedRing.saveQueue(this, queue)
-            stopSound()
-            beginRing(next)
-            bringBack("next alarm in line")
-            return START_REDELIVER_INTENT
-        }
+        startedAt = WallClock.now()
+        if (intent?.action == ACTION_STOP) return nextOrStop()
         val id = intent?.getLongExtra(AlarmScheduler.EXTRA_ID, 0) ?: 0
         val at = intent?.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0) ?: 0
         // Always meet the foreground-service contract first, whatever happens next.
@@ -90,12 +79,32 @@ class RingService : Service() {
             val redelivered = flags and START_FLAG_REDELIVERY != 0 || RingLog.hasStarted(this, id, at)
             if (redelivered) EventLog.add(this, "ring service restarted by Android after the app died: #$id again (flags $flags)")
             if (queue.isEmpty()) UnsolvedRing.restoreInto(this, queue, intent) // A4: the line a dead process left
+            if (RingLog.isDone(this, id, at)) { // L1: solved, then the process died before it stopped
+                EventLog.add(this, "ring #$id was already solved or reported missed: not ringing it again")
+                scope.launch { scheduleNext(id) } // a repeating alarm still gets its next time
+                return nextOrStop()
+            }
             beginRing(intent)
             // A restarted process has no screen and no alarm-start privileges: use every route at once.
             if (redelivered) bringBack("restarted after the app died")
         } else {
             EventLog.add(this, "ring service restarted without its alarm (no intent)")
         }
+        return START_REDELIVER_INTENT
+    }
+
+    /** The mission is over (solved, snoozed, ended, or solved before a restart): the next alarm in line rings, or none. */
+    private fun nextOrStop(): Int {
+        val next = UnsolvedRing.nextOwed(this, queue) ?: run {
+            RingState.dismissing = true // nothing to resume: the saved ring is cleared on destroy
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        EventLog.add(this, "next alarm in line: #${next.getLongExtra(AlarmScheduler.EXTRA_ID, 0)}")
+        UnsolvedRing.saveQueue(this, queue)
+        stopSound()
+        beginRing(next)
+        bringBack("next alarm in line")
         return START_REDELIVER_INTENT
     }
 
@@ -106,8 +115,16 @@ class RingService : Service() {
 
             // backup or redelivery of the ring already playing
 
+            // L1: a ring armed again for a time already solved (the clock was moved back): it doesn't queue
+            RingLog.isDone(this, id, at) -> {
+                EventLog.add(this, "ring #$id was already solved or reported missed: not queued again")
+                scope.launch { scheduleNext(id) }
+            }
+
             at / 60_000 == currentAt / 60_000 -> { // same minute: one ring, one mission
                 RingLog.markStarted(this, id, at)
+                RingTrace.note(RingTrace.Kind.RANG, id, at, Snooze.from(intent))
+                MissedCheck.catchUpRang(this, id, at)
                 EventLog.add(this, "merged #$id into the current ring (same minute)")
                 scope.launch { scheduleNext(id) }
             }
@@ -119,6 +136,7 @@ class RingService : Service() {
                 UnsolvedRing.saveQueue(this, queue) // A4: kept on disk, so a process death can't drop it
                 RingState.queued = queue.size
                 EventLog.add(this, "queued #$id: another alarm is ringing, it rings right after")
+                scope.launch { scheduleNext(id) } // L1: its next time is armed now, even if it never gets its turn
             }
         }
     }
@@ -137,12 +155,15 @@ class RingService : Service() {
         sound = intent.getStringExtra(AlarmScheduler.EXTRA_SOUND)
         currentId = id
         currentAt = at
+        countFrom = intent.getLongExtra(AlarmScheduler.EXTRA_COUNT_FROM, at)
         val restarted = RingLog.hasStarted(this, id, at)
-        cycleStart = LongRing.origin(System.currentTimeMillis(), at, restarted)
-        cycleStartElapsed = android.os.SystemClock.elapsedRealtime() - (System.currentTimeMillis() - cycleStart)
+        cycleStart = LongRing.origin(WallClock.now(), countFrom, restarted)
+        cycleStartElapsed = android.os.SystemClock.elapsedRealtime() - (WallClock.now() - cycleStart)
         paused = false
-        if (!restarted) RingStats.rang(this, id, at, System.currentTimeMillis() - at)
+        if (!restarted) RingStats.rang(this, id, at, WallClock.now() - at)
+        RingTrace.note(if (restarted) RingTrace.Kind.RESUMED else RingTrace.Kind.RANG, id, at, Snooze.from(intent))
         RingLog.markStarted(this, id, at)
+        MissedCheck.catchUpRang(this, id, at)
         UnsolvedRing.save(this, intent) // H2: resumes after a reboot or force-stop until solved
         EventLog.add(this, "ringing #$id")
         RingState.label.value = label
@@ -154,12 +175,12 @@ class RingService : Service() {
         RingState.queued = queue.size
         RingState.serial.value++
         AlarmScheduler(this).cancelWakeCheck() // a real ring supersedes any pending "Still up?"
-        logPhoneMode()
-        logBattery()
+        RingConditions.logPhoneMode(this)
+        RingConditions.logBattery(this)
         EventLog.add(this, "background: ${EventLog.status(this)}")
         NotifyCheck.problem(this)?.let { EventLog.add(this, "WARNING: $it, so the ring screen alert can't show") }
         val before = ScreenCheck.state(this)
-        RingState.ringStartedAt = System.currentTimeMillis()
+        RingState.ringStartedAt = WallClock.now()
         val serial = RingState.serial.value
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(label))
         showScreen()
@@ -178,7 +199,7 @@ class RingService : Service() {
             handler.postDelayed(watchdog, WATCHDOG_MS)
         }
         startSound()
-        if (at > 0) EventLog.add(this, "latency: sound started ${System.currentTimeMillis() - at}ms after the alarm time")
+        if (at > 0) EventLog.add(this, "latency: sound started ${WallClock.now() - at}ms after the alarm time")
         scope.launch { scheduleNext(id) }
     }
 
@@ -240,32 +261,6 @@ class RingService : Service() {
     }
 
     private var playing = ""
-
-    /** Silent/vibrate don't mute alarm-usage sound; DND "total silence" does, and no app can override it. */
-    private fun logPhoneMode() {
-        val ringer = when (getSystemService(AudioManager::class.java).ringerMode) {
-            AudioManager.RINGER_MODE_SILENT -> "silent"
-            AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
-            else -> "normal"
-        }
-        val dnd = when (getSystemService(NotificationManager::class.java).currentInterruptionFilter) {
-            NotificationManager.INTERRUPTION_FILTER_ALL -> "off"
-            NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "priority (alarms allowed)"
-            NotificationManager.INTERRUPTION_FILTER_ALARMS -> "alarms only"
-            NotificationManager.INTERRUPTION_FILTER_NONE -> "TOTAL SILENCE (phone mutes alarms; vibration and screen still on)"
-            else -> "unknown"
-        }
-        EventLog.add(this, "phone mode: ringer $ringer, Do Not Disturb $dnd")
-    }
-
-    private fun logBattery() {
-        // The sticky battery broadcast is what the system itself reports (and what battery tests can override).
-        val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = b?.let { it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / it.getIntExtra(BatteryManager.EXTRA_SCALE, 100) } ?: -1
-        val plugged = (b?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
-        val saver = getSystemService(PowerManager::class.java).isPowerSaveMode
-        EventLog.add(this, "battery $level%, ${if (plugged) "charging" else "not charging"}, battery saver ${if (saver) "on" else "off"}")
-    }
 
     private var focus: AudioFocusRequest? = null
 
@@ -347,7 +342,7 @@ class RingService : Service() {
         ) {
             "?"
         }
-        val took = System.currentTimeMillis() - startedAt
+        val took = WallClock.now() - startedAt
         EventLog.add(
             this,
             (if (player != null) "sound playing: $playing" else "sound FAILED, using beeps") + ", alarm volume $vol, ${took}ms after service start"
@@ -366,7 +361,7 @@ class RingService : Service() {
             setVolume(RAMP_START)
             handler.postDelayed(ramp, RAMP_INTERVAL_MS)
         }
-        logOutputs(audio)
+        RingConditions.logOutputs(this, audio)
         handler.removeCallbacks(callWatch)
         callWatch.run() // a call already going on makes it quiet at once
 
@@ -409,7 +404,7 @@ class RingService : Service() {
                 absentSince = 0
                 cancelComeBack()
             } else {
-                val now = System.currentTimeMillis()
+                val now = WallClock.now()
                 if (absentSince == 0L) absentSince = now
                 // Log the first try and then once a minute, so a screen that never returns is explained.
                 val gone = (now - absentSince) / 1000
@@ -426,7 +421,7 @@ class RingService : Service() {
             val low = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) in 0..LongRing.BATTERY_MIN_PERCENT && !bm.isCharging
             // H1: counted on the monotonic clock, so changing the phone's clock can't end (or stretch) the ring.
             val sinceStart = android.os.SystemClock.elapsedRealtime() - cycleStartElapsed
-            val due = currentAt.takeIf { it > 0 } ?: cycleStart
+            val due = countFrom.takeIf { it > 0 } ?: cycleStart
             when (val p = LongRing.phase(sinceStart, sinceStart + cycleStart - due, low)) {
                 LongRing.Phase.PAUSE -> if (!paused) {
                     paused = true
@@ -446,6 +441,8 @@ class RingService : Service() {
                     val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(due))
                     EventLog.add(c, "MISSED #$currentId at $time: ring ended unsolved after ${sinceStart / 60_000} min ($why)")
                     MissedNotice.show(c, currentId, time, RingState.label.value, why)
+                    RingTrace.note(RingTrace.Kind.ENDED_UNSOLVED, currentId, currentAt)
+                    RingLog.markDone(c, currentId, currentAt) // a restart after this must not ring it again
                     RingState.dismissing = true
                     stop(c) // a queued alarm still rings next
                     return false
@@ -607,16 +604,6 @@ class RingService : Service() {
         }
     }
 
-    /** Android plays alarm sound on the speaker AND any headphones; logged so a silent morning can be explained. */
-    private fun logOutputs(audio: AudioManager) {
-        val names = try {
-            audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).mapNotNull { OUTPUT_NAMES[it.type] }.distinct()
-        } catch (_: Exception) {
-            emptyList()
-        }
-        EventLog.add(this, "audio outputs: ${names.ifEmpty { listOf("unknown") }.joinToString()}")
-    }
-
     private val beep = object : Runnable {
         override fun run() {
             tone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 700)
@@ -690,16 +677,6 @@ class RingService : Service() {
         private const val SCREEN_WAKE_CHECK_MS = 700L
         private const val CALL_VOLUME = 0.1f
         private const val CALL_CHECK_MS = 2_000L
-        private val OUTPUT_NAMES = mapOf(
-            android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER to "speaker",
-            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET to "wired headphones",
-            android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES to "wired headphones",
-            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP to "Bluetooth",
-            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO to "Bluetooth (call)",
-            android.media.AudioDeviceInfo.TYPE_USB_HEADSET to "USB headset",
-            BLE_HEADSET to "Bluetooth LE"
-        )
-        private const val BLE_HEADSET = 26 // AudioDeviceInfo.TYPE_BLE_HEADSET (API 31)
 
         // Safety cap: covers the whole O1 cycle (3 h after the alarm), including its silent pauses.
         private const val RING_WAKE_LOCK_MS = LongRing.MAX_AFTER_ALARM_MS + 15 * 60 * 1000L

@@ -39,7 +39,7 @@ class AlarmScheduler(private val context: Context) {
      */
     private fun rearmSaved(rememberBoot: Boolean): Int {
         val p = prefs
-        val now = System.currentTimeMillis()
+        val now = WallClock.now()
         var n = 0
         p.all.keys.filter { it.startsWith(AT) }.forEach { key ->
             val id = key.removePrefix(AT).toLongOrNull() ?: return@forEach
@@ -62,12 +62,33 @@ class AlarmScheduler(private val context: Context) {
     /** A saved "Still up?" check comes back after a restart; one that came due meanwhile (within 3 h) is shown now. */
     private fun rearmWakeCheck(rememberBoot: Boolean) {
         val at = prefs.getLong(WAKE_CHECK_AT, 0).takeIf { it > 0 } ?: return
-        val now = System.currentTimeMillis()
+        val now = WallClock.now()
         if (now - at >= LongRing.MAX_AFTER_ALARM_MS) {
             prefs.edit().remove(WAKE_CHECK_AT).apply()
             return EventLog.add(context, "wake check not re-armed: ${(now - at) / 60_000} min after its time")
         }
         scheduleWakeCheck(maxOf(at, now + CATCH_UP_IN_MS), rearm = true, rememberBoot = rememberBoot)
+    }
+
+    /**
+     * L1: the database failed while re-arming. A repeating alarm whose saved ring has passed gets its next ring from
+     * the snapshot (days + time), so it isn't lost until the database is back. One-time alarms have nothing next.
+     */
+    private fun rearmNextFromSnapshot() {
+        val p = prefs
+        val now = WallClock.now()
+        p.all.keys.filter { it.startsWith(DAYS) }.mapNotNull { it.removePrefix(DAYS).toLongOrNull() }.filter { it > 0 }.forEach { id ->
+            val days = p.getInt("$DAYS$id", 0)
+            val hm = p.getInt("$HM$id", -1)
+            if (days == 0 || hm < 0 || p.getLong("$AT$id", 0) > now) return@forEach
+            scheduleAt(
+                id,
+                nextTrigger(hm / 60, hm % 60, days),
+                p.getString("$LABEL$id", "").orEmpty(),
+                p.getString("$SOUND$id", null) ?: Sounds.DEFAULT.id,
+                Snooze.parse(p.getString("$SNZ$id", null)).copy(used = 0)
+            )
+        }
     }
 
     /** Before first unlock, after alarm [id] started ringing: what the database path would do, from the snapshot. */
@@ -104,14 +125,14 @@ class AlarmScheduler(private val context: Context) {
 
     /** Snoozes use their own slot, so re-arming the alarm (e.g. opening the app) never cancels one. */
     fun scheduleSnooze(s: Snooze, label: String, sound: String): Long {
-        val at = System.currentTimeMillis() + s.minutes * 60_000L
+        val at = WallClock.now() + s.minutes * 60_000L
         scheduleAt(snoozeId(s.alarmId), at, label, sound, s.copy(used = s.used + 1))
         EventLog.add(context, "snoozed #${s.alarmId} for ${s.minutes} min (${s.used + 1}/${s.max})")
         return at
     }
 
     fun scheduleTest(): Long {
-        val at = System.currentTimeMillis() + 60_000
+        val at = WallClock.now() + 60_000
         scheduleAt(TEST_ID, at, context.getString(R.string.label_test))
         prefs.edit().putLong(TEST_AT, at).apply()
         return at
@@ -121,7 +142,7 @@ class AlarmScheduler(private val context: Context) {
      * A few minutes after a mission, check the user is still up. Saved like the other rings (A1), so a restart or
      * reboot before it fires arms it again ([rearm]: that re-arm).
      */
-    fun scheduleWakeCheck(at: Long = System.currentTimeMillis() + WAKE_CHECK_DELAY_MS, rearm: Boolean = false, rememberBoot: Boolean = true) {
+    fun scheduleWakeCheck(at: Long = WallClock.now() + WAKE_CHECK_DELAY_MS, rearm: Boolean = false, rememberBoot: Boolean = true) {
         try {
             alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(at, showIntent(context)), wakeCheckIntent(context))
             prefs.edit().putLong(WAKE_CHECK_AT, at).apply()
@@ -136,7 +157,7 @@ class AlarmScheduler(private val context: Context) {
     fun wakeCheckFired() = prefs.edit().remove(WAKE_CHECK_AT).apply()
 
     /** Ring again (with the mission) unless the user confirms the wake check in time. */
-    fun scheduleWakeRing() = scheduleAt(WAKE_ID, System.currentTimeMillis() + WAKE_CONFIRM_MS, context.getString(R.string.label_wake_ring))
+    fun scheduleWakeRing() = scheduleAt(WAKE_ID, WallClock.now() + WAKE_CONFIRM_MS, context.getString(R.string.label_wake_ring))
 
     fun confirmAwake() {
         cancelWakeCheck()
@@ -157,53 +178,6 @@ class AlarmScheduler(private val context: Context) {
         prefs.edit().apply { listOf(AT, LABEL, SOUND, SNZ, DAYS, HM).forEach { remove("$it$id") } }.apply()
     }
 
-    /** Any alarm we set that came due and never rang gets one "you missed it" notification. */
-    private fun reportMissed(cause: String?) {
-        val p = prefs
-        val now = System.currentTimeMillis()
-        val rebooted = bootCount != p.getInt(BOOT_COUNT, -1)
-        // A2: where the wall clock would be without any clock change since the last arming (same boot only).
-        val realNow = p.getLong(ARMED_AT, 0) + (android.os.SystemClock.elapsedRealtime() - p.getLong(ARMED_ELAPSED, Long.MAX_VALUE))
-        val clockMoved = (cause == "TIME_SET" || cause == "TIMEZONE_CHANGED") && !rebooted && p.contains(ARMED_ELAPSED)
-        p.all.keys.filter { it.startsWith(AT) }.forEach { key ->
-            val id = key.removePrefix(AT).toLongOrNull() ?: return@forEach
-            val at = p.getLong(key, 0)
-            if (now < at + BACKUP_DELAY_MS + 60_000 || RingLog.hasStarted(context, id, at)) return@forEach
-            // The clock jumped past it: by real time it isn't late, so it rings now (once, with the mission).
-            if (clockMoved && realNow < at + BACKUP_DELAY_MS + 60_000) return@forEach catchUp(id, at, cause!!)
-            val why = missedWhy(context, rebooted, cause, alarmsErasedFlag)
-            val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))
-            EventLog.add(context, "MISSED #$id at $time: $why")
-            RingStats.missed(context, id, at)
-            MissedNotice.show(context, id, time, p.getString("$LABEL$id", "").orEmpty(), why)
-            p.edit().remove(key).apply()
-        }
-    }
-    private var alarmsErasedFlag = false
-
-    /** A2: ring [id] (due at [at]) in a moment, on its own slot so re-arming its next time can't replace it. */
-    private fun catchUp(id: Long, at: Long, cause: String) {
-        val p = prefs
-        try {
-            alarmManager.setAlarmClock(
-                AlarmManager.AlarmClockInfo(System.currentTimeMillis() + CATCH_UP_IN_MS, showIntent(context)),
-                pending(
-                    context,
-                    id,
-                    AlarmReceiver.ACTION_CATCH_UP,
-                    at,
-                    p.getString("$LABEL$id", "").orEmpty(),
-                    sound = p.getString("$SOUND$id", null) ?: Sounds.DEFAULT.id,
-                    snooze = Snooze.parse(p.getString("$SNZ$id", null))
-                )!!
-            )
-            val time = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(at))
-            EventLog.add(context, "clock moved past #$id (due $time, $cause): ringing it now")
-        } catch (e: SecurityException) {
-            EventLog.add(context, "FAILED to ring #$id after the clock moved: $e")
-        }
-    }
-
     /** [detectKill] is false after an app update, which may drop alarms legitimately. */
     suspend fun rescheduleAll(detectKill: Boolean = true, cause: String? = null) = RESCHEDULE.withLock { rescheduleLocked(detectKill, cause) }
 
@@ -212,28 +186,37 @@ class AlarmScheduler(private val context: Context) {
     private suspend fun rescheduleLocked(detectKill: Boolean, cause: String?) {
         UnsolvedRing.resume(context, cause ?: "app start") // H2: a ring cut off by a reboot or force-stop
         if (!DeviceStorage.isUnlocked(context)) return rearmFromSnapshot()
-        applyPendingDisables()
+        val db = loadAlarms()
         // Alarms gone without a reboot since we set them = the phone force-stopped Sunrex,
         // unless Android stopped our private space / profile (CORE-27: no force-closed banner then).
-        val erased = detectKill && alarmsErased() && bootCount == prefs.getInt(BOOT_COUNT, -1)
+        val erased = detectKill && alarmsErased(db) && bootCount == prefs.getInt(BOOT_COUNT, -1)
         val spaceLocked = erased && SpaceLock.detect(context, prefs.getLong(ARMED_AT, 0))
-        alarmsErasedFlag = erased && !spaceLocked
+        val alarmsErasedFlag = erased && !spaceLocked
         if (spaceLocked) EventLog.add(context, "exit: space locked")
-        reportMissed(cause)
+        MissedCheck(context, rebooted = bootCount != prefs.getInt(BOOT_COUNT, -1), erased = alarmsErasedFlag).run(cause)
         if (alarmsErasedFlag) {
             EventLog.add(context, "alarms were ERASED without a reboot: the phone force-stopped Sunrex")
-            prefs.edit().putBoolean(KILLED, true).putLong(KILLED_AT, System.currentTimeMillis()).apply()
+            prefs.edit().putBoolean(KILLED, true).putLong(KILLED_AT, WallClock.now()).apply()
         }
         // A1: every saved ring first (snoozes, "Still up?", test alarm), then the database's own alarms on top.
         rearmSaved(rememberBoot = true)
         rearmWakeCheck(rememberBoot = true)
-        pendingTest(context).takeIf { it > System.currentTimeMillis() }?.let { scheduleAt(TEST_ID, it, context.getString(R.string.label_test)) }
-        val alarms = AppDatabase.get(context).alarmDao().getAll()
+        pendingTest(context).takeIf { it > WallClock.now() }?.let { scheduleAt(TEST_ID, it, context.getString(R.string.label_test)) }
+        val alarms = db ?: return rearmNextFromSnapshot()
         val known = alarms.map { it.id }.toSet()
         prefs.all.keys.filter { it.startsWith(AT) }.mapNotNull { it.removePrefix(AT).toLongOrNull() }
             .filter { it > 0 && it !in known }.forEach { cancel(it) } // a deleted alarm's leftover entry
         alarms.forEach { schedule(it) }
         StandbyService.update(context)
+    }
+
+    /** L1: a full disk or broken database must not stop the re-arm: the saved rings don't need it (null then). */
+    private suspend fun loadAlarms(): List<Alarm>? = try {
+        applyPendingDisables()
+        AppDatabase.get(context).alarmDao().getAll()
+    } catch (e: Exception) {
+        EventLog.add(context, "database unavailable while re-arming ($e): re-arming saved rings only")
+        null
     }
 
     private fun scheduleAt(id: Long, at: Long, label: String, sound: String = Sounds.DEFAULT.id, snooze: Snooze = Snooze.NONE, rememberBoot: Boolean = true) {
@@ -269,7 +252,7 @@ class AlarmScheduler(private val context: Context) {
     }
 
     /** Which boot (and when, on both clocks) our alarms were last armed: force-stop, reboot and clock-jump checks. */
-    private fun rememberArmed() = prefs.edit().putInt(BOOT_COUNT, bootCount).putLong(ARMED_AT, System.currentTimeMillis())
+    private fun rememberArmed() = prefs.edit().putInt(BOOT_COUNT, bootCount).putLong(ARMED_AT, WallClock.now())
         .putLong(ARMED_ELAPSED, android.os.SystemClock.elapsedRealtime()).apply()
 
     private val prefs get() = DeviceStorage.prefs(context, PREFS) // readable before first unlock
@@ -281,9 +264,9 @@ class AlarmScheduler(private val context: Context) {
     fun clearKilled() = prefs.edit().putBoolean(KILLED, false).apply()
 
     /** Force-stop deletes all of an app's alarms; a missing alarm proves it happened. */
-    private suspend fun alarmsErased(): Boolean {
-        val ids = AppDatabase.get(context).alarmDao().getAll().filter { it.enabled }.map { it.id } +
-            listOfNotNull(TEST_ID.takeIf { pendingTest(context) > System.currentTimeMillis() })
+    private fun alarmsErased(db: List<Alarm>?): Boolean {
+        val ids = db.orEmpty().filter { it.enabled }.map { it.id } +
+            listOfNotNull(TEST_ID.takeIf { pendingTest(context) > WallClock.now() })
         return ids.any { pending(context, it, AlarmReceiver.ACTION_RING, 0, "", PendingIntent.FLAG_NO_CREATE) == null } ||
             alarmClockGone()
     }
@@ -294,7 +277,7 @@ class AlarmScheduler(private val context: Context) {
      * alarm is earlier than that (or there is none), ours is gone. Another app's earlier alarm hides nothing of ours.
      */
     private fun alarmClockGone(): Boolean {
-        val now = System.currentTimeMillis()
+        val now = WallClock.now()
         val ours = prefs.all.filterKeys { it.startsWith(AT) || it == WAKE_CHECK_AT }.values.mapNotNull { it as? Long }
             .filter { it > now + CLOCK_SLACK_MS }.minOrNull() ?: return false
         val next = alarmManager.nextAlarmClock ?: return true
@@ -304,7 +287,7 @@ class AlarmScheduler(private val context: Context) {
     companion object {
         private val RESCHEDULE = Mutex()
 
-        private fun pending(
+        internal fun pending(
             context: Context,
             id: Long,
             action: String,
@@ -312,7 +295,8 @@ class AlarmScheduler(private val context: Context) {
             label: String,
             extraFlags: Int = 0,
             sound: String = "",
-            snooze: Snooze = Snooze.NONE
+            snooze: Snooze = Snooze.NONE,
+            countFrom: Long = 0
         ): PendingIntent? {
             val intent = Intent(context, AlarmReceiver::class.java)
                 .setAction(action)
@@ -321,6 +305,7 @@ class AlarmScheduler(private val context: Context) {
                 .putExtra(EXTRA_LABEL, label)
                 .putExtra(EXTRA_SOUND, sound)
                 .also { snooze.putInto(it) }
+                .also { if (countFrom > 0) it.putExtra(EXTRA_COUNT_FROM, countFrom) }
             // ACTION_CATCH_UP shares ACTION_RING's code: a different action keeps it a separate PendingIntent.
             val code = (id * 2 + if (action == AlarmReceiver.ACTION_BACKUP) 1 else 0).toInt()
             return PendingIntent.getBroadcast(
@@ -338,7 +323,7 @@ class AlarmScheduler(private val context: Context) {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        private fun showIntent(c: Context) = PendingIntent.getActivity(
+        internal fun showIntent(c: Context) = PendingIntent.getActivity(
             c,
             0,
             Intent(c, MainActivity::class.java),
@@ -346,7 +331,7 @@ class AlarmScheduler(private val context: Context) {
         )
 
         /** Why an alarm that came due never rang, for the missed notice. */
-        private fun missedWhy(c: Context, rebooted: Boolean, cause: String?, erased: Boolean) = c.getString(
+        internal fun missedWhy(c: Context, rebooted: Boolean, cause: String?, erased: Boolean) = c.getString(
             when {
                 rebooted -> R.string.why_rebooted
                 cause == "TIME_SET" || cause == "TIMEZONE_CHANGED" -> R.string.why_clock
@@ -359,7 +344,7 @@ class AlarmScheduler(private val context: Context) {
         fun snoozeId(alarmId: Long) = SNOOZE_ID_BASE - alarmId
 
         /** Next ring time, passing over the one ring the user chose to skip (repeating alarms only). */
-        fun nextRing(hour: Int, minute: Int, days: Int, skipAt: Long, now: ZonedDateTime = ZonedDateTime.now()): Long {
+        fun nextRing(hour: Int, minute: Int, days: Int, skipAt: Long, now: ZonedDateTime = WallClock.zoned()): Long {
             val t = nextTrigger(hour, minute, days, now)
             if (days == 0 || t != skipAt) return t
             return nextTrigger(hour, minute, days, java.time.Instant.ofEpochMilli(t).atZone(now.zone))
@@ -368,18 +353,18 @@ class AlarmScheduler(private val context: Context) {
         private const val WAKE_CHECK_CODE = -1000
         const val WAKE_CHECK_DELAY_MS = 3 * 60_000L
         const val WAKE_CONFIRM_MS = 60_000L
-        private const val PREFS = "scheduler"
+        internal const val PREFS = "scheduler"
         private const val TEST_AT = "test_at"
-        private const val BOOT_COUNT = "boot_count"
-        private const val ARMED_AT = "armed_at" // CORE-27: exit reasons after this belong to the armed alarms
-        private const val ARMED_ELAPSED = "armed_elapsed" // A2: the monotonic clock at ARMED_AT (same boot)
+        internal const val BOOT_COUNT = "boot_count"
+        internal const val ARMED_AT = "armed_at" // CORE-27: exit reasons after this belong to the armed alarms
+        internal const val CATCH_UP_IN_MS = 1_500L
+        internal const val ARMED_ELAPSED = "armed_elapsed" // A2: the monotonic clock at ARMED_AT (same boot)
         private const val WAKE_CHECK_AT = "wake_check_at"
-        private const val CATCH_UP_IN_MS = 1_500L
-        private const val AT = "at_"
+        internal const val AT = "at_"
         private const val CLOCK_SLACK_MS = 5_000L // an alarm this close may be firing right now
-        private const val LABEL = "label_"
-        private const val SOUND = "sound_"
-        private const val SNZ = "snz_"
+        internal const val LABEL = "label_"
+        internal const val SOUND = "sound_"
+        internal const val SNZ = "snz_"
         private const val DAYS = "days_"
         private const val HM = "hm_"
         private const val DISABLE = "disable_"
@@ -393,8 +378,11 @@ class AlarmScheduler(private val context: Context) {
         const val EXTRA_LABEL = "label"
         const val EXTRA_SOUND = "sound"
 
+        /** L1: where the 3 h ring limit counts from, when not the alarm time (a catch-up after the clock jumped). */
+        const val EXTRA_COUNT_FROM = "count_from"
+
         /** Next time strictly after [now] that matches hour:minute and the day mask (0 = any day). */
-        fun nextTrigger(hour: Int, minute: Int, days: Int, now: ZonedDateTime = ZonedDateTime.now()): Long {
+        fun nextTrigger(hour: Int, minute: Int, days: Int, now: ZonedDateTime = WallClock.zoned()): Long {
             for (offset in 0..7L) {
                 val date = now.toLocalDate().plusDays(offset)
                 val candidate = date.atTime(hour, minute).atZone(now.zone)

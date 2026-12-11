@@ -46,6 +46,7 @@ import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.EventLog
 import com.runes.sunrex.alarm.LongRing
 import com.runes.sunrex.alarm.MissionProgress
+import com.runes.sunrex.alarm.RingActions
 import com.runes.sunrex.alarm.RingLog
 import com.runes.sunrex.alarm.RingService
 import com.runes.sunrex.alarm.RingState
@@ -222,26 +223,13 @@ class RingActivity : ComponentActivity() {
     }
 
     private fun onSnoozed(label: String) {
-        EventLog.add(this, "snooze sum solved")
-        RingState.dismissing = true
-        getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
-        AlarmScheduler(this).scheduleSnooze(RingState.snooze, label, RingState.sound)
-        if (RingState.ringing.value) RingService.stop(this)
+        RingActions.snoozed(this, label)
         finish()
     }
 
+    // Another alarm waiting: stay on screen, the mission resets for it.
     private fun onSolved() {
-        EventLog.add(this, "mission solved")
-        RingState.dismissing = true
-        getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)
-        if (RingState.queued > 0) {
-            // Another alarm is waiting: stay on screen, the mission resets for it.
-            RingService.stop(this)
-        } else {
-            if (RingState.ringing.value) RingService.stop(this)
-            AlarmScheduler(this).scheduleWakeCheck()
-            finish()
-        }
+        if (!RingActions.solved(this)) finish()
     }
 
     @Composable
@@ -261,8 +249,7 @@ class RingActivity : ComponentActivity() {
                     Spacer(Modifier.height(48.dp))
                     Button(
                         onClick = {
-                            AlarmScheduler(this@RingActivity).confirmAwake()
-                            getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.WAKE_ID_NOTIFICATION)
+                            RingActions.confirmedAwake(this@RingActivity)
                             finish()
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)

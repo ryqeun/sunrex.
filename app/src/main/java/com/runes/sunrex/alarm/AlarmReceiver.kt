@@ -30,7 +30,7 @@ class AlarmReceiver : BroadcastReceiver() {
         }.start()
     }
 
-    private fun handle(context: Context, intent: Intent) {
+    internal fun handle(context: Context, intent: Intent) {
         if (intent.action == ACTION_WAKE_CHECK) return wakeCheck(context)
         val id = intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0)
         val at = intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0)
@@ -41,7 +41,7 @@ class AlarmReceiver : BroadcastReceiver() {
         } catch (_: Exception) {
             false
         }
-        val late = (System.currentTimeMillis() - at) / 1000
+        val late = (WallClock.now() - at) / 1000
         EventLog.add(context, "${intent.action?.substringAfterLast('.')} fired #$id, ${late}s after its time (already ringing: $started)")
         // Backup (and a clock-change catch-up) only rings if the first ring never started.
         if ((intent.action == ACTION_BACKUP || intent.action == ACTION_CATCH_UP) && started) return
@@ -124,6 +124,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 .build()
         )
         EventLog.add(context, "wake check shown")
+        RingTrace.note(RingTrace.Kind.WAKE_CHECK_SHOWN, AlarmScheduler.WAKE_ID, 0)
     }
 
     companion object {

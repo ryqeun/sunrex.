@@ -97,6 +97,9 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.timeout.set(Duration.ofMinutes(10)) // a hung test fails fast instead of eating CI minutes
+            // L1: ring lifecycle property test size and first seed (CI sets 20 000 sequences).
+            System.getenv("LIFECYCLE_SEQUENCES")?.let { v -> it.systemProperty("lifecycle.sequences", v) }
+            System.getenv("LIFECYCLE_SEED")?.let { v -> it.systemProperty("lifecycle.seed", v) }
             it.testLogging {
                 events("passed", "failed")
                 exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

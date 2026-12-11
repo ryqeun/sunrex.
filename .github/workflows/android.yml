@@ -122,3 +122,34 @@ jobs:
           gh release create latest sunrex.apk "${extra[@]}" --target "$GITHUB_SHA" --prerelease \
             --title "Sunrex (latest main)" \
             --notes "Built from $GITHUB_SHA. Tap sunrex.apk to install (alarms kept)."
+
+  # L1: the ring lifecycle property test at full size: 8 shards x 2 500 = 20 000 seeded sequences per run, new
+  # seeds every run (a failure prints its seed and shortest steps; replay it with LIFECYCLE_SEED / _SEQUENCES=1).
+  lifecycle:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          validate-wrappers: true
+          cache-read-only: true
+      - name: Ring lifecycle property test (2 500 sequences)
+        run: |
+          export LIFECYCLE_SEQUENCES=2500
+          export LIFECYCLE_SEED=$(( GITHUB_RUN_NUMBER * 20000 + ${{ matrix.shard }} * 2500 + 1 ))
+          echo "seeds $LIFECYCLE_SEED .. $(( LIFECYCLE_SEED + LIFECYCLE_SEQUENCES - 1 ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          ./gradlew testDebugUnitTest --tests '*RingLifecyclePropertyTest' --stacktrace
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "lifecycle-${{ matrix.shard }}", path: app/build/test-results/testDebugUnitTest/, if-no-files-found: ignore }

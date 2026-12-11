@@ -29,25 +29,29 @@ class RescheduleReceiver : BroadcastReceiver() {
         val result = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                // Exported only so the system can deliver these; anything else (e.g. another app poking us) is ignored.
-                if (intent.action !in SYSTEM_ACTIONS) return@launch EventLog.add(context, "ignored unexpected broadcast: ${intent.action}")
-                if (intent.action == Intent.ACTION_LOCALE_CHANGED) {
-                    // Notification texts and channel names are localized: show them in the new language.
-                    EventLog.add(context, "language changed: refreshing notifications")
-                    RingService.ensureChannel(context)
-                    return@launch StandbyService.update(context)
-                }
-                EventLog.add(context, "reschedule after ${intent.action?.substringAfterLast('.')}")
-                AlarmScheduler(context).rescheduleAll(
-                    // An update or a revoked-then-granted exact-alarm permission drops alarms legitimately.
-                    detectKill = intent.action != Intent.ACTION_MY_PACKAGE_REPLACED && intent.action != EXACT_ALARM_GRANTED,
-                    cause = intent.action?.substringAfterLast('.')
-                )
+                handle(context, intent)
             } catch (e: Exception) {
                 EventLog.add(context, "reschedule after ${intent.action} FAILED: $e") // never crash the process here
             } finally {
                 result.finish()
             }
         }
+    }
+
+    internal suspend fun handle(context: Context, intent: Intent) {
+        // Exported only so the system can deliver these; anything else (e.g. another app poking us) is ignored.
+        if (intent.action !in SYSTEM_ACTIONS) return EventLog.add(context, "ignored unexpected broadcast: ${intent.action}")
+        if (intent.action == Intent.ACTION_LOCALE_CHANGED) {
+            // Notification texts and channel names are localized: show them in the new language.
+            EventLog.add(context, "language changed: refreshing notifications")
+            RingService.ensureChannel(context)
+            return StandbyService.update(context)
+        }
+        EventLog.add(context, "reschedule after ${intent.action?.substringAfterLast('.')}")
+        AlarmScheduler(context).rescheduleAll(
+            // An update or a revoked-then-granted exact-alarm permission drops alarms legitimately.
+            detectKill = intent.action != Intent.ACTION_MY_PACKAGE_REPLACED && intent.action != EXACT_ALARM_GRANTED,
+            cause = intent.action?.substringAfterLast('.')
+        )
     }
 }

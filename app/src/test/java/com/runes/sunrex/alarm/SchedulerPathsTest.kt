@@ -88,8 +88,7 @@ class SchedulerPathsTest {
         assertFalse(prefs.contains("at_${AlarmScheduler.snoozeId(5)}"))
     }
 
-    private fun handle(c: Context, i: Intent) = AlarmReceiver::class.java.getDeclaredMethod("handle", Context::class.java, Intent::class.java)
-        .apply { isAccessible = true }.invoke(AlarmReceiver(), c, i)
+    private fun handle(c: Context, i: Intent) = AlarmReceiver().handle(c, i)
 
     private fun ring(action: String, id: Long, at: Long) = Intent(action).putExtra(AlarmScheduler.EXTRA_ID, id)
         .putExtra(AlarmScheduler.EXTRA_TRIGGER_AT, at).putExtra(AlarmScheduler.EXTRA_LABEL, "work")
