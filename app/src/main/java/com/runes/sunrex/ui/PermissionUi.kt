@@ -51,6 +51,7 @@ fun bannerSpec(item: Item): BannerSpec = when (item) {
     Item.EXACT -> BannerSpec(R.string.banner_exact, R.string.allow)
     Item.MAKER_LOCK -> BannerSpec(R.string.banner_maker_lock, R.string.fix)
     Item.MAKER_POPUPS -> BannerSpec(R.string.banner_maker_popups, R.string.fix)
+    Item.RECENTS_LOCK -> BannerSpec(R.string.banner_recents, R.string.setup_recents_done)
     Item.BRAND_GUIDE -> BannerSpec(R.string.banner_setup, R.string.set_up)
     Item.BACKGROUND -> BannerSpec(R.string.banner_restricted, R.string.fix)
     Item.SCREEN -> BannerSpec(R.string.banner_screen_blocked, R.string.fix)
@@ -74,6 +75,8 @@ fun stepSpec(item: Item): StepSpec = when (item) {
     Item.MAKER_LOCK -> StepSpec(R.string.setup_maker_lock_title, R.string.check_maker_lock_why, R.string.open_setting)
 
     Item.MAKER_POPUPS -> StepSpec(R.string.setup_maker_popups_title, R.string.check_maker_lock_why, R.string.open_setting)
+
+    Item.RECENTS_LOCK -> StepSpec(R.string.setup_recents_title, R.string.guide_lock_recents, R.string.setup_recents_done)
 
     // The brand guide has its own card; these are only used if a non-step item is ever asked.
     else -> StepSpec(R.string.setup_test_title, R.string.guide_body, R.string.open_setting)

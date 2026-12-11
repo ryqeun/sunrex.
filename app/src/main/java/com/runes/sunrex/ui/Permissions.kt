@@ -22,12 +22,22 @@ object Permissions {
     fun openFor(c: Context, item: PermissionState.Item) {
         when (item) {
             PermissionState.Item.NOTIFICATIONS -> openNotificationSetting(c)
+
             PermissionState.Item.FULL_SCREEN -> openFullScreenSetting(c)
+
             PermissionState.Item.OVERLAY -> openOverlaySetting(c)
+
             PermissionState.Item.BATTERY -> openBatterySetting(c)
+
             PermissionState.Item.EXACT -> openExactAlarmSetting(c)
+
             PermissionState.Item.MAKER_LOCK, PermissionState.Item.MAKER_POPUPS -> openAppPermissions(c)
+
             PermissionState.Item.BACKGROUND -> openAppInfo(c)
+
+            PermissionState.Item.RECENTS_LOCK -> Unit
+
+            // no settings page: done in recent apps, confirmed by the user
             PermissionState.Item.BRAND_GUIDE, PermissionState.Item.SCREEN, PermissionState.Item.NOT_KILLED -> openAutostartSetting(c)
         }
     }

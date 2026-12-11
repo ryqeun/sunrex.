@@ -412,12 +412,23 @@ ringing_with_sound() { ringing && sound_on; }
 vol_is() { local v; v=$(alarm_vol); log "  alarm volume $v (want $1)"; [ "$v" = "$1" ]; }
 vol_down() { for _ in 1 2 3 4 5 6 7; do adb shell input keyevent KEYCODE_VOLUME_DOWN; done; sleep 1; }
 missed_posted() { adb shell dumpsys notification --noredact | grep "pkg=$P" -A3 | grep -q 'channel=missed'; }
+# A3: tasks Android would show in recent apps ("Visible recent tasks" in dumpsys, API 29+). Exit 2 when the dump has no
+# such list (older API): then nothing can be said either way.
+visible_recents() { local d; d=$(adb shell dumpsys activity recents | tr -d '\r'); grep -q 'Visible recent tasks' <<< "$d" || return 2; sed -n '/Visible recent tasks/,$p' <<< "$d"; }
+main_in_recents() { local v; v=$(visible_recents) || return 2; grep -q "$P/$C.MainActivity\|$P/.MainActivity" <<< "$v"; }
+main_not_in_recents() { main_in_recents; [ $? = 1 ]; }
 scenario_escape() { # CORE-32: escape routes + force-stop that only unit tests or the H1 audit covered (RELIABILITY 5, 44, 45, H1)
   log "== CORE-32: Back / volume keys / Home / Recents / clock jump while ringing; force-stop erases armed alarms =="
   open_app; hook CLEAR; home
+  visible_recents >/dev/null && check "escape: main screen in recent apps before the ring" main_in_recents
   hook ADD --ei hour 10 --ei minute 0 --es label escape; set_clock 0959 40; screen_off
   check "escape: rings" wait_for 60 ringing || { ring_diag; hook CLEAR; return; }
   check "escape: mission screen on top" wait_for 20 ring_screen_top
+  if visible_recents >/dev/null; then # A3: no Sunrex task to swipe away while ringing (Vivo force-stops on a swipe)
+    check "escape: main screen not in recent apps while ringing" main_not_in_recents
+  else
+    note "escape: recent apps list readable (API $API)" false || true
+  fi
   screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 2
   wait_for 10 ring_screen_top
   adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
@@ -460,6 +471,7 @@ scenario_escape() { # CORE-32: escape routes + force-stop that only unit tests o
   adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; sleep 2
   check "escape: mission solved" solve_rest
   check "escape: quiet after mission" wait_for 10 quiet
+  visible_recents >/dev/null && check "escape: main screen back in recent apps after the ring" wait_for 10 main_in_recents
   hook CLEAR # also drops the "Still up?" check
   # Row 5: a force-stop erases armed alarms; the next app start re-arms them, warns, and reports the one that came due.
   hook ADD --ei inMinutes 1 --es label stopped; hook ADD --ei hour 4 --ei minute 0 --es label later; home
@@ -774,6 +786,87 @@ scenario_resume() { # H2: an unsolved ring cut off by force-stop, then by a rebo
   hook CLEAR
 }
 
+# A1: pending one-off rings (a snooze, the "Still up?" check) are saved like alarms and come back after Android erased
+# them: force-stop -> app start, and reboot. Then they still fire.
+pending_has() { local d; d=$(adb shell dumpsys alarm | python3 .github/e2e/pending_alarms.py) || return 2; grep -q "com.runes.sunrex.$1" <<< "$d"; }
+not_pending() { pending_has "$1"; [ $? = 1 ]; }
+snooze_at() { adb shell cat /data/user_de/0/$P/shared_prefs/scheduler.xml 2>/dev/null | grep -oE 'name="at_-1000900" value="[0-9]+"' | grep -oE '[0-9]{10,}'; }
+scenario_rearm() {
+  log "== A1: pending snooze + Still up? check re-armed after force-stop (app start) and after reboot =="
+  open_app; hook CLEAR
+  hook SNOOZE --ei minutes 12 --es label rearmsnz
+  hook WAKE_CHECK
+  home
+  check "rearm: snooze armed" pending_has RING
+  check "rearm: Still up? check armed" pending_has WAKE_CHECK
+  local at; at=$(snooze_at); log "  snooze due at ${at:-none}"
+  adb shell am force-stop $P; sleep 3
+  check "rearm: force-stop erased the snooze (Android)" not_pending RING
+  check "rearm: force-stop erased the Still up? check (Android)" not_pending WAKE_CHECK
+  open_app
+  check "rearm: snooze re-armed on app start" wait_for 20 pending_has RING
+  check "rearm: Still up? check re-armed on app start" wait_for 20 pending_has WAKE_CHECK
+  check "rearm: snooze keeps its time" sh -c "[ '$(snooze_at)' = '$at' ]"
+  home
+  reboot_dev; boot_wait
+  check "rearm: snooze re-armed after reboot" wait_for 120 pending_has RING
+  check "rearm: Still up? check re-armed after reboot" wait_for 60 pending_has WAKE_CHECK
+  check "rearm: snooze keeps its time after reboot" sh -c "[ '$(snooze_at)' = '$at' ]"
+  screen_off; clock_plus 200
+  check "rearm: Still up? shown after the restarts" wait_for 40 has_text "Still up?"
+  check "rearm: confirmed awake" tap_text "I'm up"
+  screen_off
+  if [ -n "$at" ]; then # to 20 s before the snooze
+    adb shell "date -u $(python3 -c 'import sys,datetime as d; print(d.datetime.fromtimestamp(int(sys.argv[1]) / 1000 - 20, d.timezone.utc).strftime("%m%d%H%M%Y.%S"))' "$at")" >/dev/null; sleep 2
+  fi
+  check "rearm: snooze rings after the restarts" wait_for 90 ringing
+  check "rearm: snooze sound on" wait_for 10 sound_on
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; wait_for 20 ring_screen_top || open_app
+  check "rearm: snooze label on the mission" wait_for 10 has_text "rearmsnz"
+  check "rearm: mission solved" solve_rest
+  check "rearm: quiet after mission" wait_for 10 quiet
+  hook CLEAR
+  adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # real time again
+}
+
+# A4 (issue #9): alarms waiting behind a ring are saved, so a process death mid-ring (kill -9, a crash) can't drop them.
+queue_round() { # queue_round kill|crash
+  local k=$1 q0 r0
+  hook CLEAR
+  hook ADD --ei inMinutes 1 --es label "qfirst$k"; hook ADD --ei inMinutes 2 --es label "qsecond$k"
+  home; screen_off
+  q0=$(evlog | grep -c 'queued #'); r0=$(evlog | grep -c 'alarm(s) waiting in line')
+  check "queue $k: first alarm rings" wait_for 150 ringing
+  queued_more() { [ "$(evlog | grep -c 'queued #')" -gt "$q0" ]; }
+  check "queue $k: second alarm waits in line" wait_for 100 queued_more
+  if [ "$k" = kill ]; then
+    adb shell "kill -9 \$(pidof $P)"; sleep 2
+  else
+    screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; wait_for 20 ring_screen_top
+    hook CRASH_MAIN; sleep 3
+    check "queue crash: crash logged" evlog_has "e2e: injected crash on the main thread"
+  fi
+  check "queue $k: first alarm back after the process died" wait_for 90 sound_on
+  restored_more() { [ "$(evlog | grep -c 'alarm(s) waiting in line')" -gt "$r0" ]; }
+  check "queue $k: line restored in the new process" wait_for 30 restored_more
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+  wait_for 30 ring_screen_top || open_app
+  adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; sleep 2
+  check "queue $k: first mission solved" solve_rest
+  check "queue $k: second alarm rings next" wait_for 20 ringing
+  check "queue $k: second alarm's mission shown" wait_for 30 has_text "qsecond$k"
+  check "queue $k: second mission solved" solve_rest
+  check "queue $k: quiet after both" wait_for 10 quiet
+  check "queue $k: second not reported missed" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | tail -60 | grep -q 'MISSED'"
+}
+scenario_queue() {
+  log "== A4: a queued alarm survives kill -9 and a crash mid-ring =="
+  open_app
+  queue_round kill
+  queue_round crash
+  hook CLEAR
+}
+
 scenario_idle() { # I4, manual only: standby cost with alarms armed and no ring, IDLE_MIN minutes (default 30)
   local mins=${IDLE_MIN:-30}
   log "== I4: idle cost over $mins min (3 alarms armed, standby notification, screen off, unplugged, Doze) =="
@@ -925,6 +1018,29 @@ scenario_tz() { # CORE-17: DST gap/overlap, travel across zones (incl. +5:45 and
   check "tz: sound still on" sound_on
   check "tz: no ring end logged" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | tail -20 | grep -q 'ring ended unsolved'"
   screen_on; check "tz: solved after the zone change" solve 3; check "tz: quiet" wait_for 10 quiet
+  hook CLEAR
+  # A2: the clock moved forward past an armed alarm, then past a pending snooze: each rings at once (once, with the
+  # mission) and is not reported missed.
+  set_utc 2027-06-02T00:00:00
+  local m0; m0=$(evlog | grep -c 'MISSED #')
+  hook ADD --ei inMinutes 3 --es label jumped; home; screen_off
+  clock_plus 900
+  check "tz: clock moved past an armed alarm -> rings" wait_for 60 ringing
+  check "tz: clock jump -> sound on" wait_for 10 sound_on
+  note "tz: clock jump logged as the cause" evlog_has "clock moved past #"
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; wait_for 20 ring_screen_top || open_app
+  check "tz: clock jump -> mission shown" wait_for 10 has_text "jumped"
+  check "tz: clock jump -> solved" solve_rest; check "tz: clock jump -> quiet" wait_for 10 quiet
+  check "tz: clock jump -> rang once" quiet_for 70
+  hook CLEAR
+  hook SNOOZE --ei minutes 5 --es label jumpsnz; home; screen_off
+  clock_plus 900
+  check "tz: clock moved past a pending snooze -> rings" wait_for 60 ringing
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; wait_for 20 ring_screen_top || open_app
+  check "tz: snooze after the jump -> mission shown" wait_for 10 has_text "jumpsnz"
+  check "tz: snooze after the jump -> solved" solve_rest; check "tz: snooze after the jump -> quiet" wait_for 10 quiet
+  check "tz: snooze after the jump -> rang once" quiet_for 70
+  check "tz: clock jumps -> nothing reported missed" sh -c "[ \$((\$(adb shell cat /data/user_de/0/$P/files/events.log | grep -c 'MISSED #') - $m0)) = 0 ]"
   hook CLEAR
   set_tz "${orig:-UTC}"; adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null
 }
@@ -1278,6 +1394,8 @@ want escape && scenario_escape
 want fuzz && scenario_fuzz
 want backup && scenario_backup
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
+want rearm && scenario_rearm
+want queue && scenario_queue
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
 [[ " ${SCENARIOS:-} " == *" restrict "* ]] && scenario_restrict # CORE-34: ~8 min (> 5, so not in "all"): nightly + weekly

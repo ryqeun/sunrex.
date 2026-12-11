@@ -29,6 +29,7 @@ object PermissionState {
         EXACT("exact alarms"),
         MAKER_LOCK("maker: show on lock screen"),
         MAKER_POPUPS("maker: background pop-ups"),
+        RECENTS_LOCK("locked in recent apps (user confirmed)"),
         BRAND_GUIDE("brand battery steps (user confirmed)"),
         BACKGROUND("not in restricted battery mode", step = false),
         SCREEN("last ring screen was seen", step = false),
@@ -53,6 +54,13 @@ object PermissionState {
         "tecno", "infinix", "itel", "huawei", "honor"
     )
 
+    /**
+     * A3: brands where clearing recent apps can force-stop an app unless it is locked there (Samsung has no such
+     * lock and isn't known to). Can't be read from the phone: the user's "I locked it" is the state, until a later
+     * force-stop shows it no longer holds (then it is asked again).
+     */
+    val RECENTS_LOCK_BRANDS = GUIDED_BRANDS - "samsung"
+
     /** One reader per item; swapped in unit tests. Each must never throw. */
     internal var readers: Map<Item, (Context) -> Status> = realReaders()
 
@@ -74,6 +82,7 @@ object PermissionState {
         Item.EXACT to ::exact,
         Item.MAKER_LOCK to { c -> maker(OemPermissions.check(c, brand()).lockScreen, brand()) },
         Item.MAKER_POPUPS to { c -> maker(OemPermissions.check(c, brand()).backgroundPopups, brand()) },
+        Item.RECENTS_LOCK to { c -> if (brand() in RECENTS_LOCK_BRANDS) of(recentsLocked(c)) else Status.NOT_NEEDED },
         Item.BRAND_GUIDE to { c -> if (brand() in GUIDED_BRANDS) of(brandGuideDone(c)) else Status.NOT_NEEDED },
         Item.BACKGROUND to { c -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) Status.NOT_NEEDED else of(!EventLog.restricted(c)) },
         Item.SCREEN to { c -> of(!ScreenCheck.blocked(c)) },
@@ -108,6 +117,13 @@ object PermissionState {
     // The brand guide can't be read from the phone: the user's "I did these" is the state.
     private const val SETUP_PREFS = "setup"
     fun brandGuideDone(c: Context) = c.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE).getBoolean("done", false)
+    fun recentsLocked(c: Context): Boolean {
+        val at = c.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE).getLong(RECENTS_AT, 0)
+        return at > 0 && at > AlarmScheduler(c).killedAt
+    }
+    fun confirmRecentsLock(c: Context, now: Long = System.currentTimeMillis()) =
+        c.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE).edit().putLong(RECENTS_AT, now).apply()
+    private const val RECENTS_AT = "recents_locked_at"
     fun markBrandGuideDone(c: Context) = c.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE).edit().putBoolean("done", true).apply()
 
     /**

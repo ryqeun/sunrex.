@@ -36,6 +36,9 @@
     <string name="banner_battery">Battery optimization is still on for Sunrex. Set it to \"Unrestricted\".</string>
     <string name="banner_exact">Exact alarms are off: Sunrex can\'t ring on the minute.</string>
     <string name="banner_maker_lock">Your phone\'s \"Display on lock screen\" switch is off for Sunrex. The alarm would ring with its screen hidden.</string>
+    <string name="banner_recents">Lock Sunrex in recent apps, or clearing them can stop your alarms: open recent apps, press and hold Sunrex, tap Lock.</string>
+    <string name="setup_recents_title">Lock Sunrex in recent apps</string>
+    <string name="setup_recents_done">I locked it</string>
     <string name="banner_maker_popups">Your phone\'s \"Background pop-ups\" switch is off for Sunrex. The alarm would ring with its screen hidden.</string>
     <string name="setup_maker_lock_title">Show up on the lock screen</string>
     <string name="setup_maker_popups_title">Allow pop-ups from the background</string>

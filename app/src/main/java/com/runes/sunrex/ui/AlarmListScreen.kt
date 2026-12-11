@@ -145,6 +145,12 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
 
                         PermissionState.Item.SCREEN, PermissionState.Item.BRAND_GUIDE -> onOpenSettings()
 
+                        PermissionState.Item.RECENTS_LOCK -> {
+                            PermissionState.confirmRecentsLock(context)
+                            com.runes.sunrex.alarm.EventLog.add(context, "user confirmed Sunrex is locked in recent apps")
+                            perms = PermissionState.read(context)
+                        }
+
                         else -> Permissions.openFor(context, item)
                     }
                 }

@@ -28,6 +28,8 @@ class MainActivity : ComponentActivity() {
         // The view model's init is the app-open safety net (re-arm every alarm, resume a cut-off ring): create it now,
         // not when the alarm list first shows, so it also runs while the setup flow is on screen (PERMS-2, e2e H2).
         vm.alarms
+        // A3: a ring cut off by a process death left the main screen hidden from recent apps: list it again.
+        if (!com.runes.sunrex.alarm.RingState.ringing.value) com.runes.sunrex.alarm.RecentsGuard.show(this)
         setContent {
             SunrexTheme {
                 var settings by rememberSaveable { mutableStateOf(false) }

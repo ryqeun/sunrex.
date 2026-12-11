@@ -43,8 +43,8 @@ class AlarmReceiver : BroadcastReceiver() {
         }
         val late = (System.currentTimeMillis() - at) / 1000
         EventLog.add(context, "${intent.action?.substringAfterLast('.')} fired #$id, ${late}s after its time (already ringing: $started)")
-        // Backup only rings if the first ring never started.
-        if (intent.action == ACTION_BACKUP && started) return
+        // Backup (and a clock-change catch-up) only rings if the first ring never started.
+        if ((intent.action == ACTION_BACKUP || intent.action == ACTION_CATCH_UP) && started) return
         val extras = { i: Intent ->
             i.putExtras(intent) // id, time, label, sound and snooze info
         }
@@ -90,7 +90,10 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 
     private fun wakeCheck(context: Context) {
-        AlarmScheduler(context).scheduleWakeRing()
+        AlarmScheduler(context).run {
+            wakeCheckFired()
+            scheduleWakeRing()
+        }
         val open = PendingIntent.getActivity(
             context,
             4,
@@ -129,6 +132,9 @@ class AlarmReceiver : BroadcastReceiver() {
         const val WAKE_ID_NOTIFICATION = 4
         const val ACTION_RING = "com.runes.sunrex.RING"
         const val ACTION_BACKUP = "com.runes.sunrex.BACKUP"
+
+        /** A2: the clock was moved past this alarm before it rang: ring it now, unless it already started. */
+        const val ACTION_CATCH_UP = "com.runes.sunrex.CATCH_UP"
 
         /** The ring guard fired: the app died while ringing. Rings again whatever the ring log says. */
         const val ACTION_RESUME = "com.runes.sunrex.RESUME"

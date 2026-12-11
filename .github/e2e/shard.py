@@ -14,9 +14,9 @@ import math
 import sys
 
 # run.sh's "all" (upgrade is gated on "all" or being listed, so it is listed explicitly here)
-ALL = ["upgrade", "perms", "tz", "flow", "overlay", "two", "doze", "monkey", "screenoff", "escape", "fuzz", "backup", "resume", "reboot", "extras"]
+ALL = ["upgrade", "perms", "tz", "flow", "overlay", "two", "doze", "monkey", "screenoff", "escape", "fuzz", "backup", "rearm", "queue", "resume", "reboot", "extras"]
 WEIGHT = {"upgrade": 1.1, "perms": 1.4, "tz": 10.0, "flow": 2.8, "overlay": 0.9, "two": 3.7, "doze": 2.4,
-          "monkey": 6.7, "screenoff": 4.2, "escape": 3.5, "fuzz": 2.0, "backup": 2.5, "resume": 4.3, "reboot": 4.5, "extras": 2.7,
+          "monkey": 6.7, "screenoff": 4.2, "escape": 3.5, "fuzz": 2.0, "backup": 2.5, "rearm": 4.0, "queue": 9.0, "resume": 4.3, "reboot": 4.5, "extras": 2.7,
           "restrict": 7.8}  # CORE-34, run 47452734688 (not in "all": > 5 min)
 # Long manual/weekly scenarios: never share an emulator (each is its own measurement).
 SOLO = {"chaos", "soak", "longring", "idle", "user2", "instr", "memlimit", "faults"}
@@ -75,7 +75,7 @@ def self_test():
         s = x["scenarios"].split()
         assert sum(WEIGHT.get(n, 3) for n in s if n not in SOLO) <= 10.5 or len(s) == 1, x
         assert not (set(s) & SOLO) or len(s) == 1, x
-    assert len([x for x in out if x["api"] == 26]) == 6  # 50.2 min of "all" / 10 per shard (CORE-36 added fuzz)
+    assert len([x for x in out if x["api"] == 26]) == 7  # 65.7 min of "all" / 10 per shard (A1 rearm + A4 queue added)
     print("shard.py self-test OK:", len(out), "jobs")
 
 

@@ -108,6 +108,22 @@ class PermissionStateTest {
         assertEquals(Status.ALLOWED, read(Item.BRAND_GUIDE, "vivo"))
     }
 
+    /** A3: the recent-apps lock is asked on brands that force-stop on a swipe; asked again after a force-stop. */
+    @Test
+    fun recentsLockIsAskedAgainAfterAForceStop() {
+        assertEquals(Status.NOT_NEEDED, read(Item.RECENTS_LOCK, "google"))
+        assertEquals(Status.NOT_NEEDED, read(Item.RECENTS_LOCK, "samsung"))
+        assertEquals(Status.MISSING, read(Item.RECENTS_LOCK, "vivo"))
+        val t = System.currentTimeMillis()
+        PermissionState.confirmRecentsLock(c, t)
+        assertEquals(Status.ALLOWED, read(Item.RECENTS_LOCK, "vivo"))
+        assertEquals(Status.ALLOWED, read(Item.RECENTS_LOCK, "xiaomi"))
+        DeviceStorage.prefs(c, "scheduler").edit().putLong("killed_at", t + 1).commit() // a force-stop seen later
+        assertEquals(Status.MISSING, read(Item.RECENTS_LOCK, "vivo"))
+        PermissionState.confirmRecentsLock(c, t + 2)
+        assertEquals(Status.ALLOWED, read(Item.RECENTS_LOCK, "vivo"))
+    }
+
     @Test
     fun screenCheckAndForceStop() {
         assertEquals(Status.ALLOWED, read(Item.SCREEN))

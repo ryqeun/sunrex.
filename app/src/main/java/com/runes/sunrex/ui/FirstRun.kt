@@ -103,7 +103,11 @@ fun FirstRun(firstRun: Boolean = true, onTest: () -> Unit, onFinish: () -> Unit)
                 else -> {
                     val spec = stepSpec(current)
                     Ask(stringResource(spec.title), stringResource(spec.body), stringResource(spec.action), onSkip = { skip(current) }) {
-                        if (current == PermissionState.Item.NOTIFICATIONS) {
+                        if (current == PermissionState.Item.RECENTS_LOCK) {
+                            PermissionState.confirmRecentsLock(context)
+                            EventLog.add(context, "setup: user confirmed Sunrex is locked in recent apps")
+                            refresh()
+                        } else if (current == PermissionState.Item.NOTIFICATIONS) {
                             Permissions.fixNotifications(context) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
                         } else {
                             Permissions.openFor(context, current)

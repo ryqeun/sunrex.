@@ -54,6 +54,15 @@ class E2eHooks : BroadcastReceiver() {
                         EventLog.add(c, "e2e: added #$id at %02d:%02d days=${a.days}".format(hour, minute))
                     }
 
+                    // A1: a pending snooze (alarm id 900 by default) and a pending "Still up?" check, without a mission.
+                    "com.runes.sunrex.e2e.SNOOZE" -> scheduler.scheduleSnooze(
+                        com.runes.sunrex.alarm.Snooze(i.getLongExtra("id", SNOOZE_ALARM), 1, i.getIntExtra("minutes", 10), 0),
+                        i.getStringExtra("label") ?: "e2e snooze",
+                        com.runes.sunrex.alarm.Sounds.DEFAULT.id
+                    )
+
+                    "com.runes.sunrex.e2e.WAKE_CHECK" -> scheduler.scheduleWakeCheck()
+
                     "com.runes.sunrex.e2e.DUMP_HEAP" -> {
                         E2eLeaks.dumpHeap()
                     }
@@ -70,6 +79,7 @@ class E2eHooks : BroadcastReceiver() {
                             scheduler.cancel(AlarmScheduler.snoozeId(it.id))
                             dao.delete(it)
                         }
+                        scheduler.cancel(AlarmScheduler.snoozeId(SNOOZE_ALARM))
                         scheduler.cancel(AlarmScheduler.TEST_ID)
                         DeviceStorage.prefs(c, "scheduler").edit().remove("test_at").commit() // or a clock change re-arms it
                         scheduler.cancelWakeCheck()
@@ -120,5 +130,6 @@ private fun stopRinging(c: Context) {
     }
 }
 
+private const val SNOOZE_ALARM = 900L
 private const val STOP_TRIES = 5
 private const val STOP_WAIT_MS = 1_500L

@@ -49,7 +49,10 @@ class PermissionUiTest {
     fun stepsInOrderOfImportanceAndOnlyStepItems() {
         val all = state(*Item.entries.toTypedArray())
         assertEquals(
-            listOf(Item.NOTIFICATIONS, Item.FULL_SCREEN, Item.OVERLAY, Item.BATTERY, Item.EXACT, Item.MAKER_LOCK, Item.MAKER_POPUPS, Item.BRAND_GUIDE),
+            listOf(
+                Item.NOTIFICATIONS, Item.FULL_SCREEN, Item.OVERLAY, Item.BATTERY, Item.EXACT, Item.MAKER_LOCK, Item.MAKER_POPUPS,
+                Item.RECENTS_LOCK, Item.BRAND_GUIDE
+            ),
             SetupFlow.pending(all, emptySet())
         )
     }

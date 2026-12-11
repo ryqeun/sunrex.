@@ -66,6 +66,7 @@ class RingService : Service() {
                 return START_NOT_STICKY
             }
             EventLog.add(this, "next alarm in line: #${next.getLongExtra(AlarmScheduler.EXTRA_ID, 0)}")
+            UnsolvedRing.saveQueue(this, queue)
             stopSound()
             beginRing(next)
             bringBack("next alarm in line")
@@ -88,6 +89,7 @@ class RingService : Service() {
             // (Checked from the ring log: the redelivery flag isn't set on every Android version.)
             val redelivered = flags and START_FLAG_REDELIVERY != 0 || RingLog.hasStarted(this, id, at)
             if (redelivered) EventLog.add(this, "ring service restarted by Android after the app died: #$id again (flags $flags)")
+            if (queue.isEmpty()) UnsolvedRing.restoreInto(this, queue, intent) // A4: the line a dead process left
             beginRing(intent)
             // A restarted process has no screen and no alarm-start privileges: use every route at once.
             if (redelivered) bringBack("restarted after the app died")
@@ -114,6 +116,7 @@ class RingService : Service() {
 
             else -> {
                 queue.addLast(Intent(intent))
+                UnsolvedRing.saveQueue(this, queue) // A4: kept on disk, so a process death can't drop it
                 RingState.queued = queue.size
                 EventLog.add(this, "queued #$id: another alarm is ringing, it rings right after")
             }
@@ -170,6 +173,7 @@ class RingService : Service() {
         }.also { handler.postDelayed(it, ScreenCheck.TIMEOUT_MS) }
         if (!RingState.ringing.value) {
             RingState.ringing.value = true
+            RecentsGuard.hide(this) // A3: nothing of Sunrex to swipe away in recent apps while it rings
             acquire()
             handler.postDelayed(watchdog, WATCHDOG_MS)
         }
@@ -641,6 +645,7 @@ class RingService : Service() {
         }
         wakeLock?.let { if (it.isHeld) it.release() }
         RingState.ringing.value = false
+        RecentsGuard.show(this)
         super.onDestroy()
     }
 
