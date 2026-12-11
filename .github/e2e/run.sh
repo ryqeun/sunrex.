@@ -263,16 +263,42 @@ scenario_overlay() {
   hook CLEAR
 }
 
-monkey_clean() { ! grep -qE 'CRASH|NOT RESPONDING|Monkey aborted' "$1"; }
+# Clean = no Sunrex crash or ANR, and the last part ran to the end. A crash in another app (the launcher crashed on a
+# key event at 15570 of 20000, run 48765385280, API 37) stops monkey early: the rest of the events then go on with the
+# next seed (run_monkey), so Sunrex still gets the full count.
+MONKEY_GO_ON="// (run_monkey: another app stopped the run; continuing)"
+monkey_clean() { # no Sunrex crash/ANR anywhere; the last part has no abort and ran to its end
+  local last; last=$(awk -v m="$MONKEY_GO_ON" '$0 == m { buf = ""; next } { buf = buf $0 "\n" } END { printf "%s", buf }' "$1")
+  ! grep -qE "// (CRASH|NOT RESPONDING): $P " "$1" && ! grep -q 'Monkey aborted' <<< "$last" &&
+    [ "$(tail -1 <<< "$last")" = "// Monkey finished" ]
+}
+run_monkey() { # run_monkey SEED EVENTS OUT
+  local seed=$1 left=$2 out=$3 at
+  : > "$out"
+  for _ in 1 2 3 4; do
+    adb shell monkey -p $P -s "$seed" --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --ignore-security-exceptions -v "$left" > monkey-part.txt 2>&1
+    tr -d '\r' < monkey-part.txt >> "$out"
+    grep -q '^// Monkey finished' monkey-part.txt && return 0
+    grep -qE "// (CRASH|NOT RESPONDING): $P " monkey-part.txt && return 1 # Sunrex itself: no second chance
+    grep -qE '^// (CRASH|NOT RESPONDING): ' monkey-part.txt || return 1 # stopped for another reason
+    at=$(grep -oE 'crashed at event [0-9]+' monkey-part.txt | grep -oE '[0-9]+$' | tail -1)
+    [ -n "$at" ] || return 1
+    left=$((left - at)); seed=$((seed + 1000))
+    log "  monkey stopped by another app ($(grep -m1 -oE '^// (CRASH|NOT RESPONDING): [^ ]+' monkey-part.txt)); $left events left, seed $seed"
+    echo "$MONKEY_GO_ON" >> "$out"
+    [ "$left" -gt 0 ] || return 0
+  done
+  return 1
+}
 scenario_monkey() { # D1: 20k random events (fixed seed) on the app, then 5k on the ringing mission; no crash, no ANR
   log "== D1: monkey (seed 4242) =="
   open_app; hook CLEAR; adb logcat -c
-  adb shell monkey -p $P -s 4242 --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --ignore-security-exceptions -v 20000 > monkey1.txt 2>&1
+  run_monkey 4242 20000 monkey1.txt
   tail -3 monkey1.txt
   check "monkey: app survives 20k events (no crash/ANR)" monkey_clean monkey1.txt
   hook CLEAR; hook ADD --ei inMinutes 1 --es label monkey
   check "monkey: alarm rings" wait_for 150 ringing
-  adb shell monkey -p $P -s 4243 --throttle 25 --pct-syskeys 0 --pct-appswitch 0 --ignore-security-exceptions -v 5000 > monkey2.txt 2>&1
+  run_monkey 4243 5000 monkey2.txt
   tail -3 monkey2.txt
   check "monkey: mission survives 5k events (no crash/ANR)" monkey_clean monkey2.txt
   adb logcat -d -b crash > monkey-crash.txt; adb logcat -d | grep "ANR in $P" >> monkey-crash.txt
