@@ -14,7 +14,12 @@ until the user is awake. If the system paused or delayed it, the user would over
 **User impact if stopped:** The alarm goes silent and the user misses their wake-up.
 **Video:** screen recording of an alarm ringing over the lock screen, the mission, and the sound stopping when solved.
 
-### `systemExempted` (StandbyService)
+### `systemExempted` (StandbyService) — **VERIFY before the first upload** (issue #7)
+> **Verify:** Android's documentation allows `systemExempted` for exact-alarm apps to *continue alarms in the
+> background*; an idle "next alarm" notice may not fit that wording. Since A5 a build switch (`STANDBY_SERVICE=off`)
+> builds Sunrex without this service; the emulator A/B result is in HANDOFF, the real-phone A/B is the owner's. Keep
+> or drop this declaration only after that decision; don't paste the text below unchanged until then.
+
 **What it does:** Shows one quiet, low-priority "Next alarm at 7:00" notification while at least one alarm is set,
 so phones with aggressive battery managers don't freeze or kill the alarm app before the alarm time.
 **Why `systemExempted`:** Sunrex is an alarm clock that holds `USE_EXACT_ALARM`; Android allows exact-alarm apps to
@@ -33,9 +38,11 @@ Sunrex is an alarm clock: its core function is ringing at the exact minute the u
 `AlarmManager.setAlarmClock()` and appears in the status bar. (Android 12 uses `SCHEDULE_EXACT_ALARM` instead.)
 
 ### `USE_FULL_SCREEN_INTENT`
-Shows the ringing alarm and its wake-up mission over the lock screen when the alarm goes off, like the system Clock
-app. Used only for ringing alarms, the "Still up?" check a few minutes after an alarm, and the "mission not done"
-alert if the ringing screen was closed.
+Sunrex is an alarm clock. Every full-screen alert is part of one alarm, from the moment it goes off until the user
+has woken up: the ringing alarm and its wake-up mission over the lock screen (like the system Clock app); the alarm's
+"Still up?" wake-up check a few minutes after the mission, which rings the alarm again if not answered; and the
+alarm's "mission not done" alert, which brings the still-ringing alarm's screen back if it was closed. No full-screen
+alert is ever shown outside an alarm.
 
 ### `SYSTEM_ALERT_WINDOW` ("Display over other apps")
 Some phones (for example Vivo) block full-screen alarm notifications while the screen is off, so the ringing screen

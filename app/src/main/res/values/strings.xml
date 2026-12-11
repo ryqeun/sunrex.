@@ -156,6 +156,9 @@
     <string name="log_body">Alarm misbehaving? Copy this and send it to the developer. Sunrex wants answers too.</string>
     <string name="loading">Loading…</string>
     <string name="copy_log">Copy log</string>
+    <string name="privacy_title">Privacy policy</string>
+    <string name="privacy_body">Sunrex collects nothing and has no internet access. Your alarms and log stay on this phone.</string>
+    <string name="privacy_open">Read the privacy policy</string>
     <string name="why_title">Why Sunrex asks for each permission</string>
     <string-array name="why_permissions">
         <item>Alarms and reminders: ring at the exact minute you set.</item>

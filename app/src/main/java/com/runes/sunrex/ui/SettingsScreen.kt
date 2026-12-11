@@ -122,6 +122,18 @@ fun SettingsScreen(onBack: () -> Unit) {
                     }
                 }
 
+                Card(Modifier.fillMaxWidth()) {
+                    // A6 (#8)
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.privacy_title), fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.privacy_body))
+                        val policy = PrivacyPolicy.intent()
+                        OutlinedButton(onClick = { policy?.let { runCatching { context.startActivity(it) } } }, enabled = policy != null) {
+                            Text(stringResource(R.string.privacy_open))
+                        }
+                    }
+                }
+
                 Text(stringResource(R.string.why_title), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                 stringArrayResource(R.array.why_permissions).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
             }
