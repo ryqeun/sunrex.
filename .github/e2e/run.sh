@@ -1431,6 +1431,112 @@ scenario_backup() { # CORE-35, RELIABILITY 26: backup -> uninstall (new phone) -
   hook CLEAR
 }
 
+# L2: the build published before the audit (38dd6f8) -> a snoozed ring, a pending "Still up?" check and an armed
+# alarm made in its UI -> this build installed over it (app not opened) -> every one of them still rings. Then the
+# same upgrade with the database one schema back (v2), the app killed again and again while it migrates.
+OLD38=${OLD38_APK:-old38.apk}
+db_path=/data/data/$P/databases/sunrex.db
+db_version() { adb shell "cat $db_path" > db-now.db 2>/dev/null; python3 -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("PRAGMA user_version").fetchone()[0])' db-now.db; }
+any_snooze_at() { adb shell cat /data/user_de/0/$P/shared_prefs/scheduler.xml 2>/dev/null | grep -oE 'name="at_-100000[0-9]+" value="[0-9]+"' | grep -oE '[0-9]{10,}' | head -1; }
+clock_to() { # clock_to EPOCH_MS SECONDS_BEFORE
+  adb shell "date -u $(python3 -c 'import sys,datetime as d; print(d.datetime.fromtimestamp(int(sys.argv[1]) / 1000 - int(sys.argv[2]), d.timezone.utc).strftime("%m%d%H%M%Y.%S"))' "$1" "$2")" >/dev/null; sleep 2
+}
+fresh_old() {
+  adb uninstall $P >/dev/null 2>&1
+  check "oldapk: 38dd6f8 APK installs" adb install "$OLD38" || return 1
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  [ "$API" -ge 34 ] && adb shell appops set $P USE_FULL_SCREEN_INTENT allow
+  adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+  set_clock 0650; open_app
+}
+db_is() { [ "$(db_version)" = "$1" ]; }
+tap_snooze() { tap_text "Snooze 10" || { swipe_up; tap_text "Snooze 10"; }; }
+snooze_saved() { [ -n "$(any_snooze_at)" ]; }
+to_ring_screen() { screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; wait_for 20 ring_screen_top || open_app; }
+scenario_oldapk() {
+  log "== L2: upgrade from the pre-audit build (38dd6f8) with a snooze, a Still up? check and an alarm pending =="
+  [ -f "$OLD38" ] || { check "oldapk: 38dd6f8 APK available" false; return; }
+  fresh_old || return
+  check "oldapk: editor opens (old build)" open_editor
+  tap_text "1×" || { swipe_up; tap_text "1×"; }
+  tap_text "10 min" || { swipe_up; tap_text "10 min"; }
+  check "oldapk: 07:00 alarm with one 10-min snooze saved" save_alarm
+  set_clock 0659 40; screen_off
+  check "oldapk: alarm rings (old build)" wait_for 90 ringing
+  to_ring_screen
+  check "oldapk: snooze chosen (old build)" tap_snooze
+  check "oldapk: snooze sum solved (old build)" solve 1
+  check "oldapk: quiet while snoozed" wait_for 15 quiet
+  check "oldapk: snooze saved (old build)" snooze_saved
+  home; open_app
+  check "oldapk: test alarm armed (old build)" tap_text "Test alarm in 1 minute"
+  home; screen_off
+  check "oldapk: test alarm rings (old build)" wait_for 100 ringing
+  to_ring_screen
+  check "oldapk: test mission solved (old build)" solve_rest
+  check "oldapk: Still up? check pending (old build)" wait_for 20 pending_has WAKE_CHECK
+  home; open_app
+  check "oldapk: second editor opens (old build)" open_editor
+  check "oldapk: second 07:00 alarm saved, for tomorrow (old build)" save_alarm
+  home
+  local snz; snz=$(any_snooze_at); log "  snooze due at ${snz:-none}"
+  check "oldapk: this build installs over it" adb install -r "$APK"
+  check "oldapk: Still up? check still pending after the upgrade (no app open)" wait_for 30 pending_has WAKE_CHECK
+  check "oldapk: snooze still armed after the upgrade" wait_for 30 pending_has RING
+  check "oldapk: snooze keeps its time" sh -c "[ '$(any_snooze_at)' = '$snz' ]"
+  screen_off; clock_plus 200
+  check "oldapk: Still up? shown after the upgrade" wait_for 40 has_text "Still up?"
+  check "oldapk: confirmed awake" tap_text "I'm up"
+  screen_off
+  [ -n "$snz" ] && clock_to "$snz" 20
+  check "oldapk: snooze rings after the upgrade" wait_for 90 ringing
+  check "oldapk: snooze sound on" wait_for 10 sound_on
+  to_ring_screen
+  check "oldapk: snooze mission solved" solve_rest
+  check "oldapk: quiet after the snooze" wait_for 10 quiet
+  local tomorrow; tomorrow=$(adb shell date -d @$(( $(adb shell date +%s | tr -d '\r') + 86400 )) +%m%d 2>/dev/null | tr -d '\r')
+  [ -n "$tomorrow" ] || tomorrow=$(python3 -c 'import datetime as d; print((d.date.today() + d.timedelta(1)).strftime("%m%d"))')
+  home; screen_off
+  adb shell "date ${tomorrow}0659$(adb shell date +%Y | tr -d '\r').40" >/dev/null; sleep 2
+  check "oldapk: alarm made in the old build rings the next day" wait_for 90 ringing
+  to_ring_screen
+  check "oldapk: its mission solved" solve_rest
+  check "oldapk: quiet after it" wait_for 10 quiet
+  check "oldapk: nothing reported missed" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | grep -q 'MISSED'"
+  check "oldapk: no crash" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
+
+  log "== L2: upgrade with the database one schema back (v2), killed again and again while it migrates =="
+  fresh_old || return
+  check "oldapk-db: editor opens (old build)" open_editor
+  check "oldapk-db: 07:00 alarm saved (old build)" save_alarm
+  check "oldapk-db: old build armed it" wait_for 10 armed
+  home; adb shell am kill $P; adb shell "pid=\$(pidof $P) && kill -9 \$pid"; sleep 2
+  adb shell "cat $db_path" > db-v3.db
+  check "oldapk-db: database rewritten as schema v2" python3 .github/e2e/db_v2.py db-v3.db db-v2.db app/schemas/com.runes.sunrex.data.DbV2/2.json
+  adb push db-v2.db /data/local/tmp/sunrex-v2.db >/dev/null
+  adb shell "cat /data/local/tmp/sunrex-v2.db > $db_path && rm -f $db_path-journal"
+  check "oldapk-db: database is v2 on the phone" db_is 2
+  ( for _ in $(seq 60); do adb shell "pid=\$(pidof $P) && kill -9 \$pid && echo k" 2>/dev/null; sleep 0.2; done ) > kills.txt &
+  local killer=$!
+  check "oldapk-db: this build installs over it" adb install -r "$APK"
+  wait $killer; log "  process killed $(grep -c k kills.txt) time(s) while the upgrade re-armed and migrated"
+  check "oldapk-db: alarm armed again after the upgrade (no app open)" wait_for 60 armed
+  check "oldapk-db: database migrated to v3" db_is 3
+  log "  pre-migration copies: $(adb shell ls /data/data/$P/databases/ | tr -d '\r' | tr '\n' ' ')"
+  set_clock 0659 40; screen_off
+  check "oldapk-db: alarm rings after the interrupted migration" wait_for 90 ringing
+  to_ring_screen
+  check "oldapk-db: mission solved" solve_rest
+  check "oldapk-db: quiet" wait_for 10 quiet
+  check "oldapk-db: no crash" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
+  # Back to this build, clean, for the scenarios after this one.
+  adb uninstall $P >/dev/null 2>&1; adb install "$APK" >/dev/null
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  [ "$API" -ge 34 ] && adb shell appops set $P USE_FULL_SCREEN_INTENT allow
+  adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+  adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # real time again
+}
+
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want perms && scenario_perms
 want tz && scenario_tz
@@ -1443,6 +1549,7 @@ want screenoff && scenario_screenoff
 want escape && scenario_escape
 want fuzz && scenario_fuzz
 want backup && scenario_backup
+want oldapk && scenario_oldapk
 adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null # back to real time before the reboot run
 want rearm && scenario_rearm
 want queue && scenario_queue

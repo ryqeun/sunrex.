@@ -77,6 +77,19 @@ red until then.
 | 58 | Sunrex task in Recents while ringing (A3) | U `RecentsGuardTest`, `PermissionStateTest`; E `escape` "main screen not in recent apps while ringing", "main screen in recent apps after the next app start" (API 29+; NOTE on 26) | **Real phone only:** the OEM force-stop on removing a task (emulators don't do it): VIVO-TEST steps 9–11 |
 | 59 | StandbyService switch (A5, #7) | U `StandbyServiceTest`; E `flow` standby check; full suite with `standby=off` | Real-phone A/B: owner |
 | 60 | Android 18 memory limits (A7, #10) | — | TODO: no API 38 emulator image yet; then an API 38 shard (`memlimit`, `resume`, `queue`) |
+| 61 | Alarm in line not reported missed while it waits (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
+| 62 | Solved ring stays solved across a process death (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
+| 63 | Erased clock-change catch-up reported once (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
+| 64 | Re-arm with the database down (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
+| 65 | Catch-up that rang is never reported (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
+| 66 | Alarm dropped from the line after 3 h reported once (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
+| 67 | Queued repeating alarm keeps its next time (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
+| 68 | Re-arm just after a due time keeps today's ring (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
+| 69 | Ring that ended unsolved stays ended (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
+| 70 | Clock moved back: solved time never rings again, snooze count kept (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
+| 71 | Clock moved back: missed time reported once (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
+| 72 | Clock-jump catch-up rings its full 3 h (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` | — |
+| 73 | Update from the pre-audit build with pending rings; interrupted migration (L2) | E `oldapk` | The published 38dd6f8 artifact expires 2027-03-05; after that the job rebuilds that commit (reproducible, same key) |
 
 ## Escape routes (H1)
 
