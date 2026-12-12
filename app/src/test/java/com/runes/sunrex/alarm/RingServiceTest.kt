@@ -158,12 +158,35 @@ class RingServiceTest {
 
     private fun tick() = shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(11))
 
-    private fun logged(s: String) = (1..100).any { EventLog.read(context).contains(s) || false.also { Thread.sleep(20) } }
+    // The event log outlives a test: count only what this test wrote (after its own marker).
+    private val mark = "test start " + java.util.UUID.randomUUID()
+    private fun since() = EventLog.read(context).substringAfter(mark, "")
+    private fun count(s: String): Int {
+        repeat(50) { if (since().contains(s)) return@repeat else Thread.sleep(20) }
+        return since().split(s).size - 1
+    }
+    private fun logged(s: String) = count(s) > 0
+    private fun player(c: org.robolectric.android.controller.ServiceController<RingService>) =
+        RingService::class.java.getDeclaredField("player").apply { isAccessible = true }.get(c.get()) as android.media.MediaPlayer?
+    private fun shiftStart(c: org.robolectric.android.controller.ServiceController<RingService>, ms: Long) =
+        RingService::class.java.getDeclaredField("cycleStartElapsed").apply { isAccessible = true }
+            .let { f -> f.setLong(c.get(), f.getLong(c.get()) - ms) }
 
     private fun ringSince(id: Long, minutesAgo: Long): org.robolectric.android.controller.ServiceController<RingService> {
+        EventLog.add(context, mark)
         val at = System.currentTimeMillis() - minutesAgo * 60_000
         RingLog.markStarted(context, id, at)
         return Robolectric.buildService(RingService::class.java, ring(id, at, "long")).create().startCommand(0, 1)
+    }
+
+    private val traced = mutableListOf<Pair<RingTrace.Kind, Long>>()
+
+    @After fun noTrace() {
+        RingTrace.listener = null
+    }
+
+    private fun trace() {
+        RingTrace.listener = { k, id, _, _ -> traced += k to id }
     }
 
     @Test
@@ -172,30 +195,74 @@ class RingServiceTest {
         val c = ringSince(11, 31)
         RingState.screenVisible = true
         tick()
-        assertTrue(logged("sound paused for 5 min"))
+        assertEquals(1, count("long ring: unsolved for 31 min, sound paused for 5 min"))
+        assertEquals(null, player(c)) // the sound really stopped
+        tick() // still in the pause: logged once, not again
+        assertEquals(1, count("sound paused for 5 min"))
         assertTrue(RingState.ringing.value)
-        RingService::class.java.getDeclaredField("cycleStartElapsed").apply { isAccessible = true }
-            .let { f -> f.setLong(c.get(), f.getLong(c.get()) - 5 * 60_000) }
+        shiftStart(c, 5 * 60_000)
         tick()
-        assertTrue(logged("long ring: ringing again"))
+        assertEquals(1, count("long ring: ringing again (unsolved for 36 min)"))
+        assertTrue(player(c) != null) // the sound really started again
+        tick() // ringing on: not logged again
+        assertEquals(1, count("long ring: ringing again (unsolved for"))
+        assertEquals(0, count("MISSED #11"))
         c.withIntent(stop()).startCommand(0, 2).destroy()
     }
 
     @Test
     fun ringEndsUnsolvedAfterThreeHours() {
         battery(80)
-        ringSince(12, 181)
+        trace()
+        val nm = shadowOf(context.getSystemService(android.app.NotificationManager::class.java))
+        val before = nm.allNotifications.size
+        val c = ringSince(12, 181)
+        val at = RingService::class.java.getDeclaredField("currentAt").apply { isAccessible = true }.getLong(c.get())
         tick()
-        assertTrue(logged("ring ended unsolved after 181 min"))
+        assertEquals(1, count("ring ended unsolved after 181 min (" + context.getString(com.runes.sunrex.R.string.why_unsolved) + ")"))
         assertTrue(RingState.dismissing)
+        assertTrue(RingLog.isDone(context, 12, at))
+        assertEquals(listOf(RingTrace.Kind.ENDED_UNSOLVED to 12L), traced.filter { it.first == RingTrace.Kind.ENDED_UNSOLVED })
+        assertTrue(nm.allNotifications.size > before) // the missed notice
     }
 
     @Test
     fun lowBatteryEndsTheRingAfterThirtyMinutes() {
-        battery(4)
+        battery(5) // at the limit counts as low
         ringSince(13, 31)
         tick()
-        assertTrue(logged("ring ended unsolved after 31 min"))
+        assertEquals(1, count("ring ended unsolved after 31 min (" + context.getString(com.runes.sunrex.R.string.why_battery) + ")"))
+    }
+
+    @Test
+    fun batteryJustAboveTheLimitOrChargingKeepsRinging() {
+        battery(6)
+        val c = ringSince(16, 31)
+        RingState.screenVisible = true
+        tick()
+        assertEquals(0, count("ring ended unsolved"))
+        assertEquals(1, count("sound paused for 5 min"))
+        c.withIntent(stop()).startCommand(0, 2).destroy()
+
+        battery(2)
+        shadowOf(context.getSystemService(android.os.BatteryManager::class.java)).setIsCharging(true)
+        val d = ringSince(17, 31)
+        RingState.screenVisible = true
+        tick()
+        assertEquals(0, count("ring ended unsolved"))
+        d.withIntent(stop()).startCommand(0, 2).destroy()
+    }
+
+    @Test
+    fun theFirstThirtyMinutesRingOnEvenOnLowBattery() {
+        battery(1)
+        val c = ringSince(18, 29)
+        RingState.screenVisible = true
+        tick()
+        assertEquals(0, count("ring ended unsolved"))
+        assertEquals(0, count("sound paused"))
+        assertTrue(RingState.ringing.value)
+        c.withIntent(stop()).startCommand(0, 2).destroy()
     }
 
     @Test
@@ -215,10 +282,11 @@ class RingServiceTest {
     @Test
     fun goneScreenIsBroughtBack() {
         battery(80)
+        EventLog.add(context, mark)
         val c = Robolectric.buildService(RingService::class.java, ring(14, System.currentTimeMillis(), "gone")).create().startCommand(0, 1)
         RingState.screenVisible = false
         tick()
-        assertTrue(logged("ring screen gone for"))
+        assertEquals(1, count("ring screen gone for"))
         c.withIntent(stop()).startCommand(0, 2).destroy()
     }
 }
