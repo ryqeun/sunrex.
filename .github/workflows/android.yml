@@ -208,7 +208,7 @@ jobs:
         with: { pattern: "pitest-*", path: pitest }
       - name: Score (real kills only)
         run: |
-          n=$(ls pitest/*/mutations.csv 2>/dev/null | wc -l)
+          n=$(find pitest -name mutations.csv | wc -l)
           [ "$n" = 4 ] || { echo "::error::only $n of 4 mutation groups finished"; exit 1; }
           cat pitest/*/mutations.csv > all.csv
           python3 - all.csv >> "$GITHUB_STEP_SUMMARY" <<'PY'
