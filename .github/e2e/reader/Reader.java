@@ -84,12 +84,31 @@ public class Reader extends AccessibilityService {
         return false;
     }
 
+    /**
+     * The control a screen-reader user hears as [label]: TalkBack's rule, the clickable node's own label, else what its
+     * children say (a Compose Button carries its text on a child node). Exactly one such control, or none.
+     */
     private AccessibilityNodeInfo control(String label) {
+        AccessibilityNodeInfo found = null;
         for (AccessibilityNodeInfo n : nodes()) {
-            CharSequence s = spoken(n);
-            if (n.isClickable() && s != null && label.contentEquals(s)) return n;
+            if (!n.isClickable() || !label.contentEquals(heard(n))) continue;
+            if (found != null) return null; // two controls sound the same: a blind user can't tell them apart
+            found = n;
         }
-        return null;
+        return found;
+    }
+
+    private static String heard(AccessibilityNodeInfo n) {
+        CharSequence own = spoken(n);
+        if (own != null && own.length() > 0) return own.toString();
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo c = n.getChild(i);
+            if (c == null || c.isClickable()) continue;
+            CharSequence s = spoken(c);
+            if (s != null && s.length() > 0) b.append(b.length() == 0 ? "" : " ").append(s);
+        }
+        return b.toString();
     }
 
     /** Reads the sum the way it is spoken, types the answer key by key and submits, by accessibility actions only. */
