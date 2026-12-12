@@ -142,7 +142,7 @@ jobs:
       # A small Robolectric test pulls the whole test runtime; retried with backoff. The property test runs once.
       - name: Dependencies and test runtime
         run: | # fails if all four tries fail (the loop alone ended on `sleep`, so a 429 passed silently: run 48936956309)
-          for i in 1 2 3 4; do ./gradlew -q testDebugUnitTest --tests '*MissionProgressTest' && exit 0; sleep $((i * 30 + RANDOM % 20)); done
+          for i in 1 2 3 4 5 6; do ./gradlew -q testDebugUnitTest --tests '*MissionProgressTest' && exit 0; sleep $((i * 60 + RANDOM % 60)); done
           exit 1
       - name: Ring lifecycle property test (2 500 sequences)
         run: |
@@ -157,7 +157,7 @@ jobs:
   # L3 (CORE-43): mutation testing of the ring/scheduling classes, split over 4 jobs (the whole set ran past the build
   # job's 25 min, run 48933773984). Each uploads its mutations.csv; `mutation-score` adds them up.
   mutation:
-    if: inputs.mutation
+    if: inputs.mutation && !cancelled() # runs even if a lifecycle shard failed (its own result still fails the run)
     needs: lifecycle # after the 8 lifecycle shards have their dependencies: fewer parallel Maven Central downloads (429)
     runs-on: ubuntu-latest
     permissions:

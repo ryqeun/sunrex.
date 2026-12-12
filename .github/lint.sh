@@ -10,3 +10,6 @@ get detekt.jar $M/io/gitlab/arturbosch/detekt/detekt-cli/1.23.8/detekt-cli-1.23.
 cd ..
 java -jar .lint-tools/ktlint.jar "app/src/**/*.kt" "*.kts" "app/*.kts"
 java -jar .lint-tools/detekt.jar --input app/src/main/java,app/src/e2e/java,app/src/e2eShared/java,app/src/e2eRelease/java --config config/detekt.yml --build-upon-default-config
+# L3: a Robolectric test without an SDK pin runs on the target SDK, which needs a newer JDK than CI's (run 48959117856).
+missing=$(grep -rl "RobolectricTestRunner::class" app/src/test/java | xargs grep -L "@Config(" || true)
+if [ -n "$missing" ]; then echo "Robolectric tests without @Config(sdk = ...): $missing"; exit 1; fi

@@ -8,9 +8,11 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** L3: the started and done lists keep each of the last 8 times, once, and forget older ones. */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class RingLogTest {
     private val c: Context = ApplicationProvider.getApplicationContext()
 
