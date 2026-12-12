@@ -8,8 +8,12 @@ import java.io.File
 object DbSafety {
     private val SIDE_FILES = listOf("-journal", "-wal", "-shm")
 
-    /** Schema version of the file on disk, or -1 if there is no database yet. */
-    fun onDiskVersion(db: File): Int = if (!db.exists()) -1 else SQLiteDatabase.openDatabase(db.path, null, SQLiteDatabase.OPEN_READONLY).use { it.version }
+    /**
+     * Schema version of the file on disk, or -1 if there is no database yet. Opened read-write (never created): a
+     * migration killed midway leaves a hot rollback journal, which only a writer can roll back. A read-only open of
+     * that file fails every time (SQLITE_READONLY_ROLLBACK), so the database would never open again (L2).
+     */
+    fun onDiskVersion(db: File): Int = if (!db.exists()) -1 else SQLiteDatabase.openDatabase(db.path, null, SQLiteDatabase.OPEN_READWRITE).use { it.version }
 
     fun <T> openSafely(db: File, targetVersion: Int, open: () -> T, onFail: () -> Unit = {}): T {
         val version = onDiskVersion(db)

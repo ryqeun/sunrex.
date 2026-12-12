@@ -69,4 +69,35 @@ class DbSafetyTest {
         AppDatabase.get(context).alarmDao().getAll()
         assertTrue(file.parentFile!!.listFiles()!!.none { it.name.endsWith(".bak") })
     }
+
+    /**
+     * L2 (e2e oldapk-db, API 26, run 48963297863): the process was killed in the middle of the migration, leaving a hot
+     * rollback journal next to the database. The next start must roll it back, migrate and keep every alarm.
+     */
+    @Test
+    fun aMigrationKilledMidwayIsRolledBackAndRedone() = runBlocking {
+        makeV1("a", "b")
+        val journal = java.io.File(file.path + "-journal")
+        val keptDb = java.io.File(file.path + ".kept")
+        val keptJournal = java.io.File(file.path + ".kept-journal")
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.rawQuery("PRAGMA journal_mode=TRUNCATE", null).use { it.moveToFirst() }
+            db.execSQL("PRAGMA cache_size=1") // spill to the file mid-transaction, like a real long migration
+            db.beginTransaction()
+            db.execSQL("DELETE FROM alarms")
+            repeat(300) { db.execSQL("INSERT INTO alarms (hour, minute, days, label, enabled) VALUES (1, 1, 0, '${"x".repeat(200)}', 1)") }
+            db.execSQL("PRAGMA user_version = 2")
+            // The process dies here: the files are what a kill -9 leaves on disk.
+            file.copyTo(keptDb, overwrite = true)
+            journal.copyTo(keptJournal, overwrite = true)
+            db.endTransaction()
+        }
+        keptDb.copyTo(file, overwrite = true)
+        keptJournal.copyTo(journal, overwrite = true)
+        assertTrue("a hot journal is left", journal.length() > 0)
+
+        val all = AppDatabase.get(context).alarmDao().getAll()
+        assertEquals(listOf("a", "b"), all.map { it.label })
+        assertEquals(AppDatabase.VERSION, DbSafety.onDiskVersion(file))
+    }
 }

@@ -92,6 +92,8 @@ red until then.
 | 73 | Update from the pre-audit build with pending rings; interrupted migration (L2) | E `oldapk` | The published 38dd6f8 artifact expires 2027-03-05; after that the job rebuilds that commit (reproducible, same key) |
 | 74 | Armed under DND total silence: logged, banner, Settings check (L6) | U `PermissionStateTest`; E `dnd` (34/37) | API 26–27: no priority-mode alarm policy; total silence itself covered by row 19 (`faults`) |
 | 75 | Garbled saved ring values re-arm what can be read (L5) | U `FaultInjectionTest` (locked and unlocked) | — |
+| 76 | A ring that started and then waited in line counts as rung (L1) | U `RingLifecycleRegressionTest`, `RingLogTest`, property test | — |
+| 77 | A migration killed midway is rolled back and redone (L2) | U `DbSafetyTest`; E `oldapk` (oldapk-db, kills during the upgrade) | — |
 
 ## Escape routes (H1)
 
