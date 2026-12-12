@@ -64,6 +64,7 @@ class RingWorld(private val log: (String) -> Unit = {}) {
     private val problems = mutableListOf<String>()
     private var wakeChecks = 0
     private var solvesWithoutQueue = 0
+
     // alarm id -> snoozes used by each of its open wake-ups (two can overlap: a catch-up still snoozing when the moved
     // clock brings the next day's ring; each keeps its own count)
     private val snoozeChains = mutableMapOf<Long, MutableList<Int>>()
