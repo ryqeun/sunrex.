@@ -20,8 +20,9 @@ sessions) can pass work to each other without the owner copying messages back an
 
 _Last updated 2026-12-12 by [code] (CORE long run L1–L11)_
 
-- **Main = `ea8a447`** (+ this doc-only commit): `claude/core-long` merged by fast-forward. "latest" publishes from it.
-- **Full sharded e2e on that exact commit: green, 25/25 (build + 24 shards on API 26/34/37) (run 48966991103).**
+- **Main = `42bf28a`**; branch tip `250da75` (tests only) merges once its full e2e is green: `claude/core-long` merged by fast-forward. "latest" publishes from it.
+- **Full sharded e2e on `250da75`: run 48989143804, running** (the previous tips: `ea8a447` 48966991103 and `42bf28a`
+  48969741777, both 25/25 green).
 - **New since 2026-12-11:** ring lifecycle property test (20 000 seeded sequences per CI run, 8 `lifecycle` shards);
   e2e `oldapk` (upgrade from 38dd6f8 + migration killed midway), `dnd`, `a11y` in `all`; `faults` gained "full disk";
   `perf` and `profilegen` (manual + weekly perf); API 38 beta shard in the weekly run; Test Lab job for real phones
@@ -58,7 +59,10 @@ _Open:_
     made stricter and clearer (`d66a362`): only KILLED counts (timeouts no longer do); pitest's timeout is 30 s so
     polling tests report their real failure; the summary gives the raw score and an "app code" score that leaves out
     only compiler-generated mutants (Kotlin null checks, coroutine resume checks, coroutine block results), each
-    counted. Result: the per-class table is in the summary of android run 48968704397 (`d66a362`, still running when this was written).
+    counted. Result: 85.6 % app code on `d66a362` (run 48968704397); after one more round of tests (`250da75`: ring
+    details, broadcast finish, scheduler boundaries) **90.2 % app code (935/1037), raw 83.3 %** (run 48978445026).
+    Weakest left: RingService 84.1 %, RescheduleReceiver 68.2 % (its survivors are compiler-generated suspend
+    plumbing), RingGuard 83.3 %. Per-class table in that run's summary.
   - **L4 Baseline/Startup profile (CORE-39):** `984f640`, recorded by e2e `profilegen` (run 48933780891). e2e `perf`
     (A B B A, run 48936192717): API 37 main p50/p95 721/1081 ms → 689/798; API 34 811/1100 → 635/685. Kept.
   - **L5 fault injection:** RELIABILITY 75 (wrong-type prefs value stopped the re-arm → `TolerantPrefs`), e2e `faults`
