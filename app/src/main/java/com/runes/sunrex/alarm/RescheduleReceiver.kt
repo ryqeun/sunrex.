@@ -26,14 +26,14 @@ class RescheduleReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        val result = goAsync()
+        val result: PendingResult? = goAsync() // null outside a real delivery (a direct call)
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 handle(context, intent)
             } catch (e: Exception) {
                 EventLog.add(context, "reschedule after ${intent.action} FAILED: $e") // never crash the process here
             } finally {
-                result.finish()
+                result?.finish()
             }
         }
     }

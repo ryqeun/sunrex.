@@ -28,8 +28,15 @@ object CrashLog {
      */
     fun install(c: Context, kill: () -> Unit = die) {
         val app = c.applicationContext
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+        // Once per process: a second install (a new Application in the same process, as unit tests make) replaces
+        // ours instead of stacking on it, so one crash is recorded once and handed to the handler before us once.
+        val current = Thread.getDefaultUncaughtExceptionHandler()
+        val previous = if (current is Handler) current.previous else current
+        Thread.setDefaultUncaughtExceptionHandler(Handler(app, previous, kill))
+    }
+
+    private class Handler(val app: Context, val previous: Thread.UncaughtExceptionHandler?, val kill: () -> Unit) : Thread.UncaughtExceptionHandler {
+        override fun uncaughtException(thread: Thread, e: Throwable) {
             record(app, thread, e)
             if (RingState.ringing.value) {
                 ringCrash(app)

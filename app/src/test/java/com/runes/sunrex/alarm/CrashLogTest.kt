@@ -104,4 +104,17 @@ class CrashLogTest {
         assertTrue(log, log.contains("Sunrex crashed last time:") && log.contains("IllegalStateException: boom"))
         assertTrue(log, log.contains("CRASH on thread") && log.contains("CrashLogTest"))
     }
+
+    @Test
+    fun installedAgainInTheSameProcessRecordsAndPassesOnOnce() { // L5: a new Application per unit test stacked handlers
+        var passedOn = 0
+        Thread.setDefaultUncaughtExceptionHandler { _, _ -> passedOn++ }
+        repeat(3) { CrashLog.install(context) }
+        val mark = "test start " + java.util.UUID.randomUUID()
+        EventLog.addNow(context, mark)
+        crash(IllegalStateException("once"))
+
+        assertEquals(1, passedOn)
+        assertEquals(1, EventLog.read(context).substringAfter(mark).split("CRASH on thread").size - 1)
+    }
 }
