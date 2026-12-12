@@ -1,8 +1,9 @@
 name: Firebase Test Lab (real phones)
 
-# O4 / D3 / G3: weekly on real phones: the ring test (alarm 2 min ahead, screen off -> rings, ring screen shown)
-# on the debug build (CORE-15: plus the Android 17 hardening test on the newest Pixel + Samsung), then a robo run of the release APK: a Samsung, a Xiaomi/Redmi and the oldest (lowest-end)
-# phone Test Lab offers. Needs two repo secrets (owner steps in docs/HANDOFF.md): FIREBASE_SA_JSON, FIREBASE_PROJECT.
+# O4 / D3 / G3 / L8: weekly on real phones: the ring test (alarm 2 min ahead, screen off -> rings, ring screen shown),
+# the comeback test (ring screen back after Home; a cut-off ring rings again at app start) and the Android 17
+# hardening test, on the newest Pixel, Samsung and Xiaomi/OPPO/vivo/realme/OnePlus phone Test Lab lists; then a robo
+# run of the release APK on the oldest (lowest-end) phone. 4 physical runs: inside the free Spark plan (5 a day). Needs two repo secrets (owner steps in docs/HANDOFF.md): FIREBASE_SA_JSON, FIREBASE_PROJECT.
 # Without them every step after the first is skipped and the run is green.
 on:
   workflow_dispatch:
@@ -25,7 +26,8 @@ jobs:
         name: Secrets present?
         run: |
           if [ -n "$SA" ] && [ -n "$PROJECT" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
-          else echo "::notice::FIREBASE_SA_JSON / FIREBASE_PROJECT not set: Test Lab skipped."; echo "ok=0" >> "$GITHUB_OUTPUT"; fi
+          else echo "::notice::FIREBASE_SA_JSON / FIREBASE_PROJECT not set: Test Lab skipped."; echo "ok=0" >> "$GITHUB_OUTPUT"
+            echo "skipped: no secret (FIREBASE_SA_JSON / FIREBASE_PROJECT not set; owner steps in docs/HANDOFF.md)" >> "$GITHUB_STEP_SUMMARY"; fi
       - if: steps.s.outputs.ok == '1'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: steps.s.outputs.ok == '1'
@@ -43,63 +45,27 @@ jobs:
           rm -f "$RUNNER_TEMP/sa.json"
           gcloud config set project "$PROJECT" --quiet
       - if: steps.s.outputs.ok == '1'
-        name: Pick phones (Samsung, Xiaomi/Redmi, oldest)
+        name: Pick phones (newest Pixel, Samsung, and a Xiaomi/OPPO/vivo/realme/OnePlus phone)
         id: d
         run: |
           gcloud firebase test android models list --filter="form=PHYSICAL" --format=json > models.json
-          devices=$(python3 - <<'PY'
-          import json
-          ms = json.load(open("models.json"))
-          for m in ms: m["supportedVersionIds"] = [v for v in m.get("supportedVersionIds", []) if v.isdigit()]
-          ms = [m for m in ms if m["supportedVersionIds"]]
-          def dev(m): return f"--device model={m['id']},version={max(m['supportedVersionIds'], key=int)}"
-          picks = []
-          for brand in ("samsung", ("xiaomi", "redmi")):
-              b = (brand,) if isinstance(brand, str) else brand
-              c = [m for m in ms if m.get("manufacturer", "").lower() in b or m.get("brand", "").lower() in b]
-              if c: picks.append(max(c, key=lambda m: max(map(int, m["supportedVersionIds"]))))
-          # Test Lab lists no RAM: the phone stuck on the oldest Android is the closest to a cheap low-RAM one.
-          if ms: picks.append(min(ms, key=lambda m: max(map(int, m["supportedVersionIds"]))))
-          seen = []
-          for m in picks:
-              if m["id"] not in [s["id"] for s in seen]: seen.append(m)
-          print(" ".join(dev(m) for m in seen))
-          PY
-          )
-          echo "picked: $devices"
+          devices=$(python3 .github/testlab_results.py --device-flags models.json)
+          # Test Lab lists no RAM: the phone stuck on the oldest Android is the closest to a cheap low-RAM one (robo).
+          oldest=$(python3 .github/testlab_results.py --oldest-flag models.json)
+          echo "picked: $devices | robo: $oldest" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "devices=$devices" >> "$GITHUB_OUTPUT"
-          # CORE-15: newest Pixel (Android 17 if Test Lab has it) + the newest Samsung, for the hardening/limiter test.
-          hard=$(python3 - <<'PY2'
-          import json
-          ms = json.load(open("models.json"))
-          for m in ms: m["v"] = [int(v) for v in m.get("supportedVersionIds", []) if v.isdigit()]
-          ms = [m for m in ms if m["v"]]
-          out = []
-          for b in ("google", "samsung"):
-              c = [m for m in ms if m.get("manufacturer", "").lower() == b or m.get("brand", "").lower() == b]
-              if c:
-                  m = max(c, key=lambda m: max(m["v"]))
-                  out.append(f"--device model={m['id']},version={max(m['v'])}")
-          print(" ".join(out))
-          PY2
-          )
-          echo "picked for hardening: $hard"
-          echo "hard=$hard" >> "$GITHUB_OUTPUT"
-      - if: steps.s.outputs.ok == '1'
-        name: Ring test with the screen off (G3)
+          echo "oldest=$oldest" >> "$GITHUB_OUTPUT"
+      # L8: free Spark plan = 5 physical device runs a day. One instrumentation run on 3 phones + robo on 1 = 4.
+      - if: steps.s.outputs.ok == '1' && steps.d.outputs.devices != ''
+        name: Ring, comeback and hardening tests (3 phones; hardening skips below API 37)
         run: |
+          # shellcheck disable=SC2086 # a list of --device flags
           gcloud firebase test android run --type instrumentation --app app/build/outputs/apk/debug/app-debug.apk \
             --test app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
-            ${{ steps.d.outputs.devices }} --timeout 10m --quiet
-      - if: always() && steps.s.outputs.ok == '1' && steps.d.outputs.hard != ''
-        name: Ring + Android 17 hardening tests (CORE-15, newest Pixel + Samsung; skip below API 37)
-        run: |
-          gcloud firebase test android run --type instrumentation --app app/build/outputs/apk/debug/app-debug.apk \
-            --test app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
-            --test-targets "class com.runes.sunrex.RealPhoneRingTest,com.runes.sunrex.RealPhoneHardeningTest" \
-            ${{ steps.d.outputs.hard }} --timeout 20m --quiet
-      - if: always() && steps.s.outputs.ok == '1'
-        name: Robo test (5 min per phone)
+            --test-targets "class com.runes.sunrex.RealPhoneRingTest,com.runes.sunrex.RealPhoneComebackTest,com.runes.sunrex.RealPhoneHardeningTest" \
+            ${{ steps.d.outputs.devices }} --timeout 25m --quiet
+      - if: always() && steps.s.outputs.ok == '1' && steps.d.outputs.oldest != ''
+        name: Robo test (5 min, oldest phone)
         run: |
           gcloud firebase test android run --type robo --app app/build/outputs/apk/release/app-release.apk \
-            ${{ steps.d.outputs.devices }} --timeout 5m --quiet
+            ${{ steps.d.outputs.oldest }} --timeout 5m --quiet

@@ -52,6 +52,18 @@ public class Reader extends AccessibilityService {
         return all;
     }
 
+    /** What a screen-reader user can reach: every clickable node, its spoken label, visibility and actions. */
+    private String controls() {
+        StringBuilder b = new StringBuilder();
+        for (AccessibilityNodeInfo n : nodes()) {
+            CharSequence s = spoken(n);
+            if (!n.isClickable() && (s == null || s.length() > 3)) continue;
+            b.append('[').append(s).append(n.isClickable() ? " click" : "").append(n.isVisibleToUser() ? " visible" : " hidden")
+                .append(n.isEnabled() ? "" : " disabled").append(" actions=").append(n.getActionList().size()).append("] ");
+        }
+        return b.toString();
+    }
+
     /** Every control a user can activate must say what it is. */
     String audit() {
         int clickable = 0, unlabelled = 0;
@@ -95,7 +107,8 @@ public class Reader extends AccessibilityService {
         Log.i(TAG, "sum read: " + sum);
         for (char d : String.valueOf(answer).toCharArray()) {
             AccessibilityNodeInfo key = control(String.valueOf(d));
-            if (key == null || !key.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "key " + d + " not found or not clickable";
+            if (key == null) return "key " + d + " not found; controls: " + controls();
+            if (!key.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "key " + d + " refused the click action; controls: " + controls();
         }
         AccessibilityNodeInfo submit = control("Submit");
         if (submit == null || !submit.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "Submit not found or not clickable";

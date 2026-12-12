@@ -64,7 +64,9 @@ class RingWorld(private val log: (String) -> Unit = {}) {
     private val problems = mutableListOf<String>()
     private var wakeChecks = 0
     private var solvesWithoutQueue = 0
-    private val snoozesUsed = mutableMapOf<Long, Int>() // alarm id -> snoozes in the current wake-up
+    // alarm id -> snoozes used by each of its open wake-ups (two can overlap: a catch-up still snoozing when the moved
+    // clock brings the next day's ring; each keeps its own count)
+    private val snoozeChains = mutableMapOf<Long, MutableList<Int>>()
     var wakeCheckShownAt = -1L
         private set
 
@@ -115,7 +117,7 @@ class RingWorld(private val log: (String) -> Unit = {}) {
         ended.clear()
         solved.clear()
         problems.clear()
-        snoozesUsed.clear()
+        snoozeChains.clear()
         erasedKeys.clear()
         superseded.clear()
         zoneMoved.clear()
@@ -386,11 +388,12 @@ class RingWorld(private val log: (String) -> Unit = {}) {
                 }
                 val base = baseAlarm(id)
                 if (id < AlarmScheduler.TEST_ID && id != AlarmScheduler.WAKE_ID) { // a snooze ring
-                    val used = snoozesUsed[base] ?: 0
-                    if (snz.used < used) problems += "snooze count went back for #$base: ring $k says ${snz.used}, already used $used"
+                    // It carries the count of the wake-up that snoozed it: one open wake-up must be at exactly that count.
+                    val chains = snoozeChains[base].orEmpty()
+                    if (snz.used !in chains) problems += "snooze count went back for #$base: ring $k says ${snz.used}, open wake-ups at $chains"
                     if (snz.max > 0 && snz.used > snz.max) problems += "ring $k used ${snz.used} snoozes of ${snz.max}"
                 } else if (kind == RingTrace.Kind.RANG && id > 0) {
-                    snoozesUsed[id] = 0 // a new wake-up
+                    snoozeChains.getOrPut(id) { mutableListOf() } += 0 // a new wake-up
                 }
             }
 
@@ -398,12 +401,17 @@ class RingWorld(private val log: (String) -> Unit = {}) {
 
             RingTrace.Kind.ENDED_UNSOLVED -> ended.merge(k, 1, Int::plus)
 
-            RingTrace.Kind.SOLVED -> solved += k
+            RingTrace.Kind.SOLVED -> {
+                solved += k
+                snoozeChains[baseAlarm(id)]?.remove(snz.used) // that wake-up is over: its count can't hide another's
+            }
 
             RingTrace.Kind.SNOOZED -> {
                 val base = baseAlarm(id)
-                val n = (snoozesUsed[base] ?: 0) + 1
-                snoozesUsed[base] = n
+                val chains = snoozeChains.getOrPut(base) { mutableListOf() }
+                val i = chains.indexOf(snz.used).takeIf { it >= 0 } ?: chains.size.also { chains += snz.used }
+                val n = snz.used + 1
+                chains[i] = n
                 if (snz.max in 1 until n) problems += "#$base snoozed $n times, allowed ${snz.max}"
             }
 

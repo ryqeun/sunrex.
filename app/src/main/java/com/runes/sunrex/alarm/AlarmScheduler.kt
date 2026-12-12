@@ -45,7 +45,7 @@ class AlarmScheduler(private val context: Context) {
         p.all.keys.filter { it.startsWith(AT) }.forEach { key ->
             val id = key.removePrefix(AT).toLongOrNull() ?: return@forEach
             if (rememberBoot && id == TEST_ID) return@forEach // unlocked: re-armed from TEST_AT, as before
-            val at = p.getLong(key, 0)
+            val at = (p.all[key] as? Long) ?: return@forEach EventLog.add(context, "snapshot entry $id unreadable: skipped")
             if (at <= now) return@forEach // passed while the phone was off: reported as missed after unlock
             scheduleAt(
                 id,
@@ -62,6 +62,10 @@ class AlarmScheduler(private val context: Context) {
 
     /** A saved "Still up?" check comes back after a restart; one that came due meanwhile (within 3 h) is shown now. */
     private fun rearmWakeCheck(rememberBoot: Boolean) {
+        if (prefs.contains(WAKE_CHECK_AT) && prefs.all[WAKE_CHECK_AT] !is Long) {
+            prefs.edit().remove(WAKE_CHECK_AT).apply()
+            return EventLog.add(context, "wake check time unreadable: dropped")
+        }
         val at = prefs.getLong(WAKE_CHECK_AT, 0).takeIf { it > 0 } ?: return
         val now = WallClock.now()
         if (now - at >= LongRing.MAX_AFTER_ALARM_MS) {

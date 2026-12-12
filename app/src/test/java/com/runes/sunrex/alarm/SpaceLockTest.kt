@@ -32,7 +32,10 @@ class SpaceLockTest {
     private val nm get() = context.getSystemService(NotificationManager::class.java)
     private val am get() = shadowOf(context.getSystemService(ActivityManager::class.java))
 
+    private val mark = "test start " + java.util.UUID.randomUUID()
+
     @Before fun clean() {
+        EventLog.add(context, mark)
         AppDatabase.reset()
         context.deleteDatabase("sunrex.db")
         DeviceStorage.prefs(context, "scheduler").edit().clear().commit()
@@ -77,13 +80,15 @@ class SpaceLockTest {
 
     private fun missedTexts() = shadowOf(nm).allNotifications.map { it.extras.getString(NotificationCompat.EXTRA_TEXT).orEmpty() }
 
-    private fun logHas(text: String) = (1..100).any { EventLog.read(context).contains(text) || false.also { Thread.sleep(20) } }
+    /** [text] logged since this test began (the log outlives a test). */
+    private fun logHas(text: String) = (1..100).any { since().contains(text) || false.also { Thread.sleep(20) } }
+    private fun since() = EventLog.read(context).substringAfter(mark, "(test start marker scrolled out of the log)")
 
     @Test
     fun lockedSpaceIsNotAForceClose() {
         val scheduler = armThenErase(ApplicationExitInfo.REASON_USER_STOPPED)
         assertFalse("no force-closed banner", scheduler.wasKilled())
-        assertTrue(logHas("exit: space locked"))
+        assertTrue(since(), logHas("exit: space locked"))
         val texts = missedTexts()
         assertEquals(texts.toString(), 1, texts.size) // the missed-alarm notice stays
         assertFalse(texts[0], texts[0].contains("force-closed"))
@@ -94,7 +99,7 @@ class SpaceLockTest {
         val scheduler = armThenErase(ApplicationExitInfo.REASON_USER_REQUESTED)
         assertTrue(scheduler.wasKilled())
         assertTrue(missedTexts().single().contains("force-closed"))
-        assertFalse(EventLog.read(context).contains("exit: space locked"))
+        assertFalse(since().contains("exit: space locked"))
     }
 
     @Test
@@ -102,7 +107,7 @@ class SpaceLockTest {
         shadowOf(context.getSystemService(UserManager::class.java)).setManagedProfile(true)
         val scheduler = armThenErase(null)
         assertFalse(scheduler.wasKilled())
-        assertTrue(logHas("exit: space locked"))
+        assertTrue(since(), logHas("exit: space locked"))
         assertEquals(1, missedTexts().size)
     }
 

@@ -2,8 +2,8 @@ name: Real phones (one button)
 
 # CORE-24: every real-phone check from one Run button. Order (smallest, most important first):
 #   1. secrets doctor (zero test minutes)
-#   2. Firebase Test Lab, physical: RealPhoneRingTest + RealPhoneHardeningTest on the newest Pixel (Android 17 when
-#      listed) and the newest Samsung
+#   2. Firebase Test Lab, physical: RealPhoneRingTest + RealPhoneComebackTest + RealPhoneHardeningTest on the newest
+#      Pixel (Android 17 when listed), Samsung and Xiaomi/OPPO/vivo/realme/OnePlus phone (3 of the 5 free runs a day)
 #   3. BrowserStack: Vivo screen-off ring -> force-stop mid-ring on that Vivo -> Samsung, then Xiaomi, each only if
 #      plan.json says >= 5 minutes are left (.github/browserstack/sequence.sh). "BROWSERSTACK LIMIT HIT" stops the
 #      BrowserStack steps only.
@@ -78,7 +78,7 @@ jobs:
           dir="realphones-$GITHUB_RUN_ID"
           # shellcheck disable=SC2086 # $devs is a list of --device flags
           gcloud firebase test android run --type instrumentation --app apks/app.apk --test apks/test.apk \
-            --test-targets "class com.runes.sunrex.RealPhoneRingTest,com.runes.sunrex.RealPhoneHardeningTest" \
+            --test-targets "class com.runes.sunrex.RealPhoneRingTest,com.runes.sunrex.RealPhoneComebackTest,com.runes.sunrex.RealPhoneHardeningTest" \
             $devs --timeout 20m --results-dir "$dir" --quiet 2> >(tee gcloud.err >&2) || echo "::warning::Test Lab reported a failure (rows below)"
           bucket=$(grep -oE 'storage/browser/[^/]+' gcloud.err | head -1 | cut -d/ -f3)
           echo "gs=gs://$bucket/$dir" >> "$GITHUB_OUTPUT"

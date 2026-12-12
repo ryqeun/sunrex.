@@ -69,8 +69,13 @@ def check_browserstack():
     return {"state": "ok", "detail": detail, "minutes_left": left, "plan": keep}
 
 
+CHINA_OEMS = ("xiaomi", "redmi", "poco", "oppo", "vivo", "realme", "oneplus")
+
+
 def newest_models(models):
-    """From `models list --format=json`: newest physical Pixel and Samsung, each with its newest API level."""
+    """From `models list --format=json`: newest physical Pixel, Samsung and one phone of the Chinese OEMs that stop
+    background apps hardest (L8: Xiaomi/Redmi/POCO, OPPO, vivo, realme, OnePlus; whichever Test Lab lists), each with
+    its newest API level. Three device runs: inside the Spark plan's 5 physical runs a day."""
     out = {}
     for m in models:
         if m.get("form", "PHYSICAL") != "PHYSICAL":
@@ -79,7 +84,7 @@ def newest_models(models):
         if not vs:
             continue
         b = (m.get("manufacturer") or m.get("brand") or "").lower()
-        key = "pixel" if b == "google" else "samsung" if b == "samsung" else None
+        key = "pixel" if b == "google" else "samsung" if b == "samsung" else "china" if b in CHINA_OEMS else None
         if key and (key not in out or max(vs) > out[key]["api"]):
             out[key] = {"id": m["id"], "name": m.get("name", m["id"]), "api": max(vs)}
     return out

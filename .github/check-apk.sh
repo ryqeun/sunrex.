@@ -33,4 +33,13 @@ fi
 if unzip -p "$APK" 'classes*.dex' | grep -aq 'com\.runes\.sunrex\.e2e\.'; then
   echo "::error::e2e hook actions found in the code of $APK"; fail=1
 fi
+# L5: the built-in sounds are the last fallback of every ring; resource shrinking (R8) must never drop one, and each
+# must hold audio (a stripped or empty file rings silent).
+res=$("$AAPT2" dump resources "$APK")
+for r in sunrex_alarm sunrex_siren sunrex_chimes; do
+  echo "$res" | grep -q "raw/$r" || { echo "::error::built-in sound raw/$r missing from $APK"; fail=1; continue; }
+  f=$(echo "$res" | grep -A2 "raw/$r" | grep -oE '\(file\) [^ ]+' | head -1 | cut -d' ' -f2)
+  size=$(unzip -l "$APK" "$f" 2>/dev/null | awk 'NR==4 {print $1}')
+  [ "${size:-0}" -gt 10000 ] || { echo "::error::built-in sound raw/$r is ${size:-0} bytes in $APK"; fail=1; }
+done
 exit $fail

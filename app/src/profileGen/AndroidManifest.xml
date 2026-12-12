@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CI-only (profileGen = release without R8 + this adb hook, L4 profile recording): lets the emulator tests drive the shrunk app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- S4 measurement only (CI builds): with the routes blocked it wakes the display but the ring screen still
+         doesn't show (run 47075709322), so the app the owner installs doesn't declare it. The app op defaults to off. -->
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
+    <application>
+        <receiver
+            android:name=".E2eHooks"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.runes.sunrex.e2e.ADD" />
+                <action android:name="com.runes.sunrex.e2e.CLEAR" />
+                <action android:name="com.runes.sunrex.e2e.DUMP_HEAP" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

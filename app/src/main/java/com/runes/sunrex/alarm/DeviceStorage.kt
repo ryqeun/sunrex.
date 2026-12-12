@@ -10,7 +10,7 @@ import java.io.File
  */
 object DeviceStorage {
     fun context(c: Context): Context = c.createDeviceProtectedStorageContext()
-    fun prefs(c: Context, name: String) = context(c).getSharedPreferences(name, Context.MODE_PRIVATE)
+    fun prefs(c: Context, name: String): android.content.SharedPreferences = TolerantPrefs(context(c).getSharedPreferences(name, Context.MODE_PRIVATE))
     fun isUnlocked(c: Context) = c.getSystemService(UserManager::class.java).isUserUnlocked
 
     private val MOVED_PREFS = listOf("scheduler", "ring_log", "exit_log")

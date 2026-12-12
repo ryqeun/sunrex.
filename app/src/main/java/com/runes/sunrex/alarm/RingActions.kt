@@ -19,7 +19,7 @@ object RingActions {
     /** The mission was solved. True if another alarm is waiting, so the ring screen stays for it. */
     fun solved(c: Context): Boolean {
         EventLog.add(c, "mission solved")
-        RingTrace.note(RingTrace.Kind.SOLVED, RingState.alarmId, RingState.dueAt)
+        RingTrace.note(RingTrace.Kind.SOLVED, RingState.alarmId, RingState.dueAt, RingState.snooze)
         RingState.dismissing = true
         RingLog.markDone(c, RingState.alarmId, RingState.dueAt)
         c.getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_ID)

@@ -71,6 +71,14 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
         }
+        // L4 (CORE-39), CI-only: the release build without R8, so the e2e `profilegen` run records what app start and
+        // the ring path execute under their real names (R8 maps the profile onto the shrunk release). Never shipped.
+        create("profileGen") {
+            initWith(getByName("e2eRelease"))
+            isMinifyEnabled = false
+            isShrinkResources = false
+            matchingFallbacks += listOf("release")
+        }
     }
 
     // CORE-8: AGP 9's built-in Kotlin compiles .kt only from the kotlin source dirs; an extra java.srcDir no longer
@@ -80,6 +88,8 @@ android {
         getByName("e2e").kotlin.srcDir("src/e2eShared/java")
         getByName("e2eRelease").java.srcDir("src/e2eShared/java")
         getByName("e2eRelease").kotlin.srcDir("src/e2eShared/java")
+        getByName("profileGen").java.srcDirs("src/e2eShared/java", "src/e2eRelease/java")
+        getByName("profileGen").kotlin.srcDirs("src/e2eShared/java", "src/e2eRelease/java")
     }
 
     buildFeatures {

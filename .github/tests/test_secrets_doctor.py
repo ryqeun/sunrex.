@@ -69,6 +69,8 @@ MODELS = [
     {"id": "oriole", "name": "Pixel 6", "manufacturer": "Google", "form": "PHYSICAL", "supportedVersionIds": ["31", "33"]},
     {"id": "tokay", "name": "Pixel 9", "manufacturer": "Google", "form": "PHYSICAL", "supportedVersionIds": ["35", "37"]},
     {"id": "e3q", "name": "Galaxy S24 Ultra", "manufacturer": "Samsung", "form": "PHYSICAL", "supportedVersionIds": ["34"]},
+    {"id": "PD2324", "name": "vivo X100", "manufacturer": "vivo", "form": "PHYSICAL", "supportedVersionIds": ["34", "35"]},
+    {"id": "2201117TG", "name": "Redmi Note 11", "manufacturer": "Xiaomi", "form": "PHYSICAL", "supportedVersionIds": ["33"]},
     {"id": "MediumPhone.arm", "name": "Medium", "manufacturer": "Generic", "form": "VIRTUAL", "supportedVersionIds": ["36"]},
 ]
 
@@ -89,6 +91,7 @@ def test_firebase_ok_lists_newest_pixel_and_samsung(tmp_path):
     assert fbres["state"] == "ok", fbres
     assert fbres["models"]["pixel"] == {"id": "tokay", "name": "Pixel 9", "api": 37}
     assert fbres["models"]["samsung"]["api"] == 34 and "firebase=ok" in out
+    assert fbres["models"]["china"] == {"id": "PD2324", "name": "vivo X100", "api": 35} # newest of the listed OEM phones
 
 
 def test_firebase_auth_refused(tmp_path):

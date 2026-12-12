@@ -551,7 +551,7 @@ fault_solve() { # fault_solve NAME: mission up, solved, quiet, nothing left arme
 since() { evlog | awk -v k="$1" '$0 ~ k {b = ""; f = 1} f {b = b $0 "\n"} END {printf "%s", b}'; } # log from the LAST line matching $1
 log_since_has() { since "$1" | grep -q "$2"; } # log_since_has MARK REGEX: REGEX logged since the last MARK line
 scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with the documented fallback, mission solvable, log explains it
-  log "== CORE-33: faults: sound gone/unreadable, volume at minimum, DND, incoming call, prefs and database corrupted =="
+  log "== CORE-33: faults: sound gone/unreadable, volume at minimum, DND, incoming call, prefs and database corrupted, disk full at a snooze =="
   open_app; hook CLEAR; home
   # Row 20: the chosen ringtone is gone (MediaStore entry deleted) -> built-in beeps, logged
   local gone=content://media/external/audio/media/987654321
@@ -642,9 +642,85 @@ scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with t
   check "faults db: sound playing" wait_for 10 sound_on
   log "  log after the corruption: $(evlog | awk 'index($0, "at 20:00") {f = 1} f' | head -12 | tr '\n' '|')"
   fault_solve db
+  # L5: the disk is full when a snooze is saved (its snapshot and the log cannot be written) -> it still rings
+  hook CLEAR; open_app; home
+  adb shell "dd if=/dev/zero of=/data/local/tmp/sunrex-fill bs=4194304 2>/dev/null; sync"
+  log "  /data after filling: $(adb shell df /data | tail -1 | tr -s ' ')"
+  hook SNOOZE --ei minutes 2 --es label fullsnz
+  check "faults full disk: snooze armed" wait_for 15 pending_has RING
+  screen_off; clock_plus 100
+  check "faults full disk: snooze rings" wait_for 60 ringing
+  check "faults full disk: sound playing" wait_for 10 sound_on
+  adb shell rm -f /data/local/tmp/sunrex-fill
+  fault_solve "full disk"
   check "faults: no crash line in the event log but the injected one" sh -c "! adb shell cat /data/user_de/0/$P/files/events.log | grep 'CRASH' | grep -qv 'e2e: injected crash'"
   check "faults: no Sunrex crash in logcat but the injected one" sh -c "! adb logcat -d -b crash | grep -A3 'Process: $P' | grep -E 'Exception|Error' | grep -qv 'e2e: injected crash'"
   hook CLEAR
+}
+
+# L4 (CORE-39): cold start of this build vs main's, both plain release APKs (same signing key) on the same emulator.
+# Each install gets its shipped profile applied (ProfileInstaller, then a speed-profile compile, as a phone does a while
+# after install), then PERF_N cold starts (process killed in the background). A B A B order cancels emulator drift.
+perf_prepare() { # perf_prepare APK
+  adb uninstall $P >/dev/null 2>&1; adb install "$1" >/dev/null || return 1
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  adb shell am start -W -n $P/$C.MainActivity >/dev/null; sleep 8; home
+  adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n $P/androidx.profileinstaller.ProfileInstallReceiver >/dev/null 2>&1
+  sleep 3; adb shell am force-stop $P
+  adb shell cmd package compile -f -m speed-profile $P >/dev/null 2>&1
+}
+perf_starts() { # perf_starts N: N cold start times (ms), one per line
+  for _ in $(seq "$1"); do
+    home; adb shell am kill $P; sleep 2
+    adb shell am start -W -n $P/$C.MainActivity | grep -oE 'TotalTime: [0-9]+' | grep -oE '[0-9]+'
+  done
+}
+pct() { sort -n | awk -v p="$1" '{a[NR] = $1} END {i = int((NR - 1) * p / 100 + 0.5) + 1; print a[i]}'; } # pct P < values
+scenario_perf() {
+  log "== L4: cold start p50/p95, this build vs main =="
+  if [ ! -f "${BASE_APK:-}" ] || [ ! -f "${PLAIN_APK:-}" ]; then note "perf: main's APK and this build's plain release APK present" false; return; fi
+  local n=${PERF_N:-10} base="" cand=""
+  for round in 1 2; do
+    perf_prepare "$BASE_APK" && base="$base $(perf_starts "$n" | tr '\n' ' ')"
+    perf_prepare "$PLAIN_APK" && cand="$cand $(perf_starts "$n" | tr '\n' ' ')"
+    log "  round $round done"
+  done
+  local b50 b95 c50 c95
+  b50=$(echo $base | tr ' ' '\n' | pct 50); b95=$(echo $base | tr ' ' '\n' | pct 95)
+  c50=$(echo $cand | tr ' ' '\n' | pct 50); c95=$(echo $cand | tr ' ' '\n' | pct 95)
+  log "perf: main cold start ms p50 $b50 p95 $b95 (n=$(echo $base | wc -w)):$base"
+  log "perf: this build cold start ms p50 $c50 p95 $c95 (n=$(echo $cand | wc -w)):$cand"
+  echo "perf API $API: main p50 $b50 / p95 $b95 ms; this build p50 $c50 / p95 $c95 ms" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  check "perf: $(( 2 * n )) cold starts measured for each build" sh -c "[ $(echo $base | wc -w) -ge $(( 2 * n )) ] && [ $(echo $cand | wc -w) -ge $(( 2 * n )) ]"
+  check "perf: this build's p50 no more than 10 % slower than main's" sh -c "[ ${c50:-999999} -le $(( ${b50:-0} * 110 / 100 )) ]"
+  adb uninstall $P >/dev/null 2>&1; adb install "$APK" >/dev/null # back to the e2e build for anything after
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+}
+
+# L4 (CORE-39): record what app start, the editor and a full ring (sound, ring screen, mission) execute, as an ART
+# profile with real names (profileGen build: release without R8). The text lands in shots/ for baseline-prof.txt.
+scenario_profilegen() {
+  log "== L4: record the app-start and ring-path profile =="
+  if [ ! -f "${PROFILE_APK:-}" ]; then note "profilegen: profileGen APK present" false; return; fi
+  adb uninstall $P >/dev/null 2>&1; check "profilegen: profileGen APK installs" adb install "$PROFILE_APK" || return
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  adb shell cmd package compile --reset $P >/dev/null 2>&1
+  for _ in 1 2 3; do home; adb shell am kill $P; sleep 2; adb shell am start -W -n $P/$C.MainActivity >/dev/null; sleep 3; done
+  open_editor; save_alarm; hook CLEAR
+  hook ADD --ei inMinutes 1 --es label profile; home; screen_off
+  check "profilegen: rings" wait_for 150 ringing
+  screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; wait_for 20 ring_screen_top
+  check "profilegen: mission solved" solve_rest
+  check "profilegen: quiet" wait_for 10 quiet
+  open_app; sleep 3
+  local pid; pid=$(adb shell pidof $P | tr -d '\r')
+  [ -n "$pid" ] && adb shell kill -s SIGUSR1 "$pid"; sleep 5 # ART writes the profile now
+  adb shell cmd package dump-profiles --dump-classes-and-methods $P >/dev/null 2>&1 || adb shell cmd package dump-profiles $P >/dev/null 2>&1
+  mkdir -p shots; adb pull "/data/misc/profman/$P-primary.prof.txt" shots/profile-raw.txt >/dev/null 2>&1
+  check "profilegen: profile recorded" sh -c "[ \$(grep -c 'com/runes/sunrex' shots/profile-raw.txt 2>/dev/null || echo 0) -gt 50 ]"
+  log "  profile lines: $(wc -l < shots/profile-raw.txt 2>/dev/null), own code: $(grep -c 'com/runes/sunrex' shots/profile-raw.txt 2>/dev/null)"
+  hook CLEAR; adb uninstall $P >/dev/null 2>&1; adb install "$APK" >/dev/null
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 }
 
 set_tz() { # G2: change the time zone like Settings does (alarm service), fall back to prop + broadcast
@@ -1636,6 +1712,8 @@ want queue && scenario_queue
 want resume && scenario_resume
 want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the other runs
 [[ " ${SCENARIOS:-} " == *" restrict "* ]] && scenario_restrict # CORE-34: ~8 min (> 5, so not in "all"): nightly + weekly
+[[ " ${SCENARIOS:-} " == *" profilegen "* ]] && scenario_profilegen # never part of "all": L4 profile recording
+[[ " ${SCENARIOS:-} " == *" perf "* ]] && scenario_perf         # never part of "all": L4 measurement (own emulator)
 [[ " ${SCENARIOS:-} " == *" faults "* ]] && scenario_faults     # not yet in "all": CORE-33 (~12 min)
 [[ " ${SCENARIOS:-} " == *" user2 "* ]] && scenario_user2       # never part of "all": CORE-21 probe
 [[ " ${SCENARIOS:-} " == *" chaos "* ]] && scenario_chaos       # never part of "all": 30 min (CORE-19)

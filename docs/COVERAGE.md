@@ -22,7 +22,7 @@ red until then.
 | 1 | Rings with the process dead / phone idle | E `doze`: rings in Doze + saver; E `flow`: ringing comes back after process death | — |
 | 2 | Doze, saver, low battery | E `doze` (all 11 checks); E `chaos` (Doze steps, saver toggles) | — |
 | 3 | Ring service blocked from starting | Code path only | Real phone only (OEM block). CORE-34: background-restricted (`appops RUN_ANY_IN_BACKGROUND ignore`, API 26 `RUN_IN_BACKGROUND`) does **not** block it: e2e `restrict` "bgrestricted: rings / sound / mission" (47452734688, 26/34/37). The refusal itself stays real-phone only |
-| 4 | Backup ring 60 s later | U `RingServiceTest`, `SchedulerPathsTest`; E `two`: no extra rings from backups | Backup actually *ringing* when the main ring never started: **→ CORE-33** (ring activity/service fault) |
+| 4 | Backup ring 60 s later | U `RingServiceTest`, `SchedulerPathsTest`; E `two`: no extra rings from backups | — (L5: U `AlarmReceiverTest.backupAndCatchUpRingOnlyIfTheRingNeverStarted`: the backup rings when the main ring never started, and when the ring log can't be read) |
 | 5 | Force-stop erases alarms → re-arm, banner, missed notice | U `MissedAlarmTest` (incl. CORE-33: Android 8 keeps the PendingIntents → `getNextAlarmClock` check; concurrent re-arms report once), `SpaceLockTest`; E `resume` (ringing case); **E `escape` (CORE-32a): force-stop erased the alarms, re-armed on app start, ERASED logged, missed logged once with the force-close reason, missed notification posted, force-closed banner shown** | Vivo swipe-away: VIVO-TEST step 6 / `realphones.yml` Appium force-stop |
 | 6 | Reboot re-arms | E `reboot` (26/34/37), `soak` day 3 | — |
 | 7 | Direct boot ring before unlock | E `reboot`: re-armed while locked, mission before first unlock (API 34+) | — |
@@ -38,18 +38,18 @@ red until then.
 | 17 | Rotation / dark mode | E `flow`: progress kept after rotation / dark mode; `chaos` rotate | — |
 | 18 | Volume raised | U `VolumeGuardTest`, `RingServiceTest`; E `faults` volume (26 + 34 green, run 47417565479; on 37 a background app can't lower the alarm volume, so the fault can't be injected) | — |
 | 19 | Silent / vibrate / DND | E `doze`: log: phone mode recorded; E `faults`: DND priority rings with sound, total silence rings + logged (34/37 green, run 47417565479; DND can't be set from the shell on API 26) | — |
-| 20 | Ringtone gone → built-in | U `SoundPlanTest`; E `faults`: gone + unreadable ringtone → built-in beeps, logged (26/34/37 green, run 47412592675) | — |
+| 20 | Ringtone gone → built-in | U `SoundPlanTest`; E `faults`: gone + unreadable ringtone → built-in beeps, logged (26/34/37 green, run 47412592675); L5: U `RingServiceEffectsTest` audio focus refused at ring start → rings anyway, logged; E `faults` "call" (focus held by the call); CI `check-apk.sh`: built-in sounds present in the release APK | — |
 | 21 | Vivo default alarm silent | Built-in sound is the default | Real phone only (VIVO-TEST step 7 hears it) |
 | 22 | Ring > 30 min keeps its wake lock | E `longring` (manual, 60 min: run 47190450435) | — |
 | 23 | Still up? | E `flow`: Still up? shown, confirm, no re-ring; `tz`, `soak` | — |
-| 24 | Migration fails → copy restored | U `DbSafetyTest`, `MigrationTest` | Migration chain from every published schema with data: **→ CORE-35** |
+| 24 | Migration fails → copy restored | U `DbSafetyTest`, `MigrationTest` | — (U `MigrationTest.v1AlarmsSurviveEveryUpgradeWithAllFields`, `everyPublishedVersionHasAnExportedSchemaAndATestDatabase`; E `oldapk` (L2): the pre-audit build upgraded mid-migration) |
 | 25 | Destructive migration | CI `checks.sh` grep | — |
 | 26 | Restore / new phone | U `BackupTest`, `MigrationTest` (every published DB version has a schema + test DB; a v1 backup restored over the open DB is migrated and armed); E `backup` (CORE-35, in `all`): `bmgr` backup on the local transport holds only `db/sunrex.db` (cloud rules; D2D rules on API 31+), uninstall, install restores at install, both alarms armed with the app never opened, it rings and is solved, labels kept | Real Google cloud backup / a real phone-to-phone transfer: real phone only |
 | 27 | Log rotates at 64 KB | U `RotatingLogTest` | — |
 | 28 | Exported receiver poked | CI: 2 exported components; E `fuzz` (CORE-36, in `all`): no action / garbage / our private RING and RESUME actions / wrong-typed and 30 KB extras at the receiver, garbage action/data/extras/flags at the launcher: no crash or ANR, each logged as ignored, nothing else happens, the armed alarm still rings; CI `check-apk.sh`: no E2eHooks receiver or actions in a shipped APK | Also from a second app (`.github/e2e/otherapp`, own uid, CORE-36): alien Serializable extras at the receiver and launcher, spoofed BOOT/TIME/PACKAGE_REPLACED (Android refuses), non-exported ring service/activity/receiver (refused / not delivered): no crash, schedule unchanged |
 | 29 | INTERNET permission sneaks in | CI `check-apk.sh` | — |
 | 30 | Uncaught crash logged | U `CrashLogTest` (incl. mid-ring path); E `chaos`: no crash line; E `faults` crash | — |
-| 31 | Disk full / DB broken while ringing | U `DiskFailureTest`; E `chaos` (/data filled to ~45 MB); E `faults`: `scheduler.xml` garbled and `sunrex.db` overwritten while armed → rings, sound, solved (26/34/37 green) | DB *locked* by another process: not reproducible from the shell |
+| 31 | Disk full / DB broken while ringing | U `DiskFailureTest`; E `chaos` (/data filled to ~45 MB); E `faults`: `scheduler.xml` garbled and `sunrex.db` overwritten while armed → rings, sound, solved (26/34/37 green); L5: U `FaultInjectionTest` (snapshot values of the wrong type: the rest re-arms, locked and unlocked), E `faults` "full disk" (a snooze saved with /data full still rings), CI `check-apk.sh` (the three built-in sounds survive R8 in the release APK, each > 10 KB) | DB *locked* by another process: not reproducible from the shell |
 | 32 | Notifications / channel off | U `NotifyCheckTest`, `SchedulerPathsTest`; E `perms` (notifications revoked); E `faults` channel deleted → re-created, mission by itself (added `764a83c`) | Channel *silenced* by the user: no shell command sets a channel's importance; unit only |
 | 33 | Exact alarm granted later (API 31–32) | U `RescheduleReceiverTest` | Emulator set is 26/34/37: no API 31–32 image; unit only |
 | 34 | Locale changed | U `RescheduleReceiverTest` | `LOCALE_CHANGED` is protected; `cmd locale` isn't on every image: unit only (no ring-path effect) |
@@ -65,7 +65,7 @@ red until then.
 | 44 | Volume keys | U `VolumeGuardTest`, `RingTouchTest`; **E `escape` (CORE-32a): volume keys on the ring screen → unchanged; after Home → put back + logged** | — |
 | 45 | Clock changed mid-ring | U `LongRingTest`, `UnsolvedRingTest`; **E `escape` (CORE-32a): clock +3 h 5 min mid-ring → still ringing with sound, no ring end logged** | — |
 | 46 | Reboot / force-stop mid-ring resumes | U `UnsolvedRingTest`; E `resume` (16 checks) | Reboot mid-ring on a real phone: VIVO-TEST step 8 (owner) |
-| 47 | Tapjacking overlay | U `RingTouchTest` | Needs a second overlay APK: **→ CORE-36** (its second test APK can draw the overlay) |
+| 47 | Tapjacking overlay | U `RingTouchTest` | Unit only (L5): an e2e overlay needs SYSTEM_ALERT_WINDOW on a second test APK; obscured touches are dropped by the view flag `RingTouchTest` checks, and the overlay cannot stop the sound or the ring |
 | 48 | Ring right after boot (Android 15+) | U `RingForegroundTest`; E `resume`: sound playing after a resume at boot | — |
 | 49–50 | Android 17 audio hardening | E `flow`/`reboot`/`resume`: audio hardening left the ring alone; I `RealPhoneHardeningTest` | Test mode `enable`/`throw`: real Android 17 phone (`realphones.yml` Test Lab) |
 | 51 | Memory limiter | E `memlimit` (manual) | Limiter disabled on the emulator: real Android 17 phone |
@@ -91,6 +91,7 @@ red until then.
 | 72 | Clock-jump catch-up rings its full 3 h (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` | — |
 | 73 | Update from the pre-audit build with pending rings; interrupted migration (L2) | E `oldapk` | The published 38dd6f8 artifact expires 2027-03-05; after that the job rebuilds that commit (reproducible, same key) |
 | 74 | Armed under DND total silence: logged, banner, Settings check (L6) | U `PermissionStateTest`; E `dnd` (34/37) | API 26–27: no priority-mode alarm policy; total silence itself covered by row 19 (`faults`) |
+| 75 | Garbled saved ring values re-arm what can be read (L5) | U `FaultInjectionTest` (locked and unlocked) | — |
 
 ## Escape routes (H1)
 

@@ -69,4 +69,13 @@ def test_testlab_device_flags(tmp_path):
     (tmp_path / "m.json").write_text(json.dumps(MODELS))
     p = subprocess.run([sys.executable, os.path.join(GH, "testlab_results.py"), "--device-flags", str(tmp_path / "m.json")],
                        capture_output=True, text=True, check=True)
-    assert p.stdout.split() == ["--device=model=tokay,version=37", "--device=model=e3q,version=34"]
+    assert p.stdout.split() == ["--device=model=tokay,version=37", "--device=model=e3q,version=34",
+                                "--device=model=PD2324,version=35"]
+
+
+def test_testlab_oldest_flag(tmp_path):
+    from test_secrets_doctor import MODELS
+    (tmp_path / "m.json").write_text(json.dumps(MODELS))
+    p = subprocess.run([sys.executable, os.path.join(GH, "testlab_results.py"), "--oldest-flag", str(tmp_path / "m.json")],
+                       capture_output=True, text=True, check=True)
+    assert p.stdout.strip() == "--device=model=oriole,version=33"  # first of the API-33 phones; the virtual one is left out

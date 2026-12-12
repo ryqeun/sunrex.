@@ -5,13 +5,13 @@ on:
   workflow_dispatch:
     inputs:
       apis:
-        description: "API levels (JSON list)"
+        description: "API levels (JSON list); \"38.0-beta1\" = Android 18 beta (16 KB pages)"
         default: '[26, 34, "37.0"]'
       variant:
         description: "APK: release (R8, what the owner runs), debug (LeakCanary + StrictMode) or both"
         default: release
       scenarios:
-        description: "Scenarios: all, or any of upgrade perms tz flow overlay two doze monkey screenoff escape fuzz backup (CORE-35 backup/restore) oldapk (L2 upgrade from 38dd6f8 + interrupted v2->v3 migration) dnd (L6 armed under DND total silence) a11y (L7 mission with a screen reader on) restrict (CORE-34, ~8 min: nightly + weekly, not in all) rearm (A1 saved snooze + Still up? after restarts) queue (A4 waiting alarms after a process death) resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only) instr (real-phone instrumentation tests, manual only) chaos (30 min random disruptions, manual + weekly) user2 (private space probe, manual only) faults (CORE-33 ring-time faults, manual for now)"
+        description: "Scenarios: all, or any of upgrade perms tz flow overlay two doze monkey screenoff escape fuzz backup (CORE-35 backup/restore) oldapk (L2 upgrade from 38dd6f8 + interrupted v2->v3 migration) dnd (L6 armed under DND total silence) a11y (L7 mission with a screen reader on) restrict (CORE-34, ~8 min: nightly + weekly, not in all) rearm (A1 saved snooze + Still up? after restarts) queue (A4 waiting alarms after a process death) resume reboot extras longring (60 min, manual only) soak (7-day clock soak, ~60 min, manual only) idle (standby cost, 30 min, manual only) memlimit (row 51 probe, manual only) instr (real-phone instrumentation tests, manual only) chaos (30 min random disruptions, manual + weekly) user2 (private space probe, manual only) faults (CORE-33 ring-time faults, manual for now) perf (L4 cold start p50/p95 vs main's APK, manual + weekly) profilegen (L4: record the start/ring profile, manual)"
         default: all
       idle_min:
         description: "Minutes for the idle scenario (I4)"
@@ -53,7 +53,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             runs=$(python3 -c 'import json,sys; a=json.loads(sys.argv[1]); v=sys.argv[2]; vs=["release","debug"] if v=="both" else [v]; print(json.dumps([{"api":x,"variant":y} for y in vs for x in a]))' '${{ inputs.apis }}' '${{ inputs.variant }}')
           elif [ "${{ github.event.schedule }}" = "23 21 * * 0" ]; then
-            runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug","scenarios":"flow extras"},{"api":28,"variant":"release","ram":"1024M","scenarios":"flow two monkey"},{"api":34,"variant":"release","scenarios":"chaos"},{"api":26,"variant":"release","scenarios":"restrict"},{"api":34,"variant":"release","scenarios":"restrict"}]'
+            runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug","scenarios":"flow extras"},{"api":28,"variant":"release","ram":"1024M","scenarios":"flow two monkey"},{"api":34,"variant":"release","scenarios":"chaos"},{"api":26,"variant":"release","scenarios":"restrict"},{"api":34,"variant":"release","scenarios":"restrict"},{"api":"38.0-beta1","variant":"release","scenarios":"memlimit resume flow"},{"api":34,"variant":"release","scenarios":"perf"}]'
           elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 93600 ]; then
             runs='[]' # nightly, but nothing new on main in 26 h: nothing new to test
           else runs='[{"api":"37.0","variant":"release","scenarios":"upgrade perms flow overlay two doze screenoff escape fuzz backup restrict"}]'; fi
@@ -68,13 +68,19 @@ jobs:
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       # Higher than any published versionCode, so the upgrade test can install over the "latest" APK.
       - if: steps.m.outputs.runs != '[]'
-        run: ./gradlew assembleE2e assembleE2eRelease assembleDebug assembleDebugAndroidTest
+        run: ./gradlew assembleE2e assembleE2eRelease assembleRelease assembleProfileGen assembleDebug assembleDebugAndroidTest
         env: { VERSION_CODE: "2000000000", STANDBY_SERVICE: "${{ inputs.standby || 'on' }}" }
       - if: steps.m.outputs.runs != '[]'
         run: |
           mkdir apks && cp app/build/outputs/apk/e2e/app-e2e.apk apks/debug.apk
           cp app/build/outputs/apk/e2eRelease/app-e2eRelease.apk apks/release.apk
           cp app/build/outputs/apk/debug/app-debug.apk apks/plain-debug.apk # CORE-15 instr scenario
+          cp app/build/outputs/apk/release/app-release.apk apks/plain-release.apk # L4 perf: this build as shipped
+          cp app/build/outputs/apk/profileGen/app-profileGen.apk apks/profilegen.apk # L4 profilegen: release without R8
+          # L4 perf: main's shipped APK, from the newest green build of main (same signing key)
+          base=$(gh api "repos/${{ github.repository }}/actions/workflows/android.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id') || true
+          gh run download "$base" -n sunrex-apk -D base && cp base/sunrex-release.apk apks/base.apk &&
+            echo "perf base: main build run $base" >> "$GITHUB_STEP_SUMMARY" || echo "perf base: not available" >> "$GITHUB_STEP_SUMMARY"
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/test.apk
           bash .github/e2e/otherapp/build.sh apks/otherapp.apk # CORE-36: second app for the fuzz scenario
           bash .github/e2e/reader/build.sh apks/reader.apk # L7: test-only screen reader for the a11y scenario
@@ -115,10 +121,11 @@ jobs:
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
-          target: google_apis
+          # L10: Android 18 (API 38) ships only as a 16 KB-page beta image so far
+          target: ${{ startsWith(format('{0}', matrix.api), '38') && 'google_apis_ps16k' || 'google_apis' }}
           profile: pixel_5
           ram-size: ${{ matrix.ram || inputs.ram || '' }} # weekly low-end run: 1 GB on Android 9 (D5)
-          script: SCENARIOS="${{ matrix.scenarios }}" VARIANT=${{ matrix.variant }} OLD_APK=published.apk OLD38_APK=old38.apk bash .github/e2e/run.sh ${{ matrix.variant }}.apk
+          script: SCENARIOS="${{ matrix.scenarios }}" VARIANT=${{ matrix.variant }} OLD_APK=published.apk OLD38_APK=old38.apk BASE_APK=base.apk PLAIN_APK=plain-release.apk PROFILE_APK=profilegen.apk bash .github/e2e/run.sh ${{ matrix.variant }}.apk
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "e2e-shots-api${{ matrix.api }}-${{ matrix.variant }}${{ matrix.ram && '-lowram' || '' }}-${{ matrix.scenarios == 'chaos' && 'chaos' || matrix.shard }}", path: shots/ }

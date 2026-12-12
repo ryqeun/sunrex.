@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CORE-24: Test Lab JUnit results -> one realphone row per test case.
 
-Usage: testlab_results.py RESULTS_DIR [GS_URL [MODELS_JSON]]  |  testlab_results.py --device-flags MODELS_JSON
+Usage: testlab_results.py RESULTS_DIR [GS_URL [MODELS_JSON]]  |  testlab_results.py --device-flags|--oldest-flag MODELS_JSON
 RESULTS_DIR holds what `gsutil cp -r gs://<bucket>/<dir>` downloads: one folder per device, named
 <model>-<api>-<locale>-<orientation>, each with test_result_*.xml (+ video.mp4). GS_URL (gs://bucket/dir) makes
 the video link. Prints a summary line per case; exit 1 if any case failed or errored.
@@ -47,9 +47,21 @@ def device_flags(models_json):
     return " ".join(f"--device=model={m['id']},version={m['api']}" for m in picks.values())
 
 
+def oldest_flag(models_json):
+    """--device flag for the physical phone whose newest Android is the oldest (Test Lab lists no RAM: the closest to
+    a cheap low-RAM phone), at that Android; empty if none."""
+    import json
+    best = None
+    for m in json.load(open(models_json)):
+        vs = [int(v) for v in m.get("supportedVersionIds", []) if str(v).isdigit()]
+        if m.get("form", "PHYSICAL") == "PHYSICAL" and vs and (best is None or max(vs) < best[1]):
+            best = (m["id"], max(vs))
+    return f"--device=model={best[0]},version={best[1]}" if best else ""
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "--device-flags":
-        print(device_flags(sys.argv[2]))
+    if sys.argv[1] in ("--device-flags", "--oldest-flag"):
+        print(device_flags(sys.argv[2]) if sys.argv[1] == "--device-flags" else oldest_flag(sys.argv[2]))
         sys.exit(0)
     names = {}
     if len(sys.argv) > 3 and os.path.exists(sys.argv[3]):  # models.json from `models list`: readable names
