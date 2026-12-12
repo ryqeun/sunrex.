@@ -82,7 +82,7 @@ class SpaceLockTest {
 
     /** [text] logged since this test began (the log outlives a test). */
     private fun logHas(text: String) = (1..100).any { since().contains(text) || false.also { Thread.sleep(20) } }
-    private fun since() = EventLog.read(context).substringAfter(mark, "(test start marker scrolled out of the log)")
+    private fun since() = EventLog.read(context).let { it.substringAfter(mark, "(test start marker scrolled out of the log; tail:)\n" + it.lines().takeLast(60).joinToString("\n")) }
 
     @Test
     fun lockedSpaceIsNotAForceClose() {
