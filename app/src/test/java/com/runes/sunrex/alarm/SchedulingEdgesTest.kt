@@ -270,4 +270,69 @@ class SchedulingEdgesTest {
         assertEquals(1, count("recent apps: could not hide the main screen: java.lang.SecurityException: no tasks"))
         assertEquals(1, count("recent apps: could not show the main screen: java.lang.SecurityException: no tasks"))
     }
+
+    // ---- exact boundaries (L3) ----
+
+    @Test
+    fun aZeroWakeCheckTimeMeansNoneAndAnUnreadableOneIsRemoved() {
+        prefs.edit().putLong("wake_check_at", 0).commit()
+        AlarmScheduler(context).rearmFromSnapshot()
+        assertEquals(0, count("wake check not re-armed"))
+        assertTrue(wakeChecks().isEmpty())
+        prefs.edit().putString("wake_check_at", "soon").commit()
+        AlarmScheduler(context).rearmFromSnapshot()
+        assertFalse(prefs.contains("wake_check_at"))
+        assertEquals(1, count("wake check time unreadable: dropped"))
+    }
+
+    @Test
+    fun aSavedRingDueThisVeryMomentIsLeftToTheMissedCheck() {
+        prefs.edit().putLong("at_7", now).putLong("at_8", now + 1).commit()
+        AlarmScheduler(context).rearmFromSnapshot()
+        assertTrue(rings(7).isEmpty())
+        assertEquals(now + 1, rings(8).single().triggerAtTime)
+    }
+
+    @Test
+    fun aBrokenDatabaseStillArmsAMidnightAlarmWhoseSavedRingIsDueNow() = runBlocking {
+        prefs.edit().putInt("days_45", 127).putInt("hm_45", 0).putLong("at_45", now)
+            .putInt("days_0", 127).putInt("hm_0", 9 * 60).commit()
+        breakDatabase()
+        AlarmScheduler(context).rescheduleAll(cause = "BOOT_COMPLETED")
+        assertEquals(AlarmScheduler.nextTrigger(0, 0, 127), prefs.getLong("at_45", 0))
+        assertTrue(rings(0).isEmpty()) // id 0 is no alarm
+    }
+
+    @Test
+    fun aNormalRingCarriesNoCountFromAndIsLogged() {
+        AlarmScheduler(context).schedule(Alarm(id = 46, hour = 6, minute = 0, days = 127, label = "x"))
+        assertFalse(shadowOf(rings(46).single().operation).savedIntent.hasExtra(AlarmScheduler.EXTRA_COUNT_FROM))
+        assertEquals(1, count("scheduled #46 for "))
+    }
+
+    @Test
+    fun theBootCountIsRememberedWithTheArmedTime() {
+        android.provider.Settings.Global.putInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7)
+        AlarmScheduler(context).schedule(Alarm(id = 47, hour = 6, minute = 0, days = 127))
+        assertEquals(7, prefs.getInt(AlarmScheduler.BOOT_COUNT, -1))
+        assertEquals(now, prefs.getLong(AlarmScheduler.ARMED_AT, 0))
+        android.provider.Settings.Global.putInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 0)
+    }
+
+    @Test
+    fun aDueTimeNotYetRungIsKeptWhenTheNextTimeIsArmed() {
+        prefs.edit().putLong("at_48", now - 60_000).commit()
+        AlarmScheduler(context).schedule(Alarm(id = 48, hour = 6, minute = 0, days = 127))
+        assertTrue(prefs.getString("cu_48", null).orEmpty().startsWith("${now - 60_000}"))
+        prefs.edit().putLong("at_49", now - 60_000).putInt("days_49", 127).putInt("hm_49", 6 * 60).commit()
+        AlarmScheduler(context).scheduleNextLocked(49)
+        assertTrue(prefs.getString("cu_49", null).orEmpty().startsWith("${now - 60_000}"))
+    }
+
+    @Test
+    fun theNextTimeIsStrictlyAfterNow() {
+        val z = ZonedDateTime.of(2026, 3, 2, 6, 0, 0, 0, ZoneId.of("UTC"))
+        assertEquals(z.plusDays(1).toInstant().toEpochMilli(), AlarmScheduler.nextTrigger(6, 0, 0, z))
+        assertEquals(z.plusMinutes(1).toInstant().toEpochMilli(), AlarmScheduler.nextTrigger(6, 1, 0, z))
+    }
 }
