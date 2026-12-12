@@ -182,7 +182,8 @@ jobs:
         run: for i in 1 2 3 4; do ./gradlew -q testDebugUnitTest --tests '*MissionProgressTest' && break; sleep $((i * 30 + RANDOM % 20)); done
       - name: Mutation testing (pitest)
         run: |
-          export TARGETS=$(echo '${{ matrix.group }}' | tr ',' '\n' | sed 's/^/com.runes.sunrex.alarm./' | paste -sd,)
+          TARGETS=$(echo '${{ matrix.group }}' | tr ',' '\n' | sed 's/^/com.runes.sunrex.alarm./' | paste -sd,)
+          export TARGETS
           bash .github/mutation.sh | tee mutation.txt
           grep -A40 '^mutation score' mutation.txt >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
