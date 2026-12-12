@@ -175,13 +175,16 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                                         else -> if (typed.length < 4) typed += key
                                     }
                                 },
-                                modifier = Modifier.weight(1f).heightIn(min = 64.dp).semantics { contentDescription = desc },
+                                modifier = Modifier.weight(1f).heightIn(min = 64.dp),
                                 colors = if (key == "✓") {
                                     ButtonDefaults.buttonColors()
                                 } else {
                                     ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream)
                                 }
-                            ) { Text(key, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                            ) {
+                                // L7: on the text, so it merges into the button: the clickable node itself says "1"
+                                Text(key, Modifier.semantics { contentDescription = desc }, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
