@@ -232,4 +232,54 @@ class UnsolvedRingLineTest {
             RingState.ringing.value = false
         }
     }
+
+    /** L3: a ring restored into a new process keeps its snooze count (the count never resets mid-wake-up). */
+    @Test
+    fun restoredAndResumedRingsKeepTheirSnoozeCount() {
+        val a = ring(30, now - 60_000).also { Snooze(30, 3, 7, 2).putInto(it) }
+        UnsolvedRing.saveQueue(context, listOf(a))
+        val q = ArrayDeque<Intent>()
+        UnsolvedRing.restoreInto(context, q, ring(31, now))
+        assertEquals(Snooze(30, 3, 7, 2), Snooze.from(q.single()))
+
+        UnsolvedRing.save(context, ring(32, now - 60_000).also { Snooze(32, 4, 9, 1).putInto(it) })
+        assertTrue(UnsolvedRing.resume(context, "test", now))
+        assertEquals(Snooze(32, 4, 9, 1), Snooze.from(resumed().single()))
+    }
+
+    @Test
+    fun restoringSavesTheLineWithoutTheStaleOnes() {
+        UnsolvedRing.saveQueue(context, listOf(ring(33, now - max), ring(34, now - 1_000)))
+        UnsolvedRing.restoreInto(context, ArrayDeque(), ring(35, now))
+        assertFalse(UnsolvedRing.isWaiting(context, 33, now - max))
+        assertTrue(UnsolvedRing.isWaiting(context, 34, now - 1_000))
+    }
+
+    @Test
+    fun aStaleAlarmInLineGetsAMissedNoticeWithItsLabel() {
+        val nm = shadowOf(context.getSystemService(android.app.NotificationManager::class.java))
+        val before = nm.allNotifications.size
+        UnsolvedRing.saveQueue(context, listOf(ring(36, now - max, "Gym")))
+        UnsolvedRing.restoreInto(context, ArrayDeque(), ring(37, now))
+        val posted = nm.allNotifications.drop(before)
+        assertEquals(1, posted.size)
+        val text = posted.single().extras.let { "${it.getCharSequence("android.title")} ${it.getCharSequence("android.text")}" }
+        assertTrue(text, text.contains("Gym"))
+    }
+
+    @Test
+    fun exactlyThreeHoursLateInLineIsReportedNotHandedOver() {
+        UnsolvedRing.save(context, ring(38, now - max - 1))
+        UnsolvedRing.saveQueue(context, listOf(ring(39, now - max)))
+        assertFalse(UnsolvedRing.resume(context, "test", now))
+        assertEquals(listOf(RingTrace.Kind.MISSED to 39L), trace)
+        assertTrue(resumed().isEmpty())
+    }
+
+    @Test
+    fun resumedRightOnItsTimeSaysZeroMinutesAfter() {
+        UnsolvedRing.save(context, ring(40, now))
+        assertTrue(UnsolvedRing.resume(context, "test", now))
+        assertEquals(1, count("RESUMING unsolved ring #40 after test (0 min after its time)"))
+    }
 }

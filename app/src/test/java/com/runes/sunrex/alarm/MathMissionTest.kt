@@ -51,4 +51,10 @@ class SnoozeEncodingTest {
         assertEquals(Snooze.NONE, Snooze.parse(null))
         assertEquals(Snooze.NONE, Snooze.parse("garbage"))
     }
+
+    @Test
+    fun theSumIsShownWithItsSign() { // read out by the screen reader too (L7)
+        assertEquals("12 + 34", MathMission.Problem(12, 34, plus = true).text)
+        assertEquals("56 − 21", MathMission.Problem(56, 21, plus = false).text)
+    }
 }
