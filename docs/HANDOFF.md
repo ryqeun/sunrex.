@@ -18,24 +18,67 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-11 by [code] (audit fixes A1–A7)_
+_Last updated 2026-12-12 by [code] (CORE long run L1–L11)_
 
-- **Main = `09719d2`** (+ this doc-only commit): `claude/audit-fixes` merged by fast-forward (audit 2026-12-11,
-  base `38dd6f8`). "latest" publishes from it.
-- **Full sharded e2e on the merged tip `09719d2`: green, 21/21 shards + build on API 26/34/37 (run 48768687850).**
-- **E2e scenarios:** `rearm` (A1) and `queue` (A4) added to `all`; `tz` and `escape` got the A2/A3 checks. Workflow
-  input `standby` (on/off, default on) builds with/without the standby service (A5).
-- **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`. Needs `dl.google.com` (cloud
-  environment "sunrex." allows it). If KSP says "Number of loaded files in snapshots differs": `rm -rf app/build/kspCaches`.
-  Unit tests: 187. Kover ≥ 90 % (93.9 % app lines).
-- **App:** 11 permissions (unchanged; no INTERNET). New: Settings "Privacy policy" card (off until `PrivacyPolicy.URL` is set).
-- **Untested:** every real-phone check; VIVO-TEST steps 9–11 (recent apps while ringing; clear all locked/unlocked);
-  standby service on/off on a real phone (issue #7); API 38 (no emulator image yet, RELIABILITY row 60).
+- **Main = `ea8a447`** (+ this doc-only commit): `claude/core-long` merged by fast-forward. "latest" publishes from it.
+- **Full sharded e2e on that exact commit: green, 25/25 (build + 24 shards on API 26/34/37) (run 48966991103).**
+- **New since 2026-12-11:** ring lifecycle property test (20 000 seeded sequences per CI run, 8 `lifecycle` shards);
+  e2e `oldapk` (upgrade from 38dd6f8 + migration killed midway), `dnd`, `a11y` in `all`; `faults` gained "full disk";
+  `perf` and `profilegen` (manual + weekly perf); API 38 beta shard in the weekly run; Test Lab job for real phones
+  (skips green without its secrets); mutation testing in 4 parallel CI jobs (`android.yml`, input `mutation`).
+- **App:** baseline profile from the recorded start + ring path (cold start p50 ~5–20 % faster on 34/37); prefs on the
+  alarm path tolerate damaged values; one crash handler per process; ring log keeps the last 8 starts; mission keys
+  speak their digit to screen readers. 11 permissions (unchanged; no INTERNET).
+- **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`. If KSP says "Number of loaded files
+  in snapshots differs": `rm -rf app/build/kspCaches`. Unit tests: 352 (Robolectric tests must pin `@Config(sdk = ...)`:
+  lint fails otherwise, CI's JDK 17 can't run SDK 37).
+- **Untested:** every real-phone check (Test Lab job waits for its secrets); VIVO-TEST steps 9–11; standby service on a
+  real phone (issue #7). API 38: beta 1 emulator only.
 - **Owner to do:** newest [code] note.
 
 ## Requests to Claude Code (from chat)
 
 _Open:_
+
+- 2026-12-12 [code] **CORE long run L1–L11 (reliability hardening), merged to main (`ea8a447`).**
+  - **L1 lifecycle property test:** `RingLifecyclePropertyTest` + `RingWorld`: 20 000 seeded sequences per CI run
+    (8 `lifecycle` shards × 2 500, seeds from the run number). Real bugs fixed: RELIABILITY rows 61–72 (`0771016`,
+    `da6e996`) and 76 (seed 3895462: a ring that started, then waited in line behind a newer time of the same alarm
+    after a zone change and a process death, was reported missed; the ring log now keeps the last 8 starts, `34055c8`).
+    Each has a shrunk regression test in `RingLifecycleRegressionTest`. One CI finding (seed 3854351) was a checker
+    false positive: the checker now tracks the snooze count of each open wake-up on its own (stricter).
+  - **L2 upgrade path:** e2e `oldapk` in `all` (`b1aaf8a`): 38dd6f8 APK with an alarm, a snooze and a pending "Still
+    up?", upgraded to the tip; plus the v2→v3 migration with the process killed during the upgrade. **Real bug found
+    (RELIABILITY 77, `ea8a447`):** a migration killed midway left a hot rollback journal, and the pre-open version check
+    opened the file read-only, which can never roll it back: every later database open failed (alarms kept ringing
+    from the snapshot, but nothing could be read or saved). Now opened read-write; unit test reproduces SQLITE_READONLY_ROLLBACK without the fix.
+  - **L3 mutation (CORE-43):** real kills only (count-before/after, outcome checks). New tests this session for
+    PermissionState (SDK edges), RingLog, UnsolvedRing, the long-ring cycle (its old checks read the whole event log,
+    so a line from an earlier test passed them) and every arrival path of RingService settling the next time. Scoring
+    made stricter and clearer (`d66a362`): only KILLED counts (timeouts no longer do); pitest's timeout is 30 s so
+    polling tests report their real failure; the summary gives the raw score and an "app code" score that leaves out
+    only compiler-generated mutants (Kotlin null checks, coroutine resume checks, coroutine block results), each
+    counted. Result: the per-class table is in the summary of android run 48968704397 (`d66a362`, still running when this was written).
+  - **L4 Baseline/Startup profile (CORE-39):** `984f640`, recorded by e2e `profilegen` (run 48933780891). e2e `perf`
+    (A B B A, run 48936192717): API 37 main p50/p95 721/1081 ms → 689/798; API 34 811/1100 → 635/685. Kept.
+  - **L5 fault injection:** RELIABILITY 75 (wrong-type prefs value stopped the re-arm → `TolerantPrefs`), e2e `faults`
+    gained "full disk" (34 and 37 green: 48933776432, 48937053377); damaged device-protected snapshot and prefs: U
+    `FaultInjectionTest`; audio focus denied at ring start: U `RingServiceEffectsTest.deniedFocusStillRings`, `check-apk.sh` keeps the
+    built-in sounds after R8. Crash handler stacked once per Robolectric Application (`3f9039a`, FLAKES row).
+  - **L6 DND total silence:** logged at arming, existing banner + Settings check, read-only. e2e `dnd` on 34/37.
+  - **L7 accessibility:** keypad keys speak their digit (`5d596ee`); the e2e reader follows TalkBack's rule (`97c3fb0`).
+    e2e `a11y` green on 34/37 (48937051516): 3 sums solved by accessibility actions only.
+  - **L8 real phones:** `testlab.yml`: ring + comeback + hardening instrumentation on the newest Pixel, Samsung and
+    Xiaomi/OPPO/vivo/realme/OnePlus phone Test Lab lists, + robo on the oldest = 4 runs (free quota 5/day). Without the
+    secrets: green with "skipped: no secret". Secrets: `FIREBASE_SA_JSON` (service account JSON), `FIREBASE_PROJECT`
+    (project id). Console steps: the 2026-12-03 "Group D" note below (steps 1–4).
+  - **L9 Dependabot:** #5 merged after full e2e 18/18 (48861809422, `11e053a`). #6 needs compileSdk 37.1: commented, open.
+  - **L10 Android 18:** API 38 beta 1 (16 KB pages) image exists: weekly shard `memlimit resume flow`, green in
+    48933778835 (the limiter killed the ringing process; the ring came back). RELIABILITY/COVERAGE row 60 updated.
+  - **L11:** D1-2 (API 37 `resume`) green in every full run this session; FLAKES: 2 new rows + 2 infra rows (Maven 429:
+    the warm-up now fails loudly, mutation jobs run after the lifecycle shards with longer back-off).
+  - **Owner to do:** (1) add `FIREBASE_SA_JSON` + `FIREBASE_PROJECT` (Group D steps 1–4) to switch real phones on;
+    (2) VIVO-TEST steps 9–11 on the Vivo; (3) decide on #6 when compileSdk 37.1 is out (nothing to do now).
 
 ### 2026-12-05 [chat] DAY 1: escape decisions answered → merge, then finish the CORE leftovers
 
