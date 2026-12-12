@@ -20,8 +20,8 @@ sessions) can pass work to each other without the owner copying messages back an
 
 _Last updated 2026-12-12 by [code] (CORE long run L1–L11)_
 
-- **Main = `42bf28a`**; branch tip `250da75` (tests only) merges once its full e2e is green: `claude/core-long` merged by fast-forward. "latest" publishes from it.
-- **Full sharded e2e on `250da75`: run 48989143804, running** (the previous tips: `ea8a447` 48966991103 and `42bf28a`
+- **Main = `250da75`** (+ these doc-only commits): `claude/core-long` merged by fast-forward. "latest" publishes from it.
+- **Full sharded e2e on that exact commit: green, 25/25 (build + 24 shards on API 26/34/37) (run 48989143804)** (the previous tips: `ea8a447` 48966991103 and `42bf28a`
   48969741777, both 25/25 green).
 - **New since 2026-12-11:** ring lifecycle property test (20 000 seeded sequences per CI run, 8 `lifecycle` shards);
   e2e `oldapk` (upgrade from 38dd6f8 + migration killed midway), `dnd`, `a11y` in `all`; `faults` gained "full disk";
