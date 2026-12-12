@@ -76,7 +76,7 @@ red until then.
 | 57 | Queued alarm after a process death (A4, #9) | U `RingQueueTest`; E `queue` (kill -9, injected crash) | — |
 | 58 | Sunrex task in Recents while ringing (A3) | U `RecentsGuardTest`, `PermissionStateTest`; E `escape` "main screen not in recent apps while ringing", "main screen in recent apps after the next app start" (API 29+; NOTE on 26) | **Real phone only:** the OEM force-stop on removing a task (emulators don't do it): VIVO-TEST steps 9–11 |
 | 59 | StandbyService switch (A5, #7) | U `StandbyServiceTest`; E `flow` standby check; full suite with `standby=off` | Real-phone A/B: owner |
-| 60 | Android 18 memory limits (A7, #10) | — | TODO: no API 38 emulator image yet; then an API 38 shard (`memlimit`, `resume`, `queue`) |
+| 60 | Android 18 memory limits (A7, #10) | E `memlimit`, `resume`, `flow` on API 38 beta (16 KB pages), run 48933778835: the limiter ended the ringing process, the ring came back | Real Android 18 phones (RAM tiers differ per device): real phone only until they ship |
 | 61 | Alarm in line not reported missed while it waits (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
 | 62 | Solved ring stays solved across a process death (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
 | 63 | Erased clock-change catch-up reported once (L1) | U `RingLifecycleRegressionTest` + `RingLifecyclePropertyTest` (20 000 seeded sequences per CI run) | — |
