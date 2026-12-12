@@ -214,7 +214,7 @@ class SchedulingEdgesTest {
         try {
             RescheduleReceiver().onReceive(bad, Intent(Intent.ACTION_TIME_CHANGED))
         } catch (_: NullPointerException) {} // no broadcast to hold open outside a real delivery
-        val until = System.currentTimeMillis() + 5_000
+        val until = System.currentTimeMillis() + 30_000 // pitest's coverage run is slow: wait, then check exactly
         while (count(line) == 0 && System.currentTimeMillis() < until) Thread.sleep(20)
         assertEquals(1, count(line))
     }

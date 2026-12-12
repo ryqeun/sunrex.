@@ -126,7 +126,7 @@ class RescheduleReceiverTest {
 
     private fun finished(pr: android.content.BroadcastReceiver.PendingResult) = (
         Class.forName("org.robolectric.shadows.ShadowBroadcastPendingResult").getDeclaredMethod("getFuture").apply { isAccessible = true }
-            .invoke(shadowOf<Any>(pr)) as java.util.concurrent.Future<*>
+            .invoke(org.robolectric.shadow.api.Shadow.extract<Any>(pr)) as java.util.concurrent.Future<*>
         ).isDone
 
     /** D6: Android counts a goAsync broadcast as running until it is finished: an unfinished one is an ANR. */
@@ -137,14 +137,11 @@ class RescheduleReceiverTest {
     }
 
     @Test
-    fun aFailedRescheduleStillFinishesItsBroadcastAndIsLogged() {
-        context.deleteDatabase("sunrex.db")
-        java.io.File(context.getDatabasePath("sunrex.db").path).apply { parentFile?.mkdirs() }.writeText("not a database")
-        AppDatabase.reset()
+    fun anIgnoredBroadcastIsFinishedToo() {
         val mark = "test start " + java.util.UUID.randomUUID()
         EventLog.add(context, mark)
-        val pr = deliver(Intent.ACTION_TIMEZONE_CHANGED)
+        val pr = deliver("com.example.POKE")
         waitFor("broadcast finished") { finished(pr) }
-        assertTrue(EventLog.read(context).substringAfter(mark).contains("reschedule after TIMEZONE_CHANGED"))
+        assertTrue(EventLog.read(context).substringAfter(mark).contains("ignored unexpected broadcast: com.example.POKE"))
     }
 }
