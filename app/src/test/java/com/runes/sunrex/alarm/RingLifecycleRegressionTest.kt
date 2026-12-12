@@ -38,6 +38,14 @@ class RingLifecycleRegressionTest(private val name: String, private val story: S
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun cases() = listOf(
             arrayOf(
+                "a ring that rang, then waited behind a newer time of the same alarm, is not also reported missed",
+                "start 2027-04-03T13:37:25Z Europe/Berlin, alarms 18:31 days 98 snooze 2x5, steps [wait 540s, wait 101s, wait 16500s, zone UTC, wait 1560s, kill, wait 2520s, crash]"
+            ),
+            arrayOf(
+                "two wake-ups of one alarm snoozing at once each keep their own snooze count (checker rule)",
+                "start 2027-06-15T11:55:42Z Asia/Dhaka, alarms 18:16 days 127 snooze 1x5, 21:39 days 127 snooze 3x5, steps [clock +1440min, wait 720s, clock +1440min, snooze, wait 3840s, snooze, wait 1500s, solve, snooze]"
+            ),
+            arrayOf(
                 "a ring waiting in line is not reported missed while it waits",
                 "start 2027-03-27T20:31:05Z America/New_York, alarms 17:30 days 52 snooze 3x10, 18:08 days 116 snooze 0x5, steps [wait 5580s, wait 900s]"
             ),

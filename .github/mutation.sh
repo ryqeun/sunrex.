@@ -21,11 +21,13 @@ CP_OUT=$PWD/$R/cp.txt ./gradlew -q --no-configuration-cache "${INIT[@]}" \
   --init-script $R/cp.gradle :app:compileDebugUnitTestKotlin :app:bundleDebugClassesToRuntimeJar :app:printTestCp
 rm -rf $R/main && mkdir $R/main && (cd $R/main && unzip -q "$(tr ':' '\n' < ../cp.txt | grep bundleDebugClassesToRuntimeJar)")
 CP=$(tr ':' '\n' < $R/cp.txt | grep -v bundleDebugClassesToRuntimeJar | paste -sd,)
+# L3: CI splits the classes over parallel jobs (TARGETS); locally the whole set runs.
+TARGETS=${TARGETS:-'com.runes.sunrex.alarm.LongRing*,com.runes.sunrex.alarm.MathMission*,com.runes.sunrex.alarm.Sounds*,com.runes.sunrex.alarm.MissionProgress*,com.runes.sunrex.alarm.VolumeGuard*,com.runes.sunrex.alarm.UnsolvedRing*,com.runes.sunrex.alarm.AlarmScheduler*,com.runes.sunrex.alarm.RescheduleReceiver*,com.runes.sunrex.alarm.PermissionState*,com.runes.sunrex.alarm.MissedCheck*,com.runes.sunrex.alarm.RingLog*,com.runes.sunrex.alarm.RingActions*,com.runes.sunrex.alarm.RecentsGuard*,com.runes.sunrex.alarm.RingGuard*,com.runes.sunrex.alarm.AlarmReceiver*,com.runes.sunrex.alarm.RingService*'}
 A=$PWD/$R; cd app
 java -cp "$(ls $A/lib/*.jar | paste -sd:):$(tr ':' '\n' < $A/cp.txt | grep junit | paste -sd:)" \
   org.pitest.mutationtest.commandline.MutationCoverageReport --reportDir $A --outputFormats HTML,CSV \
   --sourceDirs src/main/java --classPath "$A/main,$CP" --mutableCodePaths $A/main \
-  --targetClasses 'com.runes.sunrex.alarm.LongRing*,com.runes.sunrex.alarm.MathMission*,com.runes.sunrex.alarm.Sounds*,com.runes.sunrex.alarm.MissionProgress*,com.runes.sunrex.alarm.VolumeGuard*,com.runes.sunrex.alarm.UnsolvedRing*,com.runes.sunrex.alarm.AlarmScheduler*,com.runes.sunrex.alarm.RescheduleReceiver*,com.runes.sunrex.alarm.PermissionState*,com.runes.sunrex.alarm.MissedCheck*,com.runes.sunrex.alarm.RingLog*,com.runes.sunrex.alarm.RingActions*,com.runes.sunrex.alarm.RecentsGuard*,com.runes.sunrex.alarm.RingGuard*,com.runes.sunrex.alarm.AlarmReceiver*,com.runes.sunrex.alarm.RingService*' \
+  --targetClasses "$TARGETS" \
   --targetTests 'com.runes.sunrex.alarm.*Test,com.runes.sunrex.alarm.SkipNextTest' --excludedTestClasses 'com.runes.sunrex.alarm.YearSimulationTest,com.runes.sunrex.alarm.RingLifecyclePropertyTest' \
   --jvmArgs=-Drobolectric.dependency.repo.url=$M/,--add-opens=java.base/java.io=ALL-UNNAMED --threads 4 --timestampedReports=false --timeoutConst 10000
 cd "$A/.." && python3 - "$A/mutations.csv" <<'PY'

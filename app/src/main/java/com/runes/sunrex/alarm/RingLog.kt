@@ -8,9 +8,16 @@ object RingLog {
 
     // apply(): in-memory at once (the backup check reads it), written to disk in the background.
     // If the write were ever lost, the worst case is an extra backup ring: fails safe.
-    fun markStarted(c: Context, id: Long, at: Long) = prefs(c).edit().putLong(id.toString(), at).apply()
+    // L1: the last few start times are kept too: a ring that started, then had to wait in line behind a newer time of
+    // the same alarm (a zone change made it due again, then the process died), still counts as rung, not missed.
+    fun markStarted(c: Context, id: Long, at: Long) {
+        val kept = startedTimes(c, id).filter { it != at }.takeLast(DONE_KEPT - 1) + at
+        prefs(c).edit().putLong(id.toString(), at).putString("started_$id", kept.joinToString(",")).apply()
+    }
 
-    fun hasStarted(c: Context, id: Long, at: Long) = prefs(c).getLong(id.toString(), Long.MIN_VALUE) == at
+    fun hasStarted(c: Context, id: Long, at: Long) = prefs(c).getLong(id.toString(), Long.MIN_VALUE) == at || at in startedTimes(c, id)
+
+    private fun startedTimes(c: Context, id: Long): List<Long> = (prefs(c).all["started_$id"] as? String).orEmpty().split(',').mapNotNull { it.toLongOrNull() }
 
     /**
      * L1: the mission was solved (or snoozed) for this ring. Written at once (commit), before the ring stops, so a

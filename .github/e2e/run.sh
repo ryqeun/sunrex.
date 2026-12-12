@@ -432,6 +432,14 @@ set_alarm_vol() { # shell first (what a user-level change looks like); the e2e h
   out=$(adb shell media volume --stream 4 --set "$1" 2>&1 || adb shell cmd media_session volume --stream 4 --set "$1" 2>&1)
   [ "$want" -lt 1 ] && want=1 # STREAM_ALARM's minimum is 1
   [ "$(alarm_vol)" = "$want" ] || { log "  shell volume set didn't take ($(echo "$out" | tr -d '\r' | head -c 150)): e2e hook"; hook SET_VOLUME --ei level "$1"; }
+  # API 37 (run 48933776432): one try read back 6 right after; give the audio service a moment and try each route again
+  local try
+  for try in 1 2 3; do
+    sleep 2; [ "$(alarm_vol)" = "$want" ] && break
+    log "  alarm volume still $(alarm_vol) (try $try): cmd audio, then the e2e hook again"
+    adb shell cmd audio set-volume 4 "$1" >/dev/null 2>&1; sleep 1
+    [ "$(alarm_vol)" = "$want" ] || hook SET_VOLUME --ei level "$1"
+  done
   log "  alarm volume now $(alarm_vol)"
 }
 set_zen() { # set_zen 0|1|2 (off, priority, total silence): the shell command, then the global setting where it didn't take (API 26)

@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
       mutation:
-        description: "Also run pitest on the ring/scheduling classes (.github/mutation.sh, ~3 min); score in the summary"
+        description: "Also run pitest on the ring/scheduling classes (.github/mutation.sh, 4 parallel jobs); score in the summary"
         type: boolean
         default: false
 
@@ -61,13 +61,6 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk sunrex-debug.apk
             echo "apk=sunrex-debug.apk" >> "$GITHUB_OUTPUT"
           fi
-      # CORE-29: mutation score from CI too (local sessions may lack the Android SDK).
-      - name: Mutation testing (pitest), mutation=true only
-        if: inputs.mutation
-        run: bash .github/mutation.sh | tee mutation.txt && grep -A40 '^mutation score' mutation.txt >> "$GITHUB_STEP_SUMMARY"
-      - if: inputs.mutation && always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: pitest-report, path: build/pitest/, if-no-files-found: ignore }
       # Z2: the rest only with full=true (e2e.yml and testlab.yml build their own APKs).
       - name: Full only - debug, androidTest and e2e APKs, coverage floor
         if: inputs.full
@@ -158,3 +151,68 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "lifecycle-${{ matrix.shard }}", path: app/build/test-results/testDebugUnitTest/, if-no-files-found: ignore }
+
+  # L3 (CORE-43): mutation testing of the ring/scheduling classes, split over 4 jobs (the whole set ran past the build
+  # job's 25 min, run 48933773984). Each uploads its mutations.csv; `mutation-score` adds them up.
+  mutation:
+    if: inputs.mutation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - "RingService*"
+          - "AlarmScheduler*,AlarmReceiver*,RescheduleReceiver*"
+          - "MissedCheck*,UnsolvedRing*,RingLog*,RingActions*,RecentsGuard*,RingGuard*"
+          - "LongRing*,MathMission*,Sounds*,MissionProgress*,VolumeGuard*,PermissionState*"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          validate-wrappers: true
+          cache-read-only: true
+      - name: Dependencies and test runtime
+        run: for i in 1 2 3 4; do ./gradlew -q testDebugUnitTest --tests '*MissionProgressTest' && break; sleep $((i * 30 + RANDOM % 20)); done
+      - name: Mutation testing (pitest)
+        run: |
+          export TARGETS=$(echo '${{ matrix.group }}' | tr ',' '\n' | sed 's/^/com.runes.sunrex.alarm./' | paste -sd,)
+          bash .github/mutation.sh | tee mutation.txt
+          grep -A40 '^mutation score' mutation.txt >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "pitest-${{ strategy.job-index }}", path: build/pitest/mutations.csv, if-no-files-found: ignore }
+
+  mutation-score:
+    needs: mutation
+    if: always() && inputs.mutation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: "pitest-*", path: pitest }
+      - name: Score (real kills only)
+        run: |
+          cat pitest/*/mutations.csv > all.csv || true
+          python3 - all.csv >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import collections, csv, sys
+          rows = list(csv.reader(open(sys.argv[1])))
+          st = collections.Counter(r[5] for r in rows if len(r) > 5)
+          per = collections.defaultdict(collections.Counter)
+          for r in rows:
+              if len(r) > 5: per[r[1].split('$')[0].rsplit('.', 1)[-1]][r[5]] += 1
+          n = sum(st.values()); k = st["KILLED"]
+          print(f"### Mutation score: {k}/{n} killed = {100 * k / max(n, 1):.1f} % (timeouts and survivors not counted as kills)")
+          print("| class | killed | total | % |\n|---|---|---|---|")
+          for c, s in sorted(per.items()):
+              t = sum(s.values()); print(f"| {c} | {s['KILLED']} | {t} | {100 * s['KILLED'] / t:.1f} |")
+          print(f"\nAll statuses: {dict(st)}")
+          PY
+
