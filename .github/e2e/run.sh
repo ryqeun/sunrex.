@@ -1541,6 +1541,7 @@ tap_scrolled() { # tap_scrolled TEXT: scroll the editor down until TEXT is on sc
   local n; for n in 0 1 2 3 4; do tap_text "$1" && return 0; swipe_up; done; return 1
 }
 db_is() { [ "$(db_version)" = "$1" ]; }
+db_has_alarms() { adb shell "cat $db_path" > db-now.db 2>/dev/null; [ "$(python3 -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("select count(*) from alarms").fetchone()[0])' db-now.db)" -ge 1 ]; }
 tap_snooze() { tap_scrolled "Snooze 10"; }
 snooze_saved() { [ -n "$(any_snooze_at)" ]; }
 to_ring_screen() { screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1; wait_for 20 ring_screen_top || open_app; }
@@ -1612,13 +1613,17 @@ scenario_oldapk() {
   check "oldapk-db: this build installs over it" adb install -r "$APK"
   wait $killer; log "  process killed $(grep -c k kills.txt) time(s) while the upgrade re-armed and migrated"
   check "oldapk-db: alarm armed again after the upgrade (no app open)" wait_for 60 armed
-  check "oldapk-db: database migrated to v3" db_is 3
-  log "  pre-migration copies: $(adb shell ls /data/data/$P/databases/ | tr -d '\r' | tr '\n' ' ')"
+  # Room migrates on the first database open. A kill can end the upgrade's start before it opens the database (the
+  # alarm is armed from the snapshot), so the version is only logged here and required after the ring, which must
+  # open it (run 48960732886, API 26).
+  log "  database version right after the upgrade: $(db_version); files: $(adb shell ls /data/data/$P/databases/ | tr -d '\r' | tr '\n' ' ')"
   set_clock 0659 40; screen_off
   check "oldapk-db: alarm rings after the interrupted migration" wait_for 90 ringing
   to_ring_screen
   check "oldapk-db: mission solved" solve_rest
   check "oldapk-db: quiet" wait_for 10 quiet
+  check "oldapk-db: database migrated to v3 (by the ring at the latest)" wait_for 20 db_is 3
+  check "oldapk-db: alarm still in the database after the migration" db_has_alarms
   check "oldapk-db: no crash" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
   # Back to this build, clean, for the scenarios after this one.
   adb uninstall $P >/dev/null 2>&1; adb install "$APK" >/dev/null
