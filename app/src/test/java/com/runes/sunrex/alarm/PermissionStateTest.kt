@@ -207,4 +207,71 @@ class PermissionStateTest {
     fun copiedLogHasOneLinePerItem() {
         assertEquals(Item.entries.size, EventLog.read(c).lines().count { it.startsWith("Allowed? ") })
     }
+
+    @Test
+    @Config(sdk = [28])
+    fun dndPriorityWithoutAlarmsIsMissingFromAndroid9() { // L6: the first release that reads the policy
+        val nm = c.getSystemService(NotificationManager::class.java)
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+        nm.notificationPolicy = NotificationManager.Policy(NotificationManager.Policy.PRIORITY_CATEGORY_CALLS, 0, 0)
+        assertEquals(Status.MISSING, read(Item.DND))
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+    }
+
+    @Test
+    @Config(sdk = [27])
+    fun dndPriorityAlwaysLetsAlarmsThroughBeforeAndroid9() {
+        val nm = c.getSystemService(NotificationManager::class.java)
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+        assertEquals(Status.ALLOWED, read(Item.DND))
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+    }
+
+    @Test
+    @Config(sdk = [31])
+    fun exactAlarmsAreReadFromAndroid12() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        assertEquals(Status.MISSING, read(Item.EXACT))
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+    }
+
+    /** A force-stop seen at the very same moment as the confirmation still asks again (the lock didn't hold). */
+    @Test
+    fun recentsLockConfirmedAtTheForceStopMomentIsAskedAgain() {
+        val t = System.currentTimeMillis()
+        PermissionState.confirmRecentsLock(c, t)
+        DeviceStorage.prefs(c, "scheduler").edit().putLong("killed_at", t).commit()
+        assertEquals(Status.MISSING, read(Item.RECENTS_LOCK, "vivo"))
+    }
+
+    @Test
+    fun recentsLockNeverConfirmedIsMissingWhateverTheKillTime() {
+        DeviceStorage.prefs(c, "scheduler").edit().putLong("killed_at", -1).commit()
+        assertEquals(false, PermissionState.recentsLocked(c))
+    }
+
+    @Test
+    fun defaultReadersUseThePhonesMaker() {
+        org.robolectric.shadows.ShadowBuild.setManufacturer("VIVO")
+        assertEquals(Item.entries.toSet(), PermissionState.readers.keys)
+        assertEquals(Status.MISSING, PermissionState.realReaders().getValue(Item.RECENTS_LOCK)(c))
+        assertEquals(Status.MISSING, PermissionState.realReaders().getValue(Item.BRAND_GUIDE)(c))
+    }
+
+    @Test
+    fun brandLists() {
+        assertTrue(PermissionState.GUIDED_BRANDS.containsAll(listOf("vivo", "xiaomi", "samsung", "oppo", "honor")))
+        assertTrue("samsung" !in PermissionState.RECENTS_LOCK_BRANDS)
+        assertEquals(PermissionState.GUIDED_BRANDS - "samsung", PermissionState.RECENTS_LOCK_BRANDS)
+    }
+
+    @Test
+    fun onlyReadOnlyItemsHaveNoSetupPage() {
+        assertEquals(
+            listOf(Item.BACKGROUND, Item.SCREEN, Item.NOT_KILLED, Item.DND),
+            Item.entries.filter { !it.step }
+        )
+        PermissionState.readers = Item.entries.associateWith { { _: Context -> Status.ALLOWED } }
+        assertEquals(Item.entries.toSet(), PermissionState.read(c).status.keys)
+    }
 }
