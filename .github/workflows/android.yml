@@ -141,7 +141,9 @@ jobs:
       # Downloads only: 8 shards at once got HTTP 429 from Maven Central (run 48849055690).
       # A small Robolectric test pulls the whole test runtime; retried with backoff. The property test runs once.
       - name: Dependencies and test runtime
-        run: for i in 1 2 3 4; do ./gradlew -q testDebugUnitTest --tests '*MissionProgressTest' && break; sleep $((i * 30 + RANDOM % 20)); done
+        run: | # fails if all four tries fail (the loop alone ended on `sleep`, so a 429 passed silently: run 48936956309)
+          for i in 1 2 3 4; do ./gradlew -q testDebugUnitTest --tests '*MissionProgressTest' && exit 0; sleep $((i * 30 + RANDOM % 20)); done
+          exit 1
       - name: Ring lifecycle property test (2 500 sequences)
         run: |
           export LIFECYCLE_SEQUENCES=2500
@@ -162,6 +164,7 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
+      max-parallel: 2 # with 4 lifecycle shards, more at once got HTTP 429 from Maven Central (run 48936956309)
       matrix:
         group:
           - "RingService*"
@@ -179,12 +182,16 @@ jobs:
           validate-wrappers: true
           cache-read-only: true
       - name: Dependencies and test runtime
-        run: for i in 1 2 3 4; do ./gradlew -q testDebugUnitTest --tests '*MissionProgressTest' && break; sleep $((i * 30 + RANDOM % 20)); done
+        run: | # fails if all four tries fail (the loop alone ended on `sleep`, so a 429 passed silently: run 48936956309)
+          for i in 1 2 3 4; do ./gradlew -q testDebugUnitTest --tests '*MissionProgressTest' && exit 0; sleep $((i * 30 + RANDOM % 20)); done
+          exit 1
       - name: Mutation testing (pitest)
         run: |
           TARGETS=$(echo '${{ matrix.group }}' | tr ',' '\n' | sed 's/^/com.runes.sunrex.alarm./' | paste -sd,)
           export TARGETS
+          set -o pipefail # the score must come from a finished run, never from a failed one hidden by tee
           bash .github/mutation.sh | tee mutation.txt
+          test -s build/pitest/mutations.csv
           grep -A40 '^mutation score' mutation.txt >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -201,7 +208,9 @@ jobs:
         with: { pattern: "pitest-*", path: pitest }
       - name: Score (real kills only)
         run: |
-          cat pitest/*/mutations.csv > all.csv || true
+          n=$(ls pitest/*/mutations.csv 2>/dev/null | wc -l)
+          [ "$n" = 4 ] || { echo "::error::only $n of 4 mutation groups finished"; exit 1; }
+          cat pitest/*/mutations.csv > all.csv
           python3 - all.csv >> "$GITHUB_STEP_SUMMARY" <<'PY'
           import collections, csv, sys
           rows = list(csv.reader(open(sys.argv[1])))
