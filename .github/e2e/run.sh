@@ -660,7 +660,7 @@ scenario_faults() { # CORE-33: ring-time faults; each still rings audibly with t
 
 # L4 (CORE-39): cold start of this build vs main's, both plain release APKs (same signing key) on the same emulator.
 # Each install gets its shipped profile applied (ProfileInstaller, then a speed-profile compile, as a phone does a while
-# after install), then PERF_N cold starts (process killed in the background). A B A B order cancels emulator drift.
+# after install), then PERF_N cold starts (process killed in the background). A B B A order cancels emulator drift.
 perf_prepare() { # perf_prepare APK
   adb uninstall $P >/dev/null 2>&1; adb install "$1" >/dev/null || return 1
   [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
@@ -680,11 +680,12 @@ scenario_perf() {
   log "== L4: cold start p50/p95, this build vs main =="
   if [ ! -f "${BASE_APK:-}" ] || [ ! -f "${PLAIN_APK:-}" ]; then note "perf: main's APK and this build's plain release APK present" false; return; fi
   local n=${PERF_N:-10} base="" cand=""
-  for round in 1 2; do
-    perf_prepare "$BASE_APK" && base="$base $(perf_starts "$n" | tr '\n' ' ')"
-    perf_prepare "$PLAIN_APK" && cand="$cand $(perf_starts "$n" | tr '\n' ' ')"
-    log "  round $round done"
-  done
+  # A B, then B A: whichever build is measured first after the emulator settles is slower (seen with two identical
+  # profiles, run 48933780891), so each build goes first once.
+  perf_prepare "$BASE_APK" && base="$base $(perf_starts "$n" | tr '\n' ' ')"
+  perf_prepare "$PLAIN_APK" && cand="$cand $(perf_starts "$n" | tr '\n' ' ')"
+  perf_prepare "$PLAIN_APK" && cand="$cand $(perf_starts "$n" | tr '\n' ' ')"
+  perf_prepare "$BASE_APK" && base="$base $(perf_starts "$n" | tr '\n' ' ')"
   local b50 b95 c50 c95
   b50=$(echo $base | tr ' ' '\n' | pct 50); b95=$(echo $base | tr ' ' '\n' | pct 95)
   c50=$(echo $cand | tr ' ' '\n' | pct 50); c95=$(echo $cand | tr ' ' '\n' | pct 95)
