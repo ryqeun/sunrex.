@@ -25,18 +25,18 @@ CP=$(tr ':' '\n' < $R/cp.txt | grep -v bundleDebugClassesToRuntimeJar | paste -s
 TARGETS=${TARGETS:-'com.runes.sunrex.alarm.LongRing*,com.runes.sunrex.alarm.MathMission*,com.runes.sunrex.alarm.Sounds*,com.runes.sunrex.alarm.MissionProgress*,com.runes.sunrex.alarm.VolumeGuard*,com.runes.sunrex.alarm.UnsolvedRing*,com.runes.sunrex.alarm.AlarmScheduler*,com.runes.sunrex.alarm.RescheduleReceiver*,com.runes.sunrex.alarm.PermissionState*,com.runes.sunrex.alarm.MissedCheck*,com.runes.sunrex.alarm.RingLog*,com.runes.sunrex.alarm.RingActions*,com.runes.sunrex.alarm.RecentsGuard*,com.runes.sunrex.alarm.RingGuard*,com.runes.sunrex.alarm.AlarmReceiver*,com.runes.sunrex.alarm.RingService*'}
 A=$PWD/$R; cd app
 java -cp "$(ls $A/lib/*.jar | paste -sd:):$(tr ':' '\n' < $A/cp.txt | grep junit | paste -sd:)" \
-  org.pitest.mutationtest.commandline.MutationCoverageReport --reportDir $A --outputFormats HTML,CSV \
+  org.pitest.mutationtest.commandline.MutationCoverageReport --reportDir $A --outputFormats HTML,CSV,XML \
   --sourceDirs src/main/java --classPath "$A/main,$CP" --mutableCodePaths $A/main \
   --targetClasses "$TARGETS" \
   --targetTests 'com.runes.sunrex.alarm.*Test,com.runes.sunrex.alarm.SkipNextTest' --excludedTestClasses 'com.runes.sunrex.alarm.YearSimulationTest,com.runes.sunrex.alarm.RingLifecyclePropertyTest' \
-  --jvmArgs=-Drobolectric.dependency.repo.url=$M/,--add-opens=java.base/java.io=ALL-UNNAMED --threads 4 --timestampedReports=false --timeoutConst 10000
+  --jvmArgs=-Drobolectric.dependency.repo.url=$M/,--add-opens=java.base/java.io=ALL-UNNAMED --threads 4 ${PIT_EXTRA:-} --timestampedReports=false --timeoutConst 30000
 cd "$A/.." && python3 - "$A/mutations.csv" <<'PY'
 import csv, collections, sys
 rows = list(csv.reader(open(sys.argv[1])))
 st = collections.Counter(r[5] for r in rows)
-killed = st["KILLED"] + st["TIMED_OUT"] + st["MEMORY_ERROR"]
+killed = st["KILLED"]  # timeouts are not kills (same rule as CI)
 print(f"mutation score: {killed}/{len(rows)} = {100 * killed / max(1, len(rows)):.1f} % killed ({dict(st)})")
 for r in rows:
-    if r[5] not in ("KILLED", "TIMED_OUT", "MEMORY_ERROR"):
+    if r[5] != "KILLED":
         print(f"  survived: {r[1]}.{r[3]} line {r[4]}: {r[2].rsplit('.', 1)[-1]} ({r[5]})")
 PY

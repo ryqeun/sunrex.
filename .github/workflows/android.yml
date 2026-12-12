@@ -196,7 +196,7 @@ jobs:
           grep -A40 '^mutation score' mutation.txt >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "pitest-${{ strategy.job-index }}", path: build/pitest/mutations.csv, if-no-files-found: ignore }
+        with: { name: "pitest-${{ strategy.job-index }}", path: "build/pitest/mutations.*", if-no-files-found: ignore }
 
   mutation-score:
     needs: mutation
@@ -207,23 +207,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: "pitest-*", path: pitest }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: src, sparse-checkout: .github }
       - name: Score (real kills only)
-        run: |
-          n=$(find pitest -name mutations.csv | wc -l)
+        run: | # KILLED only; the "app code" score leaves out compiler-generated mutants, counted in the summary
+          n=$(find pitest -name mutations.xml | wc -l)
           [ "$n" = 4 ] || { echo "::error::only $n of 4 mutation groups finished"; exit 1; }
-          cat pitest/*/mutations.csv > all.csv
-          python3 - all.csv >> "$GITHUB_STEP_SUMMARY" <<'PY'
-          import collections, csv, sys
-          rows = list(csv.reader(open(sys.argv[1])))
-          st = collections.Counter(r[5] for r in rows if len(r) > 5)
-          per = collections.defaultdict(collections.Counter)
-          for r in rows:
-              if len(r) > 5: per[r[1].split('$')[0].rsplit('.', 1)[-1]][r[5]] += 1
-          n = sum(st.values()); k = st["KILLED"]
-          print(f"### Mutation score: {k}/{n} killed = {100 * k / max(n, 1):.1f} % (timeouts and survivors not counted as kills)")
-          print("| class | killed | total | % |\n|---|---|---|---|")
-          for c, s in sorted(per.items()):
-              t = sum(s.values()); print(f"| {c} | {s['KILLED']} | {t} | {100 * s['KILLED'] / t:.1f} |")
-          print(f"\nAll statuses: {dict(st)}")
-          PY
+          python3 src/.github/mutation_score.py pitest/*/mutations.xml >> "$GITHUB_STEP_SUMMARY"
 
