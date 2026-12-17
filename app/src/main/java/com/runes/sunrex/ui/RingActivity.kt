@@ -40,9 +40,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.runes.sunrex.MainActivity
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmReceiver
 import com.runes.sunrex.alarm.AlarmScheduler
+import com.runes.sunrex.alarm.DeviceStorage
 import com.runes.sunrex.alarm.EventLog
 import com.runes.sunrex.alarm.LongRing
 import com.runes.sunrex.alarm.MissionProgress
@@ -229,7 +231,25 @@ class RingActivity : ComponentActivity() {
 
     // Another alarm waiting: stay on screen, the mission resets for it.
     private fun onSolved() {
-        if (!RingActions.solved(this)) finish()
+        if (RingActions.solved(this)) return
+        openAlarmList()
+        finish()
+    }
+
+    /**
+     * A3: Android can drop the hidden main task during a ring (seen on a Galaxy S24), which takes Sunrex out of recent
+     * apps (and with it any "Lock" there) and leaves the user on the home screen after the mission. Bring the alarm
+     * list back as its own task, so the next alarm is in view and the recents card returns. Over a secure lock screen
+     * it waits behind the lock until the user unlocks. Before the first unlock after a reboot only this screen can run
+     * (direct boot), so it is skipped then.
+     */
+    private fun openAlarmList() {
+        if (!DeviceStorage.isUnlocked(this)) return
+        try {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: RuntimeException) {
+            EventLog.add(this, "alarm list not opened after the mission: ${e.javaClass.simpleName}")
+        }
     }
 
     @Composable

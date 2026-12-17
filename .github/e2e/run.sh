@@ -121,6 +121,7 @@ scenario_flow() {
   adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; sleep 2
   check "mission solved" solve_rest || { hook CLEAR; sleep 3; } # don't let this cascade
   check "quiet after mission" wait_for 10 quiet
+  check "A3: alarm list open after the mission (even after process death)" wait_for 10 list_top
   screen_off; clock_plus 200
   check "Still up? shown" wait_for 40 has_text "Still up?"
   shot "still-up"
