@@ -87,7 +87,7 @@ jobs:
       - name: OSV-Scanner + gate (HIGH/CRITICAL with a fix fails)
         run: |
           set +e
-          ./osv-scanner scan source -L gradle.lockfile:osv-in/gradle.lockfile -L requirements.txt:osv-in/requirements.txt \
+          ./osv-scanner scan source -L gradle.lockfile:osv-in/gradle.lockfile -L requirements.txt:osv-in/requirements.txt -L requirements.txt:.github/requirements-play.txt \
             --format json --output-file osv-in/osv.json
           rc=$?
           set -e
