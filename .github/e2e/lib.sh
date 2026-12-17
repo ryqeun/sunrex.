@@ -76,6 +76,7 @@ ring_diag() { # why the ring screen isn't on top: activity, power, notification 
   adb shell dumpsys activity activities | grep -E 'RingActivity' | head -5
   adb logcat -d | grep -iE 'Background activity (launch|start)|BAL_|FullScreenIntent|full.screen|turnScreenOn|handleTurnScreenOn|Abort background' | grep -iE 'sunrex|ring|BAL|screen' | tail -25
 }
+list_top() { adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1 | grep -q 'MainActivity'; } # A3
 ring_screen_top() { adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1 | grep -q 'RingActivity'; }
 hook() { local a=$1; shift; adb shell am broadcast -n $P/$C.E2eHooks -a com.runes.sunrex.e2e.$a "$@" >/dev/null; sleep 2; }
 # Armed = a RING alarm in dumpsys alarm's PENDING lists only (DAY 1 (c)): the whole dump also keeps delivered RING
