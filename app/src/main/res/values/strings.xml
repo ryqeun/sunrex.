@@ -139,7 +139,7 @@
 
     <!-- Settings -->
     <string name="battery_title">Android battery optimization</string>
-    <string name="battery_on">Android still says ON for Sunrex. This is Android\'s own list, separate from Vivo\'s \"Background power consumption\" switch below, so turn off both.</string>
+    <string name="battery_on">Android still says ON for Sunrex. This is Android\'s own list, separate from any battery switch your phone maker adds, so turn off both.</string>
     <string name="battery_off">OFF for Sunrex. Good. Nothing gets between you and your wake-up call.</string>
     <string name="full_list">Full list</string>
     <string name="battery_list_hint">In the full list, pick \"All apps\", find Sunrex and choose \"Don\'t optimize\".</string>
