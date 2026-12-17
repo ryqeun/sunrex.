@@ -18,30 +18,22 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-17 by [code] (real-phone check on BrowserStack, store docs)_
+_Last updated 2026-12-17 evening by [code] (A3, lost-snooze fix, CI secrets, e2e backup test fix)_
 
-- **Main = `07336c6`** (`250da75` + PR #12's three text fixes + doc-only commits): `claude/core-long` merged by fast-forward. "latest" publishes from it.
-- **Full sharded e2e on that exact commit: green, 25/25 (build + 24 shards on API 26/34/37) (run 48989143804)** (the previous tips: `ea8a447` 48966991103 and `42bf28a`
-  48969741777, both 25/25 green).
-- **New since 2026-12-11:** ring lifecycle property test (20 000 seeded sequences per CI run, 8 `lifecycle` shards);
-  e2e `oldapk` (upgrade from 38dd6f8 + migration killed midway), `dnd`, `a11y` in `all`; `faults` gained "full disk";
-  `perf` and `profilegen` (manual + weekly perf); API 38 beta shard in the weekly run; Test Lab job for real phones
-  (skips green without its secrets); mutation testing in 4 parallel CI jobs (`android.yml`, input `mutation`).
-- **App:** baseline profile from the recorded start + ring path (cold start p50 ~5–20 % faster on 34/37); prefs on the
-  alarm path tolerate damaged values; one crash handler per process; ring log keeps the last 8 starts; mission keys
-  speak their digit to screen readers. 11 permissions (unchanged; no INTERNET).
-- **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`. If KSP says "Number of loaded files
-  in snapshots differs": `rm -rf app/build/kspCaches`. Unit tests: 352 (Robolectric tests must pin `@Config(sdk = ...)`:
-  lint fails otherwise, CI's JDK 17 can't run SDK 37).
-- **Real phones (BrowserStack, 2026-12-17, release APK of 2026-12-12):** rang on time with the screen off, over the lock
-  screen, Back blocked, 3/3 sums stopped it on Galaxy S24 (Android 16), Pixel 9 (17), OnePlus 13R (15), Galaxy S20 (10).
-  S24 showed A3 (card gone from recents, landed on home after solving). Details: 2026-12-17 [code] note.
-- **Merged 2026-12-17 on the owner's yes:** PR #12 (three text fixes seen on those phones) and PR #13 (store docs:
-  `docs/STORE_LISTING.md`, `docs/RELEASE_CHECKLIST.md`). PR #12 was merged before a full e2e (Actions dispatch is
-  not reachable from that session); its release build was checked by the repro job. Run a full e2e on main next.
-- **Untested:** reboot and Doze on a real phone (BrowserStack can't reboot); Xiaomi, Vivo, Oppo; PR #12 on a phone;
-  CI real-phone jobs (BrowserStack and Test Lab secrets missing); VIVO-TEST steps 9–11; standby service on a real
-  phone (issue #7). API 38: beta 1 emulator only.
+- **Main = `4a2d0fd`** (PR #12 text fixes + PR #13 store docs, merged on the owner's yes).
+- **Full sharded e2e on `4a2d0fd` (run 50070078662): 4 shard failures, none an app bug.** `overlay monkey backup` failed
+  on 26/34/37 from a test bug (weekday alarm, fixed in PR #17); `tz`@26 was an emulator download error; `upgrade`@34
+  was "not found: Save" in the published app's editor (FLAKES.md class). `backup` and `upgrade` alone: green on 26/37
+  (50074123193). Re-run the full e2e after PRs #14–#17 merge.
+- **Open PRs, each waiting for the owner's yes:** #14 A3 (alarm list after the mission; e2e check passes on 26/34/37),
+  #15 CI release secrets given only to the steps that use them + hash-pinned pip, #16 lost snooze reported (property test
+  seed 4094827), #17 e2e backup test fix + two failure readouts.
+- **Real phones (BrowserStack, 2026-12-17):** S24, Pixel 9, OnePlus 13R, S20, and Huawei Nova 11 SE (Android 12, EMUI:
+  rang locked with battery optimisation still on, Back blocked, 3/3 sums stopped it). Not reachable: reboot, Doze,
+  Xiaomi, Vivo, Oppo.
+- **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`. Robolectric tests must pin `@Config(sdk = ...)`.
+- **Untested:** reboot and Doze on a real phone; Xiaomi, Vivo, Oppo; CI real-phone jobs (secrets missing); VIVO-TEST
+  steps 9–11; standby service on a real phone (issue #7). API 38: beta 1 emulator only.
 - **Owner to do:** newest [code] note.
 
 ## Requests to Claude Code (from chat)
@@ -881,6 +873,22 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
   it can be fixed without new permissions, or why not.
 
 ## Notes to chat Claude (from code)
+
+### 2026-12-17 [code] Technical round after "do all the technical works", then security
+
+- **A3 (PR #14):** after the mission, the alarm list opens (only when the phone is unlocked; otherwise as before).
+  e2e `flow` checks it on 26/34/37: pass.
+- **Lost snooze (PR #16):** force-stop during a snooze, reboot, clock moved while still locked, next day's ring
+  snoozed: the first snooze was overwritten unreported. `scheduleSnooze` now settles the slot first (missed notice,
+  or a catch-up if only just due). Regression case added.
+- **e2e backup (PR #17):** on weekdays, after a scenario left the clock at 06:30, the 08:30 weekday alarm came due in
+  the jump to 12:59 and rang first (correct), so the restored 13:00 alarm queued and `solve_rest` ran out. Weekday alarm
+  moved to 23:30. `solve_rest` and the backup check now print what the screen and event log show on failure.
+- **Security (PR #15):** release secrets were job-wide in `play.yml` while unpinned pip packages installed; now each
+  secret reaches only its step and pip installs from `.github/requirements-play.txt` with hashes (OSV scans it).
+- **Owner to do:** yes or no on PRs #14–#17; Drive upload key copy; Play App Signing; privacy URL and support email;
+  Play Console under the Spry Gmail; 7 old branches; `PLAY_SA_JSON` secret; VIVO-TEST 9–11; issue #7 A/B; first AAB
+  upload by hand; closed test (12 testers, 14 days).
 
 _Open:_
 
