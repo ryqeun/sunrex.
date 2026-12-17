@@ -132,6 +132,9 @@ class AlarmScheduler(private val context: Context) {
     /** Snoozes use their own slot, so re-arming the alarm (e.g. opening the app) never cancels one. */
     fun scheduleSnooze(s: Snooze, label: String, sound: String): Long {
         val at = WallClock.now() + s.minutes * 60_000L
+        // L1: the slot may still hold an earlier snooze that came due and never rang (force-stopped, then rebooted
+        // and still locked, where no missed check runs): it is reported (or rung) before its time is overwritten.
+        MissedCheck.settleSlot(context, snoozeId(s.alarmId), rebooted = bootCount != prefs.getInt(BOOT_COUNT, -1))
         scheduleAt(snoozeId(s.alarmId), at, label, sound, s.copy(used = s.used + 1))
         EventLog.add(context, "snoozed #${s.alarmId} for ${s.minutes} min (${s.used + 1}/${s.max})")
         return at
