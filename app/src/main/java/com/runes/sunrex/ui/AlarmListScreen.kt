@@ -170,7 +170,8 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                     SunrexArt(R.drawable.sunrex_deadpan, 160.dp, Modifier.padding(top = 32.dp))
                     Text(
                         stringResource(R.string.empty_list),
-                        Modifier.padding(top = 16.dp).fillMaxWidth(),
+                        // End room for the add button: with two setup banners the text sits level with it (S24, Nova 11 SE).
+                        Modifier.padding(top = 16.dp, end = 100.dp).fillMaxWidth(),
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
