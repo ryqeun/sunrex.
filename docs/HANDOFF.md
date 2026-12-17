@@ -18,23 +18,23 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-17 evening by [code] (A3, lost-snooze fix, CI secrets, e2e backup test fix)_
+_Last updated 2026-12-17 night by [code] (PRs #14–#18 merged, A3 confirmed on a real phone)_
 
-- **Main = `4a2d0fd`** (PR #12 text fixes + PR #13 store docs, merged on the owner's yes).
-- **Full sharded e2e on `4a2d0fd` (run 50070078662): 4 shard failures, none an app bug.** `overlay monkey backup` failed
-  on 26/34/37 from a test bug (weekday alarm, fixed in PR #17); `tz`@26 was an emulator download error; `upgrade`@34
-  was "not found: Save" in the published app's editor (FLAKES.md class). `backup` and `upgrade` alone: green on 26/37
-  (50074123193). Re-run the full e2e after PRs #14–#17 merge.
-- **Open PRs, each waiting for the owner's yes:** #14 A3 (alarm list after the mission; e2e check passes on 26/34/37),
-  #15 CI release secrets given only to the steps that use them + hash-pinned pip, #16 lost snooze reported (property test
-  seed 4094827), #17 e2e backup test fix + two failure readouts.
-- **Real phones (BrowserStack, 2026-12-17):** S24, Pixel 9, OnePlus 13R, S20, and Huawei Nova 11 SE (Android 12, EMUI:
-  rang locked with battery optimisation still on, Back blocked, 3/3 sums stopped it). Not reachable: reboot, Doze,
-  Xiaomi, Vivo, Oppo.
+- **Main = PRs #14 A3, #15 CI secret scope + pinned pip, #16 lost snooze, #17 e2e backup fix, #18 empty-list text**
+  (merged on the owner's "merge everything").
+- **Full sharded e2e on `e9f733e` (run 50108305122): all green** after one re-run of an emulator download error
+  (`two dnd rearm`@37). Build, play bundle and safety green; "latest" APK republished. PR #18's own full e2e
+  50116591071: 24/25 green first try, `upgrade`@34 "app not ready after 20 s" (FLAKES row 18 class) green on re-run.
+- **A3 on a real phone (BrowserStack, Galaxy S24):** alarm rang from the background, 3/3 sums stopped it, then the
+  alarm list opened. Same session showed the add button covering the end of the empty-list line (also Huawei): #18.
+- **Real phones so far:** S24, Pixel 9, OnePlus 13R, S20, Huawei Nova 11 SE. Not reachable: reboot, Doze, Xiaomi,
+  Vivo, Oppo.
 - **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`. Robolectric tests must pin `@Config(sdk = ...)`.
 - **Untested:** reboot and Doze on a real phone; Xiaomi, Vivo, Oppo; CI real-phone jobs (secrets missing); VIVO-TEST
   steps 9–11; standby service on a real phone (issue #7). API 38: beta 1 emulator only.
-- **Owner to do:** newest [code] note.
+- **Owner to do:** Drive upload key copy; Play App Signing; privacy URL and support email; Play Console under the Spry
+  Gmail; 7 old branches; `PLAY_SA_JSON` secret; VIVO-TEST 9–11; issue #7 A/B; first AAB upload by hand; closed test
+  (12 testers, 14 days).
 
 ## Requests to Claude Code (from chat)
 
@@ -886,7 +886,7 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
   moved to 23:30. `solve_rest` and the backup check now print what the screen and event log show on failure.
 - **Security (PR #15):** release secrets were job-wide in `play.yml` while unpinned pip packages installed; now each
   secret reaches only its step and pip installs from `.github/requirements-play.txt` with hashes (OSV scans it).
-- **Owner to do:** yes or no on PRs #14–#17; Drive upload key copy; Play App Signing; privacy URL and support email;
+- **Owner to do:** (PRs #14–#18 merged 2026-12-17) Drive upload key copy; Play App Signing; privacy URL and support email;
   Play Console under the Spry Gmail; 7 old branches; `PLAY_SA_JSON` secret; VIVO-TEST 9–11; issue #7 A/B; first AAB
   upload by hand; closed test (12 testers, 14 days).
 
