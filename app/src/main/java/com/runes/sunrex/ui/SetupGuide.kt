@@ -56,7 +56,7 @@ private fun stepsFor(brand: String): Pair<String?, List<Step>> = when (brand) {
 
     "samsung" -> "Samsung" to listOf(appInfo(R.string.guide_samsung_battery), Step(R.string.guide_samsung_sleeping))
 
-    "oppo", "realme", "oneplus" -> brand.replaceFirstChar { it.uppercase() } to
+    "oppo", "realme", "oneplus" -> (if (brand == "oneplus") "OnePlus" else brand.replaceFirstChar { it.uppercase() }) to
         listOf(appInfo(R.string.guide_oppo_battery), opener(R.string.guide_oppo_autolaunch), lockScreen(R.string.guide_oppo_lockscreen), overlay, lockInRecents)
 
     "tecno", "infinix", "itel" -> brand.replaceFirstChar { it.uppercase() } to
