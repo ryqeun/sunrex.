@@ -145,6 +145,23 @@ internal class MissedCheck(private val context: Context, private val rebooted: B
             if (!check.handled(id, at)) check.catchUp(id, at, "next time armed before it rang", countFrom = now)
         }
 
+        /**
+         * L1: [id]'s saved time is about to be overwritten (a new snooze on the same slot). If that time came due and
+         * never rang, it rings now when only just due, or gets its missed notice, so it is never silently gone.
+         */
+        fun settleSlot(c: Context, id: Long, rebooted: Boolean) {
+            val p = DeviceStorage.prefs(c, AlarmScheduler.PREFS)
+            val at = p.getLong("${AlarmScheduler.AT}$id", 0)
+            val now = WallClock.now()
+            if (at <= 0 || at > now || at in parse(p.getString("$CATCH_UP$id", null)).first) return
+            val check = MissedCheck(c, rebooted = rebooted, erased = false)
+            when {
+                check.handled(id, at) -> Unit
+                now < at + LATE_MS -> check.catchUp(id, at, "snoozed again before it rang", countFrom = now)
+                else -> check.report(id, at, null, " (snoozed again before it rang)")
+            }
+        }
+
         /** Saved as "at;at…,armedAt" (one time before L1's merge: "at,armedAt", read the same way). */
         private fun parse(v: String?): Pair<List<Long>, Long> {
             val parts = v.orEmpty().split(',')
