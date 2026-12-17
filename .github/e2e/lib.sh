@@ -62,6 +62,8 @@ save_alarm() {
 }
 has_text() { ui | grep -q "$1"; }
 no_text() { ! has_text "$1"; }
+# The alarm list is on screen and not empty. A bare no_text passed with the launcher in front (run 50116591071).
+list_has_alarm() { local u; u=$(ui); grep -q "Test alarm in 1 minute" <<<"$u" && ! grep -q "Bold of you to trust your body clock" <<<"$u"; }
 wait_for() { local t=$1; shift; while [ "$t" -gt 0 ]; do "$@" && return 0; sleep 2; t=$((t - 2)); done; return 1; }
 # Ringing = RingService is *started* (its record says started=true, or startRequested=true in a full dump). Android also keeps a record for a service
 # another app only tried to start (refused: not exported), so the name alone is not enough: CORE-36's second app made
@@ -101,7 +103,14 @@ sys_dialog() {
 app_ready() { sys_dialog; ui | grep -qE 'Skip setup|Test alarm in 1 minute'; }
 open_app() {
   adb shell am start -W -n $P/$C.MainActivity >/dev/null
-  wait_for 20 app_ready || log "  app not ready after 20 s: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
+  if ! wait_for 20 app_ready; then
+    # PR #18 run 50116591071 (API 34): three starts in a row left the launcher in front, so every check after them
+    # read the launcher. Wake, unlock and start once more; whatever that shows, the checks that follow judge it.
+    log "  app not ready after 20 s: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r'); starting it again"
+    screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
+    adb shell am start -W -n $P/$C.MainActivity >/dev/null
+    wait_for 20 app_ready || log "  app still not ready: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
+  fi
   has_text "Skip setup" && { tap_text "Skip setup"; sleep 2; }
   return 0
 }

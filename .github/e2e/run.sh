@@ -30,7 +30,7 @@ if [ -f "${OLD_APK:-}" ] && [ "$OLD_PKG" = "$P" ] && { [ "${SCENARIOS:-all}" = a
   check "new build installs over it" adb install -r "$APK"
   check "alarm still armed after the upgrade (no app open)" wait_for 30 armed
   open_app
-  check "alarm still listed after the upgrade" no_text "Bold of you to trust your body clock"
+  check "alarm still listed after the upgrade" list_has_alarm
   hook CLEAR
 fi
 adb install -r "$APK" >/dev/null || exit 1
@@ -873,7 +873,8 @@ scenario_resume() { # H2: an unsolved ring cut off by force-stop, then by a rebo
   check "quiet after force-stop" quiet
   open_app
   check "rings again on app start" wait_for 30 ringing
-  check "log: resumed after app start" evlog_has "RESUMING unsolved ring .* after app start"
+  check "log: resumed after app start" evlog_has "RESUMING unsolved ring .* after app start" ||
+    { log "  event log tail:"; evlog | tail -25 | sed 's/^/    /'; } # PR #14 run 50097253157 (API 34): rang again, other line
   reboot_dev; boot_wait
   check "rings again after reboot" wait_for 120 ringing
   check "log: resumed after boot" evlog_has "RESUMING unsolved ring .* after [A-Z_]*BOOT"
