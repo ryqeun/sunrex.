@@ -38,3 +38,4 @@ None of these was fixed by re-running: each cause was found in the logs and fixe
 | e2e APK build: Maven Central 429 | 47434928554 (first attempt) | Build job re-run (rerun-failed-jobs); no check had run |
 | mutation group 2 + lifecycle shard 2: Maven Central 429 | 48939162330, 48959117856 | the warm-up now fails instead of passing silently (`2eb38e5`); mutation jobs start after the lifecycle shards, 6 tries with 1–7 min back-off, and still run if a shard failed (L3) |
 | e2e oldapk 37: SDK download "Premature EOF" | 48860263297 | system image download cut off before any check ran |
+| Upgrade test: every check after "app not ready after 20 s" (launcher stayed in front) | 34 | PR #18 run 50116591071 | Three `am start` calls in a row left the launcher focused; "alarm still listed" passed anyway (it only checked the empty text was absent) | PR #19: `open_app` wakes, unlocks and starts once more; `list_has_alarm` needs the list itself |

@@ -18,7 +18,7 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-17 night by [code] (PRs #14–#18 merged, A3 confirmed on a real phone)_
+_Last updated 2026-12-17 night by [code] (PRs #14–#19 merged, A3 confirmed on a real phone, M32 checked)_
 
 - **Main = PRs #14 A3, #15 CI secret scope + pinned pip, #16 lost snooze, #17 e2e backup fix, #18 empty-list text**
   (merged on the owner's "merge everything").
@@ -27,7 +27,9 @@ _Last updated 2026-12-17 night by [code] (PRs #14–#18 merged, A3 confirmed on 
   50116591071: 24/25 green first try, `upgrade`@34 "app not ready after 20 s" (FLAKES row 18 class) green on re-run.
 - **A3 on a real phone (BrowserStack, Galaxy S24):** alarm rang from the background, 3/3 sums stopped it, then the
   alarm list opened. Same session showed the add button covering the end of the empty-list line (also Huawei): #18.
-- **Real phones so far:** S24, Pixel 9, OnePlus 13R, S20, Huawei Nova 11 SE. Not reachable: reboot, Doze, Xiaomi,
+- **PR #19 (e2e only, merged):** `open_app` starts the app again when the launcher stays in front; the upgrade list check needs
+  the list on screen; the resume scenario prints the event log when its app-start line is missing. Full e2e 50157803201 green.
+- **Real phones so far:** S24, Pixel 9, OnePlus 13R, S20, Huawei Nova 11 SE, Galaxy M32 (Android 11, 720p: rang on time locked). Not reachable: reboot, Doze, Xiaomi,
   Vivo, Oppo.
 - **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`. Robolectric tests must pin `@Config(sdk = ...)`.
 - **Untested:** reboot and Doze on a real phone; Xiaomi, Vivo, Oppo; CI real-phone jobs (secrets missing); VIVO-TEST
