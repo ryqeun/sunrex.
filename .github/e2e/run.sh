@@ -1475,7 +1475,10 @@ bk_now() { local o; o=$(adb shell bmgr backupnow $P 2>&1 | tr -d '\r'); log "  b
 scenario_backup() { # CORE-35, RELIABILITY 26: backup -> uninstall (new phone) -> install restores the alarms, armed without opening the app
   log "== CORE-35: backup / restore: only the alarms DB leaves the phone, restored alarms are armed at install =="
   adb logcat -c; open_app; hook CLEAR
-  hook ADD --ei hour 13 --ei minute 0 --es label bkone; hook ADD --ei hour 8 --ei minute 30 --ei days 31 --es label bkweek
+  # bkweek at 23:30, after the 12:59 clock jump below: at 08:30 it was due today on a weekday whenever the restore ran
+  # before 08:30 (an earlier scenario set the clock to 06:30), so the jump rang it as a catch-up first (correctly) and
+  # bkone waited in line behind it: 3 sums more than this test solves (run 50081745464, Thursday Dec 17).
+  hook ADD --ei hour 13 --ei minute 0 --es label bkone; hook ADD --ei hour 23 --ei minute 30 --ei days 31 --es label bkweek
   home
   adb shell bmgr enable true >/dev/null; adb shell bmgr activate true >/dev/null 2>&1 || true
   local tr; tr=$(bk_transport); log "  transports: $(adb shell bmgr list transports | tr -d '\r' | tr '\n' ' ')"
