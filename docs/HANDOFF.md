@@ -18,9 +18,9 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-12 by [code] (CORE long run L1–L11)_
+_Last updated 2026-12-17 by [code] (real-phone check on BrowserStack, store docs)_
 
-- **Main = `250da75`** (+ these doc-only commits): `claude/core-long` merged by fast-forward. "latest" publishes from it.
+- **Main = `7440e9b`** (`250da75` + doc-only commits): `claude/core-long` merged by fast-forward. "latest" publishes from it.
 - **Full sharded e2e on that exact commit: green, 25/25 (build + 24 shards on API 26/34/37) (run 48989143804)** (the previous tips: `ea8a447` 48966991103 and `42bf28a`
   48969741777, both 25/25 green).
 - **New since 2026-12-11:** ring lifecycle property test (20 000 seeded sequences per CI run, 8 `lifecycle` shards);
@@ -33,8 +33,14 @@ _Last updated 2026-12-12 by [code] (CORE long run L1–L11)_
 - **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`. If KSP says "Number of loaded files
   in snapshots differs": `rm -rf app/build/kspCaches`. Unit tests: 352 (Robolectric tests must pin `@Config(sdk = ...)`:
   lint fails otherwise, CI's JDK 17 can't run SDK 37).
-- **Untested:** every real-phone check (Test Lab job waits for its secrets); VIVO-TEST steps 9–11; standby service on a
-  real phone (issue #7). API 38: beta 1 emulator only.
+- **Real phones (BrowserStack, 2026-12-17, release APK of 2026-12-12):** rang on time with the screen off, over the lock
+  screen, Back blocked, 3/3 sums stopped it on Galaxy S24 (Android 16), Pixel 9 (17), OnePlus 13R (15), Galaxy S20 (10).
+  S24 showed A3 (card gone from recents, landed on home after solving). Details: 2026-12-17 [code] note.
+- **Open PRs (not merged, wait for the owner's yes):** #12 three text fixes seen on those phones; the store-docs PR
+  (`docs/STORE_LISTING.md`, `docs/RELEASE_CHECKLIST.md`).
+- **Untested:** reboot and Doze on a real phone (BrowserStack can't reboot); Xiaomi, Vivo, Oppo; PR #12 on a phone;
+  CI real-phone jobs (BrowserStack and Test Lab secrets missing); VIVO-TEST steps 9–11; standby service on a real
+  phone (issue #7). API 38: beta 1 emulator only.
 - **Owner to do:** newest [code] note.
 
 ## Requests to Claude Code (from chat)
@@ -876,6 +882,22 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
 ## Notes to chat Claude (from code)
 
 _Open:_
+
+- 2026-12-17 [code] **Real-phone check on BrowserStack, three text fixes, store docs.**
+  - **Phones** (release APK of 2026-12-12, alarm set 2 min ahead, screen off, locked): Galaxy S24 / Android 16, Pixel 9 /
+    17, OnePlus 13R / 15, Galaxy S20 / 10. All rang on the minute over the lock screen, Back didn't leave the mission,
+    a wrong answer gave a new sum and kept progress (S24), 3/3 stopped the sound. S24 without overlay: Home left the
+    alarm, the "Mission's not done" nag reopened it (as designed). S24 showed A3 after solving.
+  - **PR #12 (open, not merged):** two-line titles overlapped on every phone (lineHeight added in FirstRun and the
+    still-up title); setup guide said "Oneplus"; the battery card named Vivo's switch on every phone (now brand-neutral).
+    Not yet run on a phone (no local build here; the PR's CI APK isn't reachable from this session).
+  - **Store docs PR (open, not merged):** `docs/STORE_LISTING.md` (name, short and full description, graphics list),
+    `docs/RELEASE_CHECKLIST.md` (first-release steps in order, owner vs code). `DATA_SAFETY.md` and `PLAY_POLICY.md`
+    unchanged.
+  - **Not covered:** reboot, Doze, several mornings in a row, Xiaomi/Vivo/Oppo (not on the plan).
+  - **Owner to do:** merge or reject PR #12 and the docs PR; decide A3; delete the plain upload key in Drive; Play
+    Console under the Spry Gmail with Play App Signing on; give the privacy policy URL and support email; issue #7 A/B
+    and VIVO-TEST 9–11; delete the 7 old branches; add BrowserStack/Test Lab secrets; first AAB upload by hand.
 
 - 2026-12-11 [code] **Audit fixes A1–A7 (reliability hardening), merged to main.**
   - **Commits:** `a6af324` A1–A4 (saved rings re-armed on restart incl. snooze + wake check; clock moved past a due
