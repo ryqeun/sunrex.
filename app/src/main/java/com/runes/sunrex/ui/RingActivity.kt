@@ -244,7 +244,7 @@ class RingActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.Center
                 ) {
                     if (roomForArt) SunrexArt(R.drawable.sunrex_mug, 160.dp)
-                    Text(stringResource(R.string.still_up_title), fontSize = 48.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.still_up_title), fontSize = 48.sp, lineHeight = 56.sp, fontWeight = FontWeight.Bold)
                     Text(stringResource(R.string.still_up_body), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(48.dp))
                     Button(
