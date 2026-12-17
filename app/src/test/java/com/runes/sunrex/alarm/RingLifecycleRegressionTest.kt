@@ -151,6 +151,16 @@ class RingLifecycleRegressionTest(private val name: String, private val story: S
                 "a ring that starts late keeps its alarm's next time if that came due while it waited",
                 "start 2027-10-02T14:41:05Z America/Los_Angeles, alarms 11:48 days 103 snooze 1x5, 08:48 days 43 snooze 3x10, " +
                     "steps [wait 5760s, clock +1440min, wait 15840s]"
+            ),
+            arrayOf(
+                "a snooze erased by a force-stop is reported when a reboot and a new snooze reuse its slot before unlock",
+                "start 2027-01-10T20:12:01Z UTC, alarms 22:15 days 127 snooze 2x5, " +
+                    "steps [wait 8040s, snooze, force-stop, wait 300s, reboot, clock +1440min, wait 61s, snooze]"
+            ),
+            arrayOf(
+                "the same with two alarms in line and a restart before the first snooze",
+                "start 2027-10-02T10:14:39Z America/New_York, alarms 07:00 days 127 snooze 1x5, 07:11 days 127 snooze 3x5, " +
+                    "steps [wait 4740s, kill, wait 1800s, snooze, force-stop, wait 12180s, reboot, clock +1440min, wait 2040s, snooze]"
             )
         )
 

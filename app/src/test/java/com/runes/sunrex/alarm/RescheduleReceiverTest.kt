@@ -139,7 +139,9 @@ class RescheduleReceiverTest {
     @Test
     fun anIgnoredBroadcastIsFinishedToo() {
         val mark = "test start " + java.util.UUID.randomUUID()
-        EventLog.add(context, mark)
+        // addNow: add() from the main thread queues the line, and the receiver (off the main thread) writes at once,
+        // so its line could land before the mark and substringAfter(mark) missed it (flaky, run on claude/snooze-slot).
+        EventLog.addNow(context, mark)
         val pr = deliver("com.example.POKE")
         waitFor("broadcast finished") { finished(pr) }
         assertTrue(EventLog.read(context).substringAfter(mark).contains("ignored unexpected broadcast: com.example.POKE"))

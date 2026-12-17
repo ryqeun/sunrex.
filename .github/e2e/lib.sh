@@ -161,7 +161,7 @@ solve_rest() { # solve whatever is left (progress may or may not have been resto
   for _ in 1 2 3 4; do # right after the screen is recreated, so keep going while the alarm still rings
     if wait_for 8 has_sum; then solve 1 || return 1; else quiet && return 0; fi
   done
-  wait_for 10 quiet
+  wait_for 10 quiet || { log "  still ringing after 4 sums"; solve_diag; return 1; }
 }
 a11y_audit() { # a11y_audit NAME: every clickable control needs a label and a >=48dp touch target
   local dens min bad

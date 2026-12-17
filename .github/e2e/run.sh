@@ -1476,7 +1476,10 @@ bk_now() { local o; o=$(adb shell bmgr backupnow $P 2>&1 | tr -d '\r'); log "  b
 scenario_backup() { # CORE-35, RELIABILITY 26: backup -> uninstall (new phone) -> install restores the alarms, armed without opening the app
   log "== CORE-35: backup / restore: only the alarms DB leaves the phone, restored alarms are armed at install =="
   adb logcat -c; open_app; hook CLEAR
-  hook ADD --ei hour 13 --ei minute 0 --es label bkone; hook ADD --ei hour 8 --ei minute 30 --ei days 31 --es label bkweek
+  # bkweek at 23:30, after the 12:59 clock jump below: at 08:30 it was due today on a weekday whenever the restore ran
+  # before 08:30 (an earlier scenario set the clock to 06:30), so the jump rang it as a catch-up first (correctly) and
+  # bkone waited in line behind it: 3 sums more than this test solves (run 50081745464, Thursday Dec 17).
+  hook ADD --ei hour 13 --ei minute 0 --es label bkone; hook ADD --ei hour 23 --ei minute 30 --ei days 31 --es label bkweek
   home
   adb shell bmgr enable true >/dev/null; adb shell bmgr activate true >/dev/null 2>&1 || true
   local tr; tr=$(bk_transport); log "  transports: $(adb shell bmgr list transports | tr -d '\r' | tr '\n' ' ')"
@@ -1507,7 +1510,7 @@ scenario_backup() { # CORE-35, RELIABILITY 26: backup -> uninstall (new phone) -
   check "backup: sound playing" wait_for 10 sound_on
   screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
   check "backup: mission screen on top" wait_for 20 ring_screen_top
-  check "backup: mission solved" solve_rest
+  check "backup: mission solved" solve_rest || { log "  event log:"; adb shell cat /data/user_de/0/$P/files/events.log | tail -40 | tr -d '\r'; }
   check "backup: quiet" wait_for 10 quiet
   # solve_rest's look for a sum swipes down once the ring screen is gone: on 34/37 that pulled the shade over the app
   # (run 47465332387). Close it, then open the app.
