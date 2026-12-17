@@ -1506,7 +1506,7 @@ scenario_backup() { # CORE-35, RELIABILITY 26: backup -> uninstall (new phone) -
   check "backup: sound playing" wait_for 10 sound_on
   screen_on; adb shell wm dismiss-keyguard >/dev/null 2>&1
   check "backup: mission screen on top" wait_for 20 ring_screen_top
-  check "backup: mission solved" solve_rest
+  check "backup: mission solved" solve_rest || { log "  event log:"; adb shell cat /data/user_de/0/$P/files/events.log | tail -40 | tr -d '\r'; }
   check "backup: quiet" wait_for 10 quiet
   # solve_rest's look for a sum swipes down once the ring screen is gone: on 34/37 that pulled the shade over the app
   # (run 47465332387). Close it, then open the app.
