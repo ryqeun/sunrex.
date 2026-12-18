@@ -102,10 +102,14 @@ class AlarmScheduler(private val context: Context) {
         val days = p.getInt("$DAYS$id", -1)
         val hm = p.getInt("$HM$id", -1)
         MissedCheck.keepDueTime(context, id)
+        // A ring that ended late (a queued catch-up, or a re-delivered ring reported missed) can finish after this
+        // alarm's next time was already armed, e.g. kept at its absolute time across a zone change. That armed time
+        // still stands: moving it from the snapshot would drop a ring that has not come due yet.
+        val armed = p.getLong("$AT$id", 0).takeIf { it > WallClock.now() }
         when {
             days > 0 && hm >= 0 -> scheduleAt(
                 id,
-                nextTrigger(hm / 60, hm % 60, days),
+                armed ?: nextTrigger(hm / 60, hm % 60, days),
                 p.getString("$LABEL$id", "").orEmpty(),
                 p.getString("$SOUND$id", null) ?: Sounds.DEFAULT.id,
                 Snooze.parse(p.getString("$SNZ$id", null)).copy(used = 0)

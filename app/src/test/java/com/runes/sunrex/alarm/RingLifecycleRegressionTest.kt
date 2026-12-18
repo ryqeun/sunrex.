@@ -161,6 +161,11 @@ class RingLifecycleRegressionTest(private val name: String, private val story: S
                 "the same with two alarms in line and a restart before the first snooze",
                 "start 2027-10-02T10:14:39Z America/New_York, alarms 07:00 days 127 snooze 1x5, 07:11 days 127 snooze 3x5, " +
                     "steps [wait 4740s, kill, wait 1800s, snooze, force-stop, wait 12180s, reboot, clock +1440min, wait 2040s, snooze]"
+            ),
+            arrayOf(
+                "a queued catch-up reported missed after a restart in a new zone keeps its alarm's next time",
+                "start 2027-03-27T23:37:54Z America/Los_Angeles, alarms 21:20 days 102 snooze 0x5, 21:18 days 127 snooze 0x10, " +
+                    "steps [wait 720s, wait 1440s, wait 6780s, clock +1440min, wait 1860s, db down, wait 3900s, zone Asia/Dhaka, solve+die, wait 2280s]"
             )
         )
 
