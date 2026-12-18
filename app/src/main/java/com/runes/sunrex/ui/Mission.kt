@@ -1,6 +1,9 @@
 package com.runes.sunrex.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -35,10 +40,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.runes.sunrex.R
@@ -77,7 +84,8 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         // Centred when it fits; scrolls when big fonts (e.g. 200%) make it taller than the screen.
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-            val roomForArt = maxHeight > ART_MIN_HEIGHT && LocalDensity.current.fontScale <= ART_MAX_FONT_SCALE
+            val roomForArt = maxHeight > ART_SMALL_MIN_HEIGHT && LocalDensity.current.fontScale <= ART_MAX_FONT_SCALE
+            val artSize = if (maxHeight > ART_MIN_HEIGHT) 96.dp else 64.dp // small phones get a smaller dino, not none
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -92,16 +100,26 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                         solved == needed - 1 && needed > 1 -> Mood.RUN
                         else -> Mood.ROAR
                     }
-                    Dino(mood, 96.dp)
+                    Dino(mood, artSize)
                 }
                 val now = LocalTime.now()
-                Text(
+                BigTime(
                     clockText(now.hour, now.minute, android.text.format.DateFormat.is24HourFormat(LocalContext.current)),
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Bold
+                    44.sp,
+                    Cream
                 )
                 Text(label.ifBlank { stringResource(R.string.mission_default_label) }, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
+                // Progress you can see at a glance: one pip per sum (the sentence below says the same in words).
+                Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(needed) { i ->
+                        Box(
+                            Modifier.size(width = 28.dp, height = 8.dp)
+                                .background(if (i < solved) Gold else MaroonLight, MaterialTheme.shapes.extraSmall)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 Text(
                     when {
                         wrong -> stringResource(R.string.mission_wrong)
@@ -125,16 +143,24 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                     }
                 )
                 val answerDesc = if (typed.isEmpty()) stringResource(R.string.mission_answer_empty) else stringResource(R.string.mission_answer, typed)
-                Text(
-                    typed.ifEmpty { "?" },
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Gold,
-                    modifier = Modifier.semantics {
-                        contentDescription = answerDesc
-                        liveRegion = LiveRegionMode.Polite
-                    }
-                )
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaroonDeep,
+                    border = BorderStroke(2.dp, if (wrong) MaterialTheme.colorScheme.error else Gold),
+                    modifier = Modifier.padding(top = 4.dp).widthIn(min = 140.dp)
+                ) {
+                    Text(
+                        typed.ifEmpty { "?" },
+                        fontSize = 48.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Gold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp).semantics {
+                            contentDescription = answerDesc
+                            liveRegion = LiveRegionMode.Polite
+                        }
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 if (snooze.max > 0 && !snoozing) {
                     if (snooze.left > 0) {
@@ -183,6 +209,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                                     }
                                 },
                                 modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                                shape = MaterialTheme.shapes.medium,
                                 colors = if (key == "✓") {
                                     ButtonDefaults.buttonColors()
                                 } else {
@@ -207,4 +234,5 @@ private val ProblemSaver = listSaver<MathMission.Problem, Int>(
 )
 
 private val ART_MIN_HEIGHT = 680.dp
+private val ART_SMALL_MIN_HEIGHT = 600.dp
 private const val ART_MAX_FONT_SCALE = 1.3f

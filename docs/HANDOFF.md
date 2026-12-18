@@ -18,7 +18,17 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-18 by [code] (LITE: lighter setup)_
+_Last updated 2026-12-18 by [code] (UI polish + fast UI shots)_
+
+- **2026-12-18 UI polish (owner: "fix the UI/UX now, with the skills"):** bolder type scale (`SunrexType`, `BigTime` with
+  small AM/PM, capped at 130% font), home hero card with the test button inside, one-row permission cards, alarm cards
+  with day dots, full-screen alarm editor (Save top right, "Next ring" line, sections), Settings as one "What lets me
+  ring" checklist with the log hidden by default, clearer mission (pips, bordered answer). Light status bar icons on
+  maroon. APK kept under budget by dropping FlowRow and LinearProgressIndicator (2,020,680 bytes).
+- **2026-12-18 fast UI shots (PR #23):** `ui-shots.yml` + `ScreenshotsTest` render every main screen on the JVM at normal,
+  200% font and a 320dp phone in ~2.5 min (vs ~18 min emulator walk). Shots are in the artifact and as
+  `SHOTB64 name base64` lines in the job log (artifact downloads are blocked for chat). Review aid only: full e2e and a
+  real-phone check still gate every merge.
 
 - **2026-12-18 LITE (owner: "less permissions, users get into the actual stuff soon"):** manifest unchanged (already
   minimal). No setup wall at launch; saving or testing an alarm asks for notifications with Android's dialog, then the
@@ -892,6 +902,12 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
   it can be fixed without new permissions, or why not.
 
 ## Notes to chat Claude (from code)
+
+### 2026-12-18 [code] UI polish and fast UI shots
+
+Why rounds were slow: no local Android build, screenshot review only through an ~18 min emulator walk, two runs lost
+(artifact download blocked, no ImageMagick on the runner). Fix: JVM shots (above). Use them for design rounds; run the
+emulator walk (`scenarios=screens`, never part of "all") only to check the real app. UI changes listed in Current state.
 
 ### 2026-12-17 [code] Technical round after "do all the technical works", then security
 

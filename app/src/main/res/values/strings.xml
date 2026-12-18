@@ -63,6 +63,10 @@
     <string name="unit_minutes">%1$d min</string>
 
     <!-- Alarm editor -->
+    <string name="new_alarm">New alarm</string>
+    <string name="editor_next">Next ring: %1$s, in %2$s</string>
+    <string name="repeat">Repeat</string>
+    <string name="delete_alarm">Delete this alarm</string>
     <string name="sound">Sound</string>
     <string name="phone_sound">Phone sound…</string>
     <string name="phone_sound_named">Phone sound: %1$s</string>
@@ -160,6 +164,12 @@
     <string name="check_exact_why">Needed so the alarm rings on the exact minute.</string>
     <string name="check_dnd">Do Not Disturb lets alarms through</string>
     <string name="check_dnd_why">Total silence mutes every alarm, Sunrex too. Allow alarms in Do Not Disturb.</string>
+    <string name="checks_title">What lets me ring</string>
+    <string name="help_title">Help and privacy</string>
+    <string name="state_on">on</string>
+    <string name="state_off">off</string>
+    <string name="log_show">Show the log</string>
+    <string name="log_hide">Hide the log</string>
     <string name="log_title">Event log</string>
     <string name="log_body">Alarm misbehaving? Copy this and send it to the developer. Sunrex wants answers too.</string>
     <string name="loading">Loading…</string>

@@ -2,13 +2,22 @@ package com.runes.sunrex.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,7 +79,7 @@ private const val POKE_SHOW_MS = 2_500L
 
 /** D6: the top of the home screen. Sunrex shows how things stand; poke it for a line. */
 @Composable
-fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>) {
+fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onTest: () -> Unit = {}) {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -114,34 +123,49 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>) {
     }
     Card(
         Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaroonDeep)
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Dino(if (showing >= 0) Mood.GIGGLE else mood, HERO_ART) {
-                showing = pokes % lines.size
-                pokes++
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                AnimatedContent(showing, label = "line") { s ->
-                    Text(
-                        if (s >= 0) lines[s] else hint,
-                        Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (s >= 0) Gold else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                    Text(title, style = MaterialTheme.typography.headlineSmall, color = Cream)
+                    AnimatedContent(showing, label = "line") { s ->
+                        Text(
+                            if (s >= 0) lines[s] else hint,
+                            Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (s >= 0) Gold else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
+                Spacer(Modifier.width(8.dp))
+                Dino(if (showing >= 0) Mood.GIGGLE else mood, HERO_ART) {
+                    showing = pokes % lines.size
+                    pokes++
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            // The brand guide's "prove it" button lives with Sunrex, not in the alarm list.
+            Button(
+                onClick = onTest,
+                modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream),
+                contentPadding = PaddingValues(start = 16.dp, end = 20.dp)
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.test_alarm_button))
             }
         }
     }
 }
 
-private val HERO_ART = 96.dp
+private val HERO_ART = 104.dp
 
 /** "Today", "Tomorrow" or the weekday, in the phone's language. */
 @Composable
-private fun dayLabel(at: Long, now: Long): String {
+internal fun dayLabel(at: Long, now: Long): String {
     val zone = ZoneId.systemDefault()
     val days = Instant.ofEpochMilli(at).atZone(zone).toLocalDate().toEpochDay() - Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
     return when (days) {
