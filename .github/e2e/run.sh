@@ -1721,6 +1721,43 @@ scenario_a11y() {
   adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null
 }
 
+# UI review: a screenshot of every screen, at normal size, 200% font and a small 720p display. Never part of "all".
+screens_walk() { # screens_walk PREFIX
+  local x=$1
+  open_app; hook CLEAR; sleep 1; shot "$x-01-home-empty"
+  tap_desc "Add alarm"; sleep 2; shot "$x-02-editor"; swipe_up; shot "$x-03-editor-lower"
+  adb shell input keyevent KEYCODE_BACK; sleep 1
+  hook ADD --ei hour 6 --ei minute 30 --ei days 31 --es label Gym; hook ADD --ei hour 9 --ei minute 15 --ei days 96
+  hook ADD --ei hour 22 --ei minute 0 --es label "Bins out"; sleep 1
+  open_app; shot "$x-04-home-alarms"
+  tap_desc "Settings"; sleep 2; shot "$x-05-settings"; swipe_up; shot "$x-06-settings-2"; swipe_up; shot "$x-07-settings-3"; swipe_up; shot "$x-08-settings-4"
+  adb shell input keyevent KEYCODE_BACK; sleep 1
+  hook CLEAR; hook ADD --ei hour 7 --ei minute 0 --es label "Wake up"; set_clock 0659 45; screen_off
+  if wait_for 60 ringing && wait_for 20 ring_screen_top; then
+    sleep 2; shot "$x-09-ring"
+    solve 1; shot "$x-10-ring-progress"
+    tap_desc "1"; tap_desc "Submit"; sleep 1; shot "$x-11-ring-wrong"
+    solve_rest; sleep 2; shot "$x-12-after-mission"
+    screen_off; clock_plus 200
+    wait_for 40 has_text "Still up?" && { shot "$x-13-still-up"; tap_text "I'm up"; }
+  fi
+  hook CLEAR; adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null
+}
+scenario_screens() {
+  log "== UI review screenshots =="
+  adb shell pm clear $P >/dev/null 2>&1; [ "$API" -ge 33 ] && adb shell pm revoke $P android.permission.POST_NOTIFICATIONS
+  adb shell am start -W -n $P/$C.MainActivity >/dev/null; sleep 4; shot "first-00-open"
+  tap_desc "Add alarm"; sleep 2; tap_text "Save"; sleep 3; shot "first-01-after-save"; sleep 2; shot "first-02-after-save"
+  adb shell input keyevent KEYCODE_BACK; sleep 1; shot "first-03-after-back"
+  adb shell input keyevent KEYCODE_BACK; sleep 1
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  [ "$API" -ge 34 ] && adb shell appops set $P USE_FULL_SCREEN_INTENT allow
+  adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+  screens_walk n
+  adb shell settings put system font_scale 2.0; sleep 2; screens_walk big; adb shell settings put system font_scale 1.0
+  adb shell wm size 720x1280; adb shell wm density 320; sleep 2; screens_walk small; adb shell wm size reset; adb shell wm density reset
+  check "screens captured" test -s shots/n-04-home-alarms.png
+}
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want perms && scenario_perms
 want tz && scenario_tz
@@ -1751,6 +1788,7 @@ want reboot && scenario_reboot   # last: a stuck lock screen can't spoil the oth
 [[ " ${SCENARIOS:-} " == *" memlimit "* ]] && scenario_memlimit # never part of "all": CORE-11 probe
 [[ " ${SCENARIOS:-} " == *" longring "* ]] && scenario_longring # never part of "all": 60+ minutes
 [[ " ${SCENARIOS:-} " == *" idle "* ]] && scenario_idle         # never part of "all": IDLE_MIN minutes (I4)
+[[ " ${SCENARIOS:-} " == *" screens "* ]] && scenario_screens   # never part of "all": UI review shots
 [[ " ${SCENARIOS:-} " == *" soak "* ]] && scenario_soak         # never part of "all": ~60 minutes (G2)
 if want extras; then
 # H23: accessibility audit (labels + 48dp targets) on the main screen, editor and mission; mission at 200% font.
