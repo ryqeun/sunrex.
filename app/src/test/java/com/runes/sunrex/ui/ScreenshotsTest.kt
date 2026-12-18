@@ -1,0 +1,121 @@
+package com.runes.sunrex.ui
+
+import android.app.Application
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
+import com.runes.sunrex.data.Alarm
+import com.runes.sunrex.data.AppDatabase
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+
+/**
+ * UI review shots on the JVM: renders every main screen to app/build/shots in about a minute, so a design round needs no
+ * emulator. Not a golden test (nothing is compared); it only runs when the build passes -Pshots (ui-shots.yml), so the
+ * normal unit test run stays as fast as before. The emulator e2e walk still checks the real app before every merge.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class ScreenshotsTest {
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+
+    // The host activity is registered here, not through ui-test-manifest, so the debug APK gains no exported activity.
+    @get:Rule val rules: RuleChain = RuleChain.outerRule { base, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                val app = ApplicationProvider.getApplicationContext<Application>()
+                shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+                base.evaluate()
+            }
+        }
+    }.around(compose)
+
+    private val out = System.getProperty("shots.dir")?.let(::File)
+
+    @Before fun onlyWhenAsked() = assumeTrue("shots only with -Pshots", out != null)
+
+    private var screen by mutableStateOf<(@Composable () -> Unit)?>(null)
+
+    private fun pump(times: Int = 8) = repeat(times) {
+        compose.mainClock.advanceTimeBy(250)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun shoot(size: String, name: String, dialog: Boolean = false, settle: () -> Unit = {}, content: @Composable () -> Unit) {
+        screen = content
+        settle()
+        pump()
+        // Draw the window ourselves: captureToImage waits for a real frame, which never comes under a paused clock.
+        val view = if (dialog) ShadowDialog.getLatestDialog().window!!.decorView else compose.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        File(out, "$name-$size.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        screen = null
+        pump(2)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun normal() = screens("n", 1f)
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun bigFont() = screens("big", 2f)
+
+    @Test
+    @Config(qualifiers = "w320dp-h569dp-xhdpi")
+    fun small() = screens("small", 1f)
+
+    private fun screens(size: String, font: Float) {
+        out!!.mkdirs()
+        AppDatabase.reset() // a fresh database file per test: each size starts with an empty list
+        compose.mainClock.autoAdvance = false
+        RuntimeEnvironment.setFontScale(font) // a real font scale, so dialogs (own window) grow too
+        compose.activityRule.scenario.recreate()
+        compose.setContent { SunrexTheme { screen?.let { s -> key(s) { s() } } } }
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val samples = listOf(
+            Alarm(hour = 6, minute = 30, days = 0b0011111, label = "Gym"),
+            Alarm(hour = 7, minute = 45, days = 0b1100000, label = "Weekend", snoozeCount = 2),
+            Alarm(hour = 22, minute = 5, enabled = false)
+        )
+        shoot(size, "home-empty") { AlarmListScreen(AlarmViewModel(app), onOpenSettings = {}) }
+        runBlocking { samples.forEach { AppDatabase.get(app).alarmDao().upsert(it) } }
+        shoot(size, "home", settle = {
+            repeat(20) {
+                Thread.sleep(50)
+                pump(1)
+            }
+        }) { AlarmListScreen(AlarmViewModel(app), onOpenSettings = {}) }
+        shoot(size, "editor", dialog = true) { AlarmEditor(samples[1], onDismiss = {}, onSave = {}, onDelete = {}) }
+        shoot(size, "editor-new", dialog = true) { AlarmEditor(Alarm(hour = 7, minute = 0), onDismiss = {}, onSave = {}, onDelete = null) }
+        shoot(size, "settings") { SettingsScreen(onBack = {}) }
+        shoot(size, "firstrun") { FirstRun(onTest = {}, onFinish = {}) }
+        shoot(size, "ring") {
+            Mission("Gym", com.runes.sunrex.alarm.Snooze(alarmId = 1, max = 2, minutes = 5, used = 0), ringKey = "shot", onSnooze = {}, onSolved = {})
+        }
+    }
+}
