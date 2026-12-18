@@ -7,14 +7,11 @@ import android.graphics.Canvas
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
@@ -28,6 +25,7 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.junit.runners.model.Statement
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -95,12 +93,9 @@ class ScreenshotsTest {
         out!!.mkdirs()
         AppDatabase.reset() // a fresh database file per test: each size starts with an empty list
         compose.mainClock.autoAdvance = false
-        compose.setContent {
-            val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, font)) {
-                SunrexTheme { screen?.let { s -> key(s) { s() } } }
-            }
-        }
+        RuntimeEnvironment.setFontScale(font) // a real font scale, so dialogs (own window) grow too
+        compose.activityRule.scenario.recreate()
+        compose.setContent { SunrexTheme { screen?.let { s -> key(s) { s() } } } }
         val app = ApplicationProvider.getApplicationContext<Application>()
         val samples = listOf(
             Alarm(hour = 6, minute = 30, days = 0b0011111, label = "Gym"),
