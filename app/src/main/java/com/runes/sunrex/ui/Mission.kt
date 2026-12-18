@@ -85,7 +85,14 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
             ) {
                 // D3: the roar only where it can't push the keypad off a small screen or a 200% font.
                 if (roomForArt) {
-                    SunrexArt(R.drawable.sunrex_roar, 96.dp)
+                    // D6: Sunrex reacts: roars, rolls its eyes at a wrong answer, yawns at a snooze, runs on the last sum.
+                    val mood = when {
+                        wrong -> Mood.REALLY
+                        snoozing -> Mood.YAWN
+                        solved == needed - 1 && needed > 1 -> Mood.RUN
+                        else -> Mood.ROAR
+                    }
+                    Dino(mood, 96.dp)
                 }
                 val now = LocalTime.now()
                 Text(

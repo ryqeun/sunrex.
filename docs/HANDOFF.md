@@ -18,7 +18,15 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-17 night by [code] (PRs #14–#19 merged, A3 confirmed on a real phone, M32 checked)_
+_Last updated 2026-12-18 by [code] (PR #20 lifecycle fix merged; dino redesign PR)_
+
+- **2026-12-18 PR #20:** overnight lifecycle seed 4358822 (clock jump + queued catch-up + zone change with the
+  database failing + app death) lost an alarm's next ring; `scheduleNextLocked` now keeps a still-future armed time.
+- **2026-12-18 dino redesign (D6):** 16 moods cut from the sheets (`docs/brand/tools/cut_all.py`, see BRAND.md "Art in
+  the app"); home card with Sunrex (countdown, yawn at night, morning won + streak, setup sweat, force-close panic,
+  poke for a line); visible ⋮ menu on each alarm; mission reactions; Settings header. Release APK 2,002,952 bytes
+  (budget 2,031,402: only ~28 KB left). Full emulator e2e green on the branch. BrowserStack CI secrets are still unset.
+- **Next ideas:** more missions (shake, memory, typing) with a Room migration that defaults to maths; day dots on cards.
 
 - **Main = PRs #14 A3, #15 CI secret scope + pinned pip, #16 lost snooze, #17 e2e backup fix, #18 empty-list text**
   (merged on the owner's "merge everything").

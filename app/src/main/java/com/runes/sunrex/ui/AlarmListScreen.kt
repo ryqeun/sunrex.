@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -130,6 +131,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item(key = "hero") { HomeHero(alarms, banners(perms)) }
             items(banners(perms), key = { "banner-${it.name}" }) { item ->
                 val spec = bannerSpec(item)
                 val text = if (item == PermissionState.Item.BRAND_GUIDE) stringResource(spec.text, brandName()) else stringResource(spec.text)
@@ -164,17 +166,6 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.test_alarm_button)) }
-            }
-            if (alarms.isEmpty()) {
-                item {
-                    SunrexArt(R.drawable.sunrex_deadpan, 160.dp, Modifier.padding(top = 32.dp))
-                    Text(
-                        stringResource(R.string.empty_list),
-                        // End room for the add button: with two setup banners the text sits level with it (S24, Nova 11 SE).
-                        Modifier.padding(top = 16.dp, end = 100.dp).fillMaxWidth(),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
             }
             items(alarms, key = { it.id }) { alarm ->
                 AlarmRow(
@@ -259,6 +250,9 @@ private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> U
                     val sub = listOf(alarm.label, daysText(alarm.days)).filter { it.isNotBlank() }.joinToString(" · ")
                     Text(sub, style = MaterialTheme.typography.bodyMedium)
                     if (skipping) Text(stringResource(R.string.skipping_day, dayName(alarm.skipAt)), color = Gold, style = MaterialTheme.typography.bodyMedium)
+                }
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options_for, clockText(alarm.hour, alarm.minute, is24)))
                 }
                 val switchDesc = stringResource(R.string.alarm_switch_desc, clockText(alarm.hour, alarm.minute, is24))
                 Switch(
