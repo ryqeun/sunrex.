@@ -175,6 +175,9 @@ object UnsolvedRing {
         }
         if (over != null) {
             log("unsolved ring #$id not resumed after $why: $over")
+            // L1 (seed 4610442): a ring handed over from the line whose resume a force-stop erased never rang at all:
+            // over 3 h late now, it gets its missed notice here, once, instead of vanishing with the saved ring.
+            saved(c)?.let { reportStale(c, listOf(it), now) }
             return handOver(c, why, now, evenIfRinging, log)
         }
         val ring = saved(c) ?: return false
