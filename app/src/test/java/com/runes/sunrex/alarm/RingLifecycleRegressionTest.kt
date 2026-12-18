@@ -1,5 +1,6 @@
 package com.runes.sunrex.alarm
 
+import androidx.test.core.app.ApplicationProvider
 import com.runes.sunrex.data.Alarm
 import java.time.Instant
 import java.util.TimeZone
@@ -30,7 +31,13 @@ class RingLifecycleRegressionTest(private val name: String, private val story: S
     fun lifecycleRulesHold() {
         val plan = parse(story)
         val bad = RingLifecyclePropertyTest.run(RingWorld(), plan)
-        assertEquals("$name\n  $plan\n${if (bad.isEmpty()) "" else RingLifecyclePropertyTest.replay(plan)}", emptyList<String>(), bad)
+        val events = if (bad.isEmpty()) {
+            ""
+        } else {
+            "\n  app log:\n" +
+                EventLog.read(ApplicationProvider.getApplicationContext()).lines().takeLast(60).joinToString("\n")
+        }
+        assertEquals("$name\n  $plan\n${if (bad.isEmpty()) "" else RingLifecyclePropertyTest.replay(plan)}$events", emptyList<String>(), bad)
     }
 
     companion object {
@@ -132,6 +139,12 @@ class RingLifecycleRegressionTest(private val name: String, private val story: S
             arrayOf(
                 "a forward clock move undone while force-stopped leaves the ring ahead",
                 "start 2027-03-14T05:40:25Z UTC, alarms 07:45 days 127 snooze 0x10, steps [wait 780s, force-stop, wait 720s, wait 2580s, wait 1740s, clock +30min, wait 87s, clock -120min, open app, zone Australia/Sydney]"
+            ),
+            arrayOf(
+                "a ring waiting in line when the app is killed and force-stopped still rings or is reported",
+                "start 2027-04-03T14:18:01Z Asia/Dhaka, alarms 21:13 days 127 snooze 3x5, 21:09 days 119 snooze 1x5, " +
+                    "23:18 days 0 snooze 3x5, steps [wait 15660s, wait 115s, wait 83s, wait 2280s, kill(no restart), " +
+                    "zone Europe/Berlin, force-stop, wait 1200s, wait 1200s, wait 1080s]"
             ),
             arrayOf(
                 "a catch-up after the clock jumped a day ahead rings its full 3 hours",
