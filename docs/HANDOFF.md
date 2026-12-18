@@ -18,7 +18,12 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-18 by [code] (UI polish + fast UI shots)_
+_Last updated 2026-12-18 by [code] (UI polish + fast UI shots + lifecycle seed 4610442)_
+
+- **2026-12-18 lifecycle seed 4610442 (main run 50338328419):** a zone change woke the dead app mid-ring; the ring was
+  too late to resume, so the alarm waiting in line was saved to resume next, then a force-stop erased that resume. At
+  the next app start it was over 3 h late and dropped with no missed notice. Now a ring saved from the line (flag
+  `handed_over`) that can't resume gets its notice once. Regression case + `UnsolvedRingLineTest`.
 
 - **2026-12-18 UI polish (owner: "fix the UI/UX now, with the skills"):** bolder type scale (`SunrexType`, `BigTime` with
   small AM/PM, capped at 130% font), home hero card with the test button inside, one-row permission cards, alarm cards
@@ -902,6 +907,13 @@ Known hard limits, don't spend time on these: force-stop erasing alarms (detecti
   it can be fixed without new permissions, or why not.
 
 ## Notes to chat Claude (from code)
+
+### 2026-12-18 [code] Real-phone check after the UI polish, and a missed-alarm fix
+
+- Galaxy S24 (Android 16), published APK: home fine; the full-screen editor (a Dialog) got no system-bar insets, so the
+  label field sat under the navigation buttons. The editor is now a layer in the activity's window (Back closes it,
+  the list under it is hidden from TalkBack). JVM shots updated.
+- A fresh lifecycle seed found a missed-alarm hole (see Current state); fixed with a regression case.
 
 ### 2026-12-18 [code] UI polish and fast UI shots
 
