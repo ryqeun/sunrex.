@@ -110,6 +110,8 @@ android {
             // L1: ring lifecycle property test size and first seed (CI sets 20 000 sequences).
             System.getenv("LIFECYCLE_SEQUENCES")?.let { v -> it.systemProperty("lifecycle.sequences", v) }
             System.getenv("LIFECYCLE_SEED")?.let { v -> it.systemProperty("lifecycle.seed", v) }
+            // UI review shots (ScreenshotsTest) render only on -Pshots, into app/build/shots (ui-shots.yml).
+            if (project.hasProperty("shots")) it.systemProperty("shots.dir", layout.buildDirectory.dir("shots").get().asFile.path)
             it.testLogging {
                 events("passed", "failed")
                 exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
@@ -168,5 +170,8 @@ dependencies {
     androidTestImplementation(libs.uiautomator)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    // JVM UI review shots (ScreenshotsTest). Test-only: nothing reaches the APK.
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
     kspTest(libs.room.compiler)
 }
