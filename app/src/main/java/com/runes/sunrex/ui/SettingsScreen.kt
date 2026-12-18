@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
@@ -76,6 +77,17 @@ fun SettingsScreen(onBack: () -> Unit) {
                 val perms = PermissionState.read(context)
                 fun ok(i: PermissionState.Item) = perms[i] != PermissionState.Status.MISSING
                 fun shown(i: PermissionState.Item) = perms[i] == PermissionState.Status.ALLOWED || perms[i] == PermissionState.Status.MISSING
+                // D6: one look tells you whether Sunrex can do its job.
+                val allSet = banners(perms).isEmpty()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Dino(if (allSet) Mood.PROUD else Mood.SWEAT, 72.dp)
+                    Text(
+                        stringResource(if (allSet) R.string.settings_all_set else R.string.settings_needs_fixing),
+                        Modifier.padding(start = 12.dp).weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 SetupGuide(onDone = {
                     PermissionState.markBrandGuideDone(context)
                     tick++
