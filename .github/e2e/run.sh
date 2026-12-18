@@ -1076,7 +1076,8 @@ scenario_perms() {
   check "PERMS: ... and no setup flow at launch" no_text "Skip setup"
   check "PERMS: settings opens (overlay off)" tap_desc "Settings"; sleep 2
   opt_seen() { has_text "Optional on this phone" || { swipe_up; has_text "Optional on this phone"; }; } # row may be below the fold
-  check "PERMS: ... and marks the overlay optional here" wait_for 10 opt_seen
+  check "PERMS: ... and marks the overlay optional here" wait_for 10 opt_seen ||
+    ui | grep -oE 'text="[^"]{2,}"' | head -30 | sed 's/^/  [settings] /' # what the screen showed instead
   shot "perms-overlay-optional"
   adb shell input keyevent KEYCODE_BACK; sleep 1
   adb shell appops set $P SYSTEM_ALERT_WINDOW allow; front
