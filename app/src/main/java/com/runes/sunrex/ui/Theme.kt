@@ -89,25 +89,30 @@ private val SunrexShapes = Shapes(
 /** The time of an alarm: "7:00" big, "AM" small beside it. Works for 24 h ("07:00") and 12 h ("7:00 AM"). */
 @Composable
 fun BigTime(text: String, fontSize: TextUnit, color: Color, modifier: Modifier = Modifier) {
+    // The time is already poster-sized: past 130% font it stops growing, so "10:30" never breaks across lines.
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val size = if (scale > MAX_TIME_SCALE) fontSize * (MAX_TIME_SCALE / scale) else fontSize
     val digits = text.takeWhile { !it.isLetter() }.trim()
     val suffix = text.drop(digits.length).trim()
     Text(
         androidx.compose.ui.text.buildAnnotatedString {
             append(digits)
             if (suffix.isNotEmpty()) {
-                pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = fontSize * 0.36f, fontWeight = FontWeight.Bold))
+                pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = size * 0.36f, fontWeight = FontWeight.Bold))
                 append(" $suffix")
                 pop()
             }
         },
         modifier,
         color = color,
-        fontSize = fontSize,
-        lineHeight = fontSize * 1.05f,
+        fontSize = size,
+        lineHeight = size * 1.05f,
         fontWeight = FontWeight.Black,
         letterSpacing = (-1).sp
     )
 }
+
+private const val MAX_TIME_SCALE = 1.3f
 
 @Composable
 fun SunrexTheme(content: @Composable () -> Unit) {
