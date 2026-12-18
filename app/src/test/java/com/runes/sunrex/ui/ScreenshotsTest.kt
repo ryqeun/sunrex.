@@ -110,8 +110,8 @@ class ScreenshotsTest {
                 pump(1)
             }
         }) { AlarmListScreen(AlarmViewModel(app), onOpenSettings = {}) }
-        shoot(size, "editor", dialog = true) { AlarmEditor(samples[1], onDismiss = {}, onSave = {}, onDelete = {}) }
-        shoot(size, "editor-new", dialog = true) { AlarmEditor(Alarm(hour = 7, minute = 0), onDismiss = {}, onSave = {}, onDelete = null) }
+        shoot(size, "editor") { AlarmEditor(samples[1], onDismiss = {}, onSave = {}, onDelete = {}) }
+        shoot(size, "editor-new") { AlarmEditor(Alarm(hour = 7, minute = 0), onDismiss = {}, onSave = {}, onDelete = null) }
         shoot(size, "settings") { SettingsScreen(onBack = {}) }
         shoot(size, "firstrun") { FirstRun(onTest = {}, onFinish = {}) }
         shoot(size, "ring") {

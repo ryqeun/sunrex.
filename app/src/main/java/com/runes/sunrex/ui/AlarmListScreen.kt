@@ -132,108 +132,112 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
-                actions = {
-                    IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
+    Box(Modifier.fillMaxSize()) {
+        // Under the editor: hidden from TalkBack, so it reads only the editor on top.
+        Box(if (editing != null) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
+                        actions = {
+                            IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                    )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        },
-        floatingActionButton = {
-            LargeFloatingActionButton(
-                onClick = { editing = Alarm(hour = 7, minute = 0) },
-                containerColor = Gold,
-                contentColor = MaroonDeep,
-                // Narrow phones: a 96dp button would sit on top of half a card.
-                modifier = if (LocalConfiguration.current.screenWidthDp < 360) Modifier.size(64.dp) else Modifier
-            ) { Icon(Icons.Filled.Add, stringResource(R.string.add_alarm), Modifier.padding(4.dp)) }
-        },
-        snackbarHost = { SnackbarHost(snackbar) }
-    ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item(key = "hero") {
-                HomeHero(alarms, banners(perms)) {
-                    val at = vm.scheduleTest()
-                    val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
-                    scope.launch { snackbar.showSnackbar(context.getString(R.string.test_alarm_at, time)) }
-                    askJustInTime()
-                }
-            }
-            items(banners(perms), key = { "banner-${it.name}" }) { item ->
-                val spec = bannerSpec(item)
-                val text = if (item == PermissionState.Item.BRAND_GUIDE) stringResource(spec.text, brandName()) else stringResource(spec.text)
-                Banner(text, stringResource(spec.action)) {
-                    when (item) {
-                        PermissionState.Item.NOTIFICATIONS ->
-                            Permissions.fixNotifications(context) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-
-                        PermissionState.Item.NOT_KILLED -> {
-                            vm.dismissKilled()
-                            onOpenSettings()
+                floatingActionButton = {
+                    LargeFloatingActionButton(
+                        onClick = { editing = Alarm(hour = 7, minute = 0) },
+                        containerColor = Gold,
+                        contentColor = MaroonDeep,
+                        // Narrow phones: a 96dp button would sit on top of half a card.
+                        modifier = if (LocalConfiguration.current.screenWidthDp < 360) Modifier.size(64.dp) else Modifier
+                    ) { Icon(Icons.Filled.Add, stringResource(R.string.add_alarm), Modifier.padding(4.dp)) }
+                },
+                snackbarHost = { SnackbarHost(snackbar) }
+            ) { padding ->
+                LazyColumn(
+                    Modifier.fillMaxSize().padding(padding),
+                    contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item(key = "hero") {
+                        HomeHero(alarms, banners(perms)) {
+                            val at = vm.scheduleTest()
+                            val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
+                            scope.launch { snackbar.showSnackbar(context.getString(R.string.test_alarm_at, time)) }
+                            askJustInTime()
                         }
+                    }
+                    items(banners(perms), key = { "banner-${it.name}" }) { item ->
+                        val spec = bannerSpec(item)
+                        val text = if (item == PermissionState.Item.BRAND_GUIDE) stringResource(spec.text, brandName()) else stringResource(spec.text)
+                        Banner(text, stringResource(spec.action)) {
+                            when (item) {
+                                PermissionState.Item.NOTIFICATIONS ->
+                                    Permissions.fixNotifications(context) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
 
-                        PermissionState.Item.SCREEN, PermissionState.Item.BRAND_GUIDE -> onOpenSettings()
+                                PermissionState.Item.NOT_KILLED -> {
+                                    vm.dismissKilled()
+                                    onOpenSettings()
+                                }
 
-                        PermissionState.Item.RECENTS_LOCK -> {
-                            PermissionState.confirmRecentsLock(context)
-                            com.runes.sunrex.alarm.EventLog.add(context, "user confirmed Sunrex is locked in recent apps")
-                            perms = PermissionState.read(context)
+                                PermissionState.Item.SCREEN, PermissionState.Item.BRAND_GUIDE -> onOpenSettings()
+
+                                PermissionState.Item.RECENTS_LOCK -> {
+                                    PermissionState.confirmRecentsLock(context)
+                                    com.runes.sunrex.alarm.EventLog.add(context, "user confirmed Sunrex is locked in recent apps")
+                                    perms = PermissionState.read(context)
+                                }
+
+                                else -> Permissions.openFor(context, item)
+                            }
                         }
-
-                        else -> Permissions.openFor(context, item)
+                    }
+                    items(alarms, key = { it.id }) { alarm ->
+                        AlarmRow(
+                            alarm,
+                            onClick = { editing = alarm },
+                            onToggle = { vm.setEnabled(alarm, it) },
+                            onSkip = {
+                                val at = vm.skipNext(alarm)
+                                scope.launch {
+                                    val r = snackbar.showSnackbar(
+                                        context.getString(R.string.skipping_snack, dayName(at)),
+                                        actionLabel = context.getString(R.string.undo)
+                                    )
+                                    if (r == SnackbarResult.ActionPerformed) vm.unskip(alarm)
+                                }
+                            },
+                            onUnskip = { vm.unskip(alarm) }
+                        )
                     }
                 }
-            }
-            items(alarms, key = { it.id }) { alarm ->
-                AlarmRow(
-                    alarm,
-                    onClick = { editing = alarm },
-                    onToggle = { vm.setEnabled(alarm, it) },
-                    onSkip = {
-                        val at = vm.skipNext(alarm)
-                        scope.launch {
-                            val r = snackbar.showSnackbar(
-                                context.getString(R.string.skipping_snack, dayName(at)),
-                                actionLabel = context.getString(R.string.undo)
-                            )
-                            if (r == SnackbarResult.ActionPerformed) vm.unskip(alarm)
-                        }
-                    },
-                    onUnskip = { vm.unskip(alarm) }
-                )
             }
         }
-    }
-
-    editing?.let { alarm ->
-        AlarmEditor(
-            initial = alarm,
-            onDismiss = { editing = null },
-            onSave = {
-                vm.save(it)
-                editing = null
-                val inMs = AlarmScheduler.nextRing(it.hour, it.minute, it.days, it.skipAt) - System.currentTimeMillis()
-                scope.launch { snackbar.showSnackbar(context.getString(R.string.rings_in, localizedDuration(context, inMs))) }
-                askJustInTime()
-            },
-            onDelete = if (alarm.id != 0L) {
-                (
-                    {
-                        vm.delete(alarm)
-                        editing = null
-                    }
-                    )
-            } else {
-                null
-            }
-        )
+        editing?.let { alarm ->
+            AlarmEditor(
+                initial = alarm,
+                onDismiss = { editing = null },
+                onSave = {
+                    vm.save(it)
+                    editing = null
+                    val inMs = AlarmScheduler.nextRing(it.hour, it.minute, it.days, it.skipAt) - System.currentTimeMillis()
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.rings_in, localizedDuration(context, inMs))) }
+                    askJustInTime()
+                },
+                onDelete = if (alarm.id != 0L) {
+                    (
+                        {
+                            vm.delete(alarm)
+                            editing = null
+                        }
+                        )
+                } else {
+                    null
+                }
+            )
+        }
     }
 }
 
