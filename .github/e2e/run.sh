@@ -1743,20 +1743,51 @@ screens_walk() { # screens_walk PREFIX
   fi
   hook CLEAR; adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null
 }
+screens_grant() {
+  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+  [ "$API" -ge 34 ] && adb shell appops set $P USE_FULL_SCREEN_INTENT allow
+  adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+}
+screens_before() { # the published APK (main before this branch) has no test hooks: UI only
+  local x=$1
+  open_app; sleep 1; shot "$x-01-home-empty"
+  open_editor; sleep 1; shot "$x-02-editor"; save_alarm; sleep 5; shot "$x-04-home-alarms"
+  tap_desc "Settings"; sleep 2; shot "$x-05-settings"; swipe_up; shot "$x-06-settings-2"; swipe_up; shot "$x-07-settings-3"
+  adb shell input keyevent KEYCODE_BACK; sleep 1
+  set_clock 0659 45; screen_off
+  if wait_for 60 ringing && wait_for 20 ring_screen_top; then
+    sleep 2; shot "$x-09-ring"; solve 1; tap_desc "1"; tap_desc "Submit"; sleep 1; shot "$x-11-ring-wrong"; solve_rest
+  fi
+  adb shell date -u "$(date -u +%m%d%H%M%Y.%S)" >/dev/null
+}
+# Screenshots as text in the job log (artifact downloads are blocked in the cloud session that reviews them).
+screens_print() {
+  command -v convert >/dev/null || { log "no ImageMagick: shots only in the artifact"; return 0; }
+  for f in shots/*.png; do
+    convert "$f" -resize 400x -quality 72 /tmp/s.jpg 2>/dev/null || continue
+    echo "SHOTB64 $(basename "$f" .png) $(base64 -w0 /tmp/s.jpg)"
+  done
+}
 scenario_screens() {
   log "== UI review screenshots =="
+  if [ -f "${OLD_APK:-}" ] && [ "$OLD_PKG" = "$P" ]; then
+    adb uninstall $P >/dev/null; adb install "$OLD_APK" >/dev/null && screens_grant && {
+      screens_before before
+      adb shell wm size 720x1280; adb shell wm density 320; sleep 2; screens_before before-small; adb shell wm size reset; adb shell wm density reset
+    }
+    adb uninstall $P >/dev/null; adb install "$APK" >/dev/null; screens_grant
+  fi
   adb shell pm clear $P >/dev/null 2>&1; [ "$API" -ge 33 ] && adb shell pm revoke $P android.permission.POST_NOTIFICATIONS
   adb shell am start -W -n $P/$C.MainActivity >/dev/null; sleep 4; shot "first-00-open"
   tap_desc "Add alarm"; sleep 2; tap_text "Save"; sleep 3; shot "first-01-after-save"; sleep 2; shot "first-02-after-save"
   adb shell input keyevent KEYCODE_BACK; sleep 1; shot "first-03-after-back"
   adb shell input keyevent KEYCODE_BACK; sleep 1
-  [ "$API" -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
-  [ "$API" -ge 34 ] && adb shell appops set $P USE_FULL_SCREEN_INTENT allow
-  adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+  screens_grant
   screens_walk n
   adb shell settings put system font_scale 2.0; sleep 2; screens_walk big; adb shell settings put system font_scale 1.0
   adb shell wm size 720x1280; adb shell wm density 320; sleep 2; screens_walk small; adb shell wm size reset; adb shell wm density reset
   check "screens captured" test -s shots/n-04-home-alarms.png
+  screens_print
 }
 want() { [ "${SCENARIOS:-all}" = all ] || [[ " $SCENARIOS " == *" $1 "* ]]; }
 want perms && scenario_perms
