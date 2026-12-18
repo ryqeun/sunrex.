@@ -3,6 +3,9 @@ package com.runes.sunrex.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,14 +15,20 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFloatingActionButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -47,8 +55,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -144,7 +154,14 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item(key = "hero") { HomeHero(alarms, banners(perms)) }
+            item(key = "hero") {
+                HomeHero(alarms, banners(perms)) {
+                    val at = vm.scheduleTest()
+                    val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.test_alarm_at, time)) }
+                    askJustInTime()
+                }
+            }
             items(banners(perms), key = { "banner-${it.name}" }) { item ->
                 val spec = bannerSpec(item)
                 val text = if (item == PermissionState.Item.BRAND_GUIDE) stringResource(spec.text, brandName()) else stringResource(spec.text)
@@ -169,17 +186,6 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
                         else -> Permissions.openFor(context, item)
                     }
                 }
-            }
-            item {
-                OutlinedButton(
-                    onClick = {
-                        val at = vm.scheduleTest()
-                        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
-                        scope.launch { snackbar.showSnackbar(context.getString(R.string.test_alarm_at, time)) }
-                        askJustInTime()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(stringResource(R.string.test_alarm_button)) }
             }
             items(alarms, key = { it.id }) { alarm ->
                 AlarmRow(
@@ -227,12 +233,21 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
     }
 }
 
+/** A problem that can stop the alarm: gold edge, one plain sentence, one button that goes straight to the fix. */
 @Composable
 private fun Banner(text: String, action: String, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(text, Modifier.weight(1f))
-            TextButton(onClick = onClick) { Text(action) }
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaroonDeep),
+        border = BorderStroke(1.5.dp, Gold)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(Icons.Filled.Warning, contentDescription = null, tint = Gold, modifier = Modifier.padding(top = 2.dp).size(20.dp))
+                Text(text, Modifier.padding(start = 12.dp).weight(1f), style = MaterialTheme.typography.bodyLarge)
+            }
+            Button(onClick = onClick, modifier = Modifier.align(Alignment.End).padding(top = 8.dp).heightIn(min = 48.dp)) { Text(action) }
         }
     }
 }
@@ -244,6 +259,8 @@ private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> U
     var menu by remember { mutableStateOf(false) }
     val skipping = alarm.enabled && alarm.repeats && alarm.skipAt > System.currentTimeMillis() &&
         alarm.skipAt == AlarmScheduler.nextTrigger(alarm.hour, alarm.minute, alarm.days)
+    val time = clockText(alarm.hour, alarm.minute, is24)
+    val ink = if (alarm.enabled) Cream else MaterialTheme.colorScheme.outline
     Box {
         Card(
             Modifier.fillMaxWidth().combinedClickable(
@@ -251,29 +268,37 @@ private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> U
                 onLongClickLabel = stringResource(R.string.more_options),
                 onClick = onClick,
                 onLongClick = { menu = true }
-            )
+            ),
+            shape = MaterialTheme.shapes.medium,
+            // Off alarms sink into the background instead of greying out: the "on" ones are the ones to read.
+            colors = CardDefaults.cardColors(containerColor = if (alarm.enabled) MaroonLight else MaroonDeep)
         ) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        clockText(alarm.hour, alarm.minute, is24),
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (alarm.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+            Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BigTime(time, 52.sp, ink, Modifier.weight(1f).padding(top = 4.dp))
+                    val switchDesc = stringResource(R.string.alarm_switch_desc, time)
+                    Switch(
+                        checked = alarm.enabled,
+                        onCheckedChange = onToggle,
+                        modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = switchDesc }
                     )
-                    val sub = listOf(alarm.label, daysText(alarm.days)).filter { it.isNotBlank() }.joinToString(" · ")
-                    Text(sub, style = MaterialTheme.typography.bodyMedium)
-                    if (skipping) Text(stringResource(R.string.skipping_day, dayName(alarm.skipAt)), color = Gold, style = MaterialTheme.typography.bodyMedium)
                 }
-                IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options_for, clockText(alarm.hour, alarm.minute, is24)))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        if (alarm.label.isNotBlank()) Text(alarm.label, style = MaterialTheme.typography.titleMedium, color = ink)
+                        DayDots(alarm.days, alarm.enabled)
+                        if (skipping) {
+                            Text(
+                                stringResource(R.string.skipping_day, dayName(alarm.skipAt)),
+                                color = Gold,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                    IconButton(onClick = { menu = true }) {
+                        Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options_for, time), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                val switchDesc = stringResource(R.string.alarm_switch_desc, clockText(alarm.hour, alarm.minute, is24))
-                Switch(
-                    checked = alarm.enabled,
-                    onCheckedChange = onToggle,
-                    modifier = Modifier.semantics { contentDescription = switchDesc }
-                )
             }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -296,3 +321,35 @@ private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> U
 
 private fun dayName(at: Long): String = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).dayOfWeek
     .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+
+/** The week at a glance on each alarm: lit letters are ring days. One-off alarms just say "Once". Read as one phrase. */
+@Composable
+private fun DayDots(days: Int, enabled: Boolean) {
+    val said = daysText(days)
+    if (days == 0) {
+        Text(said, style = MaterialTheme.typography.bodyMedium, color = if (enabled) Cream else MaterialTheme.colorScheme.outline)
+        return
+    }
+    Row(Modifier.padding(top = 4.dp).clearAndSetSemantics { contentDescription = said }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (i in 0..6) {
+            val on = days and (1 shl i) != 0
+            Box(
+                Modifier.size(24.dp).background(if (on && enabled) Gold else Color.Transparent, CircleShape)
+                    .border(1.dp, if (on) Gold else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    dayName(i, java.time.format.TextStyle.NARROW),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = when {
+                        on && enabled -> MaroonDeep
+                        on -> Gold
+                        enabled -> Cream.copy(alpha = 0.75f)
+                        else -> MaterialTheme.colorScheme.outline
+                    }
+                )
+            }
+        }
+    }
+}

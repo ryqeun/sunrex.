@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -87,6 +88,7 @@ fun FirstRun(firstRun: Boolean = true, onTest: () -> Unit, onFinish: () -> Unit)
         ) {
             val step = (total - pages(pending) - if (testDone) 0 else 1).coerceIn(0, total - 1) + 1
             Row2(step = "$step/$total") { skipAll() }
+            LinearProgressIndicator(progress = { step / total.toFloat() }, Modifier.fillMaxWidth(), color = Gold, trackColor = MaroonLight)
             if (!firstRun && step == 1) {
                 Text(stringResource(R.string.setup_after_save), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             }
@@ -144,7 +146,7 @@ private fun Row2(step: String, onSkipAll: () -> Unit) {
 @Composable
 private fun Ask(title: String, reason: String, action: String, onSkip: () -> Unit, onAction: () -> Unit) {
     SunrexArt(R.drawable.sunrex_phone_sit, 140.dp)
-    Text(title, fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
+    Text(title, style = MaterialTheme.typography.headlineMedium)
     Text(reason, style = MaterialTheme.typography.bodyLarge)
     Spacer(Modifier.height(16.dp))
     Button(onClick = onAction, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(action) }

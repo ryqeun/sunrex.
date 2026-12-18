@@ -5,28 +5,37 @@ import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -80,68 +91,82 @@ fun SettingsScreen(onBack: () -> Unit) {
                 // D6: one look tells you whether Sunrex can do its job.
                 val allSet = banners(perms).isEmpty()
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Dino(if (allSet) Mood.PROUD else Mood.SWEAT, 72.dp)
+                    Dino(if (allSet) Mood.PROUD else Mood.SWEAT, 88.dp)
                     Text(
                         stringResource(if (allSet) R.string.settings_all_set else R.string.settings_needs_fixing),
                         Modifier.padding(start = 12.dp).weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleLarge
                     )
                 }
                 SetupGuide(onDone = {
                     PermissionState.markBrandGuideDone(context)
                     tick++
                 })
-                val optimized = !ok(PermissionState.Item.BATTERY)
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.battery_title), fontWeight = FontWeight.Bold)
-                        Text(stringResource(if (optimized) R.string.battery_on else R.string.battery_off))
-                        if (optimized) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { Permissions.openBatterySetting(context) }) { Text(stringResource(R.string.turn_it_off)) }
-                                OutlinedButton(onClick = { Permissions.openBatteryList(context) }) { Text(stringResource(R.string.full_list)) }
-                            }
+                // One list for every check: a passing check is one quiet line with a tick, a failing one opens up
+                // with the reason and the button that fixes it. The state is the layout, not a word to read.
+                SectionTitle(stringResource(R.string.checks_title))
+                Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                    val optimized = !ok(PermissionState.Item.BATTERY)
+                    CheckRow(
+                        stringResource(R.string.battery_title),
+                        stringResource(if (optimized) R.string.battery_on else R.string.battery_off),
+                        !optimized,
+                        optional = !needed(PermissionState.Item.BATTERY),
+                        state = stringResource(if (optimized) R.string.state_on else R.string.state_off)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                Permissions.openBatterySetting(context)
+                            }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.turn_it_off)) }
+                            OutlinedButton(onClick = {
+                                Permissions.openBatteryList(context)
+                            }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.full_list)) }
                         }
-                        if (optimized) Text(stringResource(R.string.battery_list_hint))
-                        if (optimized && !needed(PermissionState.Item.BATTERY)) Text(stringResource(R.string.optional_here))
+                        Text(stringResource(R.string.battery_list_hint), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    val rows = listOf(
+                        Triple(PermissionState.Item.NOTIFICATIONS, R.string.check_notifications, R.string.check_notifications_why),
+                        Triple(PermissionState.Item.FULL_SCREEN, R.string.check_fsi, R.string.check_fsi_why),
+                        Triple(PermissionState.Item.OVERLAY, R.string.check_overlay, R.string.check_overlay_why),
+                        Triple(PermissionState.Item.MAKER_LOCK, R.string.check_maker_lock, R.string.check_maker_lock_why),
+                        Triple(PermissionState.Item.MAKER_POPUPS, R.string.check_maker_popups, R.string.check_maker_lock_why),
+                        Triple(PermissionState.Item.EXACT, R.string.check_exact, R.string.check_exact_why),
+                        Triple(PermissionState.Item.DND, R.string.check_dnd, R.string.check_dnd_why)
+                    )
+                    rows.filter { shown(it.first) }.forEach { (item, title, why) ->
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        // LITE: an extra that this phone doesn't need says so, so a "Not allowed" here doesn't read as broken.
+                        CheckRow(stringResource(title), stringResource(why), ok(item), optional = !needed(item)) {
+                            Button(onClick = { Permissions.openFor(context, item) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.fix_it)) }
+                        }
                     }
                 }
-                val rows = listOf(
-                    Triple(PermissionState.Item.NOTIFICATIONS, R.string.check_notifications, R.string.check_notifications_why),
-                    Triple(PermissionState.Item.FULL_SCREEN, R.string.check_fsi, R.string.check_fsi_why),
-                    Triple(PermissionState.Item.OVERLAY, R.string.check_overlay, R.string.check_overlay_why),
-                    Triple(PermissionState.Item.MAKER_LOCK, R.string.check_maker_lock, R.string.check_maker_lock_why),
-                    Triple(PermissionState.Item.MAKER_POPUPS, R.string.check_maker_popups, R.string.check_maker_lock_why),
-                    Triple(PermissionState.Item.EXACT, R.string.check_exact, R.string.check_exact_why),
-                    Triple(PermissionState.Item.DND, R.string.check_dnd, R.string.check_dnd_why)
-                )
-                rows.filter { shown(it.first) }.forEach { (item, title, why) ->
-                    // LITE: an extra that this phone doesn't need says so, so a "Not allowed" here doesn't read as broken.
-                    val why2 = if (needed(item)) stringResource(why) else stringResource(why) + " " + stringResource(R.string.optional_here)
-                    CheckRow(stringResource(title), why2, ok(item)) { Permissions.openFor(context, item) }
-                }
 
-                Card(Modifier.fillMaxWidth()) {
+                SectionTitle(stringResource(R.string.help_title))
+                Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.log_title), fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.log_title), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.log_body))
                         val log by produceState(stringResource(R.string.loading), tick) { value = withContext(Dispatchers.IO) { EventLog.read(context) } }
-                        Button(onClick = {
+                        Button(modifier = Modifier.heightIn(min = 48.dp), onClick = {
                             context.getSystemService(ClipboardManager::class.java)
                                 .setPrimaryClip(ClipData.newPlainText("Sunrex log", log))
                         }) { Text(stringResource(R.string.copy_log)) }
                         OutlinedButton(onClick = {
                             runCatching { context.startActivity(ReportProblem.intent(context, log)) }
                         }) { Text(stringResource(R.string.report_problem)) }
-                        Text(log.lines().takeLast(40).joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                        var showLog by remember { mutableStateOf(false) }
+                        TextButton(onClick = { showLog = !showLog }, Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(if (showLog) R.string.log_hide else R.string.log_show))
+                        }
+                        if (showLog) Text(log.lines().takeLast(40).joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                     }
                 }
 
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
                     // A6 (#8)
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.privacy_title), fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.privacy_body))
                         val policy = PrivacyPolicy.intent()
                         OutlinedButton(onClick = { policy?.let { runCatching { context.startActivity(it) } } }, enabled = policy != null) {
@@ -150,20 +175,48 @@ fun SettingsScreen(onBack: () -> Unit) {
                     }
                 }
 
-                Text(stringResource(R.string.why_title), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-                stringArrayResource(R.array.why_permissions).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+                SectionTitle(stringResource(R.string.why_title))
+                stringArrayResource(R.array.why_permissions).forEach {
+                    Text("• $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
 }
 
 @Composable
-private fun CheckRow(title: String, why: String, ok: Boolean, fix: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.check_state, title, stringResource(if (ok) R.string.allowed else R.string.not_allowed)), fontWeight = FontWeight.Bold)
-            Text(why)
-            if (!ok) Button(onClick = fix) { Text(stringResource(R.string.fix_it)) }
+private fun SectionTitle(text: String) {
+    Text(text.uppercase(), Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = Gold)
+}
+
+@Composable
+private fun CheckRow(title: String, why: String, ok: Boolean, optional: Boolean, state: String? = null, fix: @Composable () -> Unit) {
+    val shownState = state ?: stringResource(if (ok) R.string.allowed else R.string.not_allowed)
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                contentDescription = null,
+                tint = if (ok) Gold else MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(22.dp)
+            )
+            Text(
+                stringResource(R.string.check_state, title, shownState),
+                Modifier.padding(start = 12.dp).weight(1f),
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+        if (!ok) {
+            Text(why, style = MaterialTheme.typography.bodyMedium)
+            if (optional) {
+                Text(
+                    stringResource(R.string.optional_here),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            fix()
         }
     }
 }
