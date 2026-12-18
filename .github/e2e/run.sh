@@ -1075,8 +1075,15 @@ scenario_perms() {
   check "PERMS: overlay revoked on a stock phone -> no banner" wait_for 10 banners_are 0
   check "PERMS: ... and no setup flow at launch" no_text "Skip setup"
   check "PERMS: settings opens (overlay off)" tap_desc "Settings"; sleep 2
-  # The row may be below the fold. Step down a swipe at a time (a wait_for loop of swipes ran past it on API 26).
-  opt_seen() { for _ in 1 2 3 4; do has_text "Optional on this phone" && return 0; swipe_up; sleep 1; done; has_text "Optional on this phone"; }
+  # The row may be below the fold. Slow drags of ~30% (no fling): a 300 ms swipe flung past it on API 26 and 34.
+  opt_seen() {
+    local w h i; read -r w h < <(adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
+    for i in 1 2 3 4 5 6 7 8; do
+      has_text "Optional on this phone" && return 0
+      adb shell input swipe $((${w:-1080} / 2)) $((${h:-2000} * 7 / 10)) $((${w:-1080} / 2)) $((${h:-2000} * 4 / 10)) 1500; sleep 1
+    done
+    has_text "Optional on this phone"
+  }
   check "PERMS: ... and marks the overlay optional here" opt_seen ||
     ui | grep -oE 'text="[^"]{2,}"' | head -30 | sed 's/^/  [settings] /' # what the screen showed instead
   shot "perms-overlay-optional"
