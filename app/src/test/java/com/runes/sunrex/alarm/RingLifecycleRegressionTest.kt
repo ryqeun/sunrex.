@@ -30,8 +30,7 @@ class RingLifecycleRegressionTest(private val name: String, private val story: S
     fun lifecycleRulesHold() {
         val plan = parse(story)
         val bad = RingLifecyclePropertyTest.run(RingWorld(), plan)
-        val log = if (bad.isEmpty()) "" else EventLog.read(androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        assertEquals("$name\n  $plan\n${if (bad.isEmpty()) "" else RingLifecyclePropertyTest.replay(plan)}\nEVENTLOG\n$log", emptyList<String>(), bad)
+        assertEquals("$name\n  $plan\n${if (bad.isEmpty()) "" else RingLifecyclePropertyTest.replay(plan)}", emptyList<String>(), bad)
     }
 
     companion object {
