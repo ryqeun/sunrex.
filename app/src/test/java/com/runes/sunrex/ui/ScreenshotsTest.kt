@@ -3,6 +3,7 @@ package com.runes.sunrex.ui
 import android.app.Application
 import android.content.ComponentName
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
@@ -11,10 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
@@ -33,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 /**
  * UI review shots on the JVM: renders every main screen to app/build/shots in about a minute, so a design round needs no
@@ -71,8 +70,10 @@ class ScreenshotsTest {
         screen = content
         settle()
         pump()
-        val roots = compose.onAllNodes(isRoot()).fetchSemanticsNodes().size
-        val bmp = compose.onAllNodes(isRoot())[if (dialog) roots - 1 else 0].captureToImage().asAndroidBitmap()
+        // Draw the window ourselves: captureToImage waits for a real frame, which never comes under a paused clock.
+        val view = if (dialog) ShadowDialog.getLatestDialog().window!!.decorView else compose.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
         File(out, "$name-$size.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
         screen = null
         pump(2)
