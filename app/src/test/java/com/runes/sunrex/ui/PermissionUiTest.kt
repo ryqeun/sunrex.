@@ -34,7 +34,7 @@ class PermissionUiTest {
 
     @Test
     fun eachMissingItemGivesExactlyItsOwnBanner() {
-        Item.entries.forEach { item -> assertEquals(listOf(item), banners(state(item))) }
+        Item.entries.forEach { item -> assertEquals(listOf(item), banners(state(item), strict = true)) }
     }
 
     @Test
@@ -53,22 +53,22 @@ class PermissionUiTest {
                 Item.NOTIFICATIONS, Item.FULL_SCREEN, Item.OVERLAY, Item.BATTERY, Item.EXACT, Item.MAKER_LOCK, Item.MAKER_POPUPS,
                 Item.RECENTS_LOCK, Item.BRAND_GUIDE
             ),
-            SetupFlow.pending(all, emptySet())
+            SetupFlow.pending(all, emptySet(), strict = true)
         )
     }
 
     @Test
     fun skippedStepsAreNotAskedButKeepTheirBanner() {
         val s = state(Item.OVERLAY, Item.BATTERY)
-        assertEquals(listOf(Item.BATTERY), SetupFlow.pending(s, setOf(Item.OVERLAY)))
-        assertEquals(listOf(Item.OVERLAY, Item.BATTERY), banners(s))
+        assertEquals(listOf(Item.BATTERY), SetupFlow.pending(s, setOf(Item.OVERLAY), strict = true))
+        assertEquals(listOf(Item.OVERLAY, Item.BATTERY), banners(s, strict = true))
     }
 
     @Test
     fun aSkipIsForgottenOnceAllowedSoARevokeAsksAgain() {
         val kept = SetupFlow.forgetAllowed(setOf(Item.OVERLAY, Item.BATTERY), state(Item.BATTERY))
         assertEquals(setOf(Item.BATTERY), kept)
-        assertEquals(listOf(Item.OVERLAY), SetupFlow.pending(state(Item.OVERLAY, Item.BATTERY), kept))
+        assertEquals(listOf(Item.OVERLAY), SetupFlow.pending(state(Item.OVERLAY, Item.BATTERY), kept, strict = true))
     }
 
     @Test
@@ -78,5 +78,38 @@ class PermissionUiTest {
         SetupFlow.skip(c, listOf(Item.EXACT))
         assertEquals(setOf(Item.OVERLAY, Item.EXACT), SetupFlow.skipped(c))
         assertTrue(Item.OVERLAY !in SetupFlow.pending(state(Item.OVERLAY), SetupFlow.skipped(c)))
+    }
+
+    // LITE (2026-12-18): on phones that don't kill apps, overlay and battery are optional extras.
+    @Test
+    fun stockPhoneNeverAsksOrWarnsForTheExtras() {
+        val s = state(Item.OVERLAY, Item.BATTERY)
+        assertEquals(emptyList<Item>(), banners(s, strict = false))
+        assertEquals(emptyList<Item>(), SetupFlow.pending(s, emptySet(), strict = false))
+        assertEquals(listOf(Item.OVERLAY, Item.BATTERY), extras(s, strict = false))
+        assertEquals(emptyList<Item>(), extras(s, strict = true))
+    }
+
+    @Test
+    fun stockPhoneStillAsksAndWarnsForWhatAlarmsNeed() {
+        val all = state(*Item.entries.toTypedArray())
+        assertEquals(
+            listOf(Item.NOTIFICATIONS, Item.FULL_SCREEN, Item.EXACT, Item.MAKER_LOCK, Item.MAKER_POPUPS, Item.RECENTS_LOCK, Item.BRAND_GUIDE),
+            SetupFlow.pending(all, emptySet(), strict = false)
+        )
+        assertEquals(Item.entries - EXTRA_ON_STOCK, banners(all, strict = false))
+    }
+
+    @Test
+    fun strictPhonesAreTheMakersThatKillApps() {
+        listOf("vivo", "xiaomi", "redmi", "oppo", "realme", "oneplus", "tecno", "huawei", "honor").forEach { assertTrue(it, strictPhone(it)) }
+        listOf("google", "samsung", "motorola", "nokia", "robolectric").forEach { assertTrue(it, !strictPhone(it)) }
+    }
+
+    @Test
+    fun theTwoMakerSwitchesShareOnePage() {
+        assertEquals(1, pages(listOf(Item.MAKER_LOCK, Item.MAKER_POPUPS)))
+        assertEquals(2, pages(listOf(Item.OVERLAY, Item.MAKER_POPUPS)))
+        assertEquals(3, pages(listOf(Item.NOTIFICATIONS, Item.MAKER_LOCK, Item.MAKER_POPUPS, Item.BRAND_GUIDE)))
     }
 }

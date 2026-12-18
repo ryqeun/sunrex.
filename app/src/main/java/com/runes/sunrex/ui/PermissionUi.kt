@@ -1,6 +1,7 @@
 package com.runes.sunrex.ui
 
 import android.content.Context
+import android.os.Build
 import androidx.annotation.StringRes
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.PermissionState
@@ -8,13 +9,27 @@ import com.runes.sunrex.alarm.PermissionState.Item
 import com.runes.sunrex.alarm.PermissionState.Snapshot
 import com.runes.sunrex.alarm.PermissionState.Status
 
+/**
+ * LITE (2026-12-18): items only phones that kill apps or hide alarm screens need. On every other phone
+ * `setAlarmClock()` already leaves Doze and the full-screen alert shows the mission, so these are optional extra safety:
+ * listed in Settings, but no setup page, no banner and no sweating dino.
+ */
+val EXTRA_ON_STOCK = setOf(Item.OVERLAY, Item.BATTERY)
+
+/** A phone from a maker known to force-stop apps or hide alarm screens (the brands with a recents lock). */
+fun strictPhone(brand: String = Build.MANUFACTURER.lowercase()) = brand in PermissionState.RECENTS_LOCK_BRANDS
+
+/** Without this item, alarms may fail on this phone. */
+fun needed(item: Item, strict: Boolean = strictPhone()) = strict || item !in EXTRA_ON_STOCK
+
 /** PERMS-2: which setup steps still need asking, and the user's remembered skips. */
 object SetupFlow {
     private const val PREFS = "setup_flow"
     private const val SKIPPED = "skipped"
 
     /** Missing items with a setup page that the user hasn't skipped, in the order they matter. */
-    fun pending(s: Snapshot, skipped: Set<Item>): List<Item> = Item.entries.filter { it.step && s[it] == Status.MISSING && it !in skipped }
+    fun pending(s: Snapshot, skipped: Set<Item>, strict: Boolean = strictPhone()): List<Item> =
+        Item.entries.filter { it.step && s[it] == Status.MISSING && it !in skipped && needed(it, strict) }
 
     /** Skips stay until the item is allowed: allowed items are dropped, so a later revoke asks again. */
     fun forgetAllowed(skipped: Set<Item>, s: Snapshot): Set<Item> = skipped.filterTo(mutableSetOf()) { s[it] != Status.ALLOWED }
@@ -41,7 +56,10 @@ object SetupFlow {
 /** PERMS-4: one banner per missing item, text + button label; nothing else may raise a warning banner. */
 data class BannerSpec(@StringRes val text: Int, @StringRes val action: Int)
 
-fun banners(s: Snapshot): List<Item> = s.missing
+fun banners(s: Snapshot, strict: Boolean = strictPhone()): List<Item> = s.missing.filter { needed(it, strict) }
+
+/** LITE: optional items still missing on this phone (Settings only). */
+fun extras(s: Snapshot, strict: Boolean = strictPhone()): List<Item> = s.missing.filter { !needed(it, strict) }
 
 fun bannerSpec(item: Item): BannerSpec = when (item) {
     Item.NOTIFICATIONS -> BannerSpec(R.string.banner_notifications, R.string.allow)
