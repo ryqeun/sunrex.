@@ -57,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -242,12 +243,16 @@ private fun Banner(text: String, action: String, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaroonDeep),
         border = BorderStroke(1.5.dp, Gold)
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = Gold, modifier = Modifier.padding(top = 2.dp).size(20.dp))
-                Text(text, Modifier.padding(start = 12.dp).weight(1f), style = MaterialTheme.typography.bodyLarge)
+        // One line of card per problem: the button sits beside the text, and drops below it only at large font sizes.
+        val stacked = LocalDensity.current.fontScale > 1.3f
+        val button = @Composable { m: Modifier -> Button(onClick = onClick, modifier = m.heightIn(min = 48.dp)) { Text(action) } }
+        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Warning, contentDescription = null, tint = Gold, modifier = Modifier.size(20.dp))
+                Text(text, Modifier.padding(start = 12.dp, end = 8.dp).weight(1f), style = MaterialTheme.typography.bodyMedium)
+                if (!stacked) button(Modifier)
             }
-            Button(onClick = onClick, modifier = Modifier.align(Alignment.End).padding(top = 8.dp).heightIn(min = 48.dp)) { Text(action) }
+            if (stacked) button(Modifier.align(Alignment.End).padding(top = 8.dp))
         }
     }
 }

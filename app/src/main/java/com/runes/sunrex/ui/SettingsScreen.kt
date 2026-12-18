@@ -95,7 +95,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Text(
                         stringResource(if (allSet) R.string.settings_all_set else R.string.settings_needs_fixing),
                         Modifier.padding(start = 12.dp).weight(1f),
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleMedium
                     )
                 }
                 SetupGuide(onDone = {

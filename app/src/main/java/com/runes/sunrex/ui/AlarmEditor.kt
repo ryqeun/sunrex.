@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -169,7 +171,8 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                                         color = if (on) Gold else Color.Transparent,
                                         contentColor = if (on) MaroonDeep else Cream,
                                         border = BorderStroke(1.5.dp, if (on) Gold else MaterialTheme.colorScheme.outline),
-                                        modifier = Modifier.size(40.dp)
+                                        // Shrinks on narrow phones so the seven circles never touch.
+                                        modifier = Modifier.padding(2.dp).widthIn(max = 40.dp).fillMaxWidth().aspectRatio(1f)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) { Text(letter, fontWeight = FontWeight.Bold) }
                                     }
