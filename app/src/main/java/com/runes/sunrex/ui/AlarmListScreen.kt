@@ -56,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -145,7 +146,9 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
             LargeFloatingActionButton(
                 onClick = { editing = Alarm(hour = 7, minute = 0) },
                 containerColor = Gold,
-                contentColor = MaroonDeep
+                contentColor = MaroonDeep,
+                // Narrow phones: a 96dp button would sit on top of half a card.
+                modifier = if (LocalConfiguration.current.screenWidthDp < 360) Modifier.size(64.dp) else Modifier
             ) { Icon(Icons.Filled.Add, stringResource(R.string.add_alarm), Modifier.padding(4.dp)) }
         },
         snackbarHost = { SnackbarHost(snackbar) }
