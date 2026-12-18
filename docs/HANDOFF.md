@@ -18,7 +18,12 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-18 by [code] (PR #20 lifecycle fix merged; dino redesign PR)_
+_Last updated 2026-12-18 by [code] (LITE: lighter setup)_
+
+- **2026-12-18 LITE (owner: "less permissions, users get into the actual stuff soon"):** manifest unchanged (already
+  minimal). No setup wall at launch; saving or testing an alarm asks for notifications with Android's dialog, then the
+  flow only for what this phone needs; overlay + battery are optional on stock phones (`strictPhone()`); both maker
+  switches share one page. Details and before/after counts: RELIABILITY.md "Lighter setup". e2e `perms` rewritten for it.
 
 - **2026-12-18 PR #20:** overnight lifecycle seed 4358822 (clock jump + queued catch-up + zone change with the
   database failing + app death) lost an alarm's next ring; `scheduleNextLocked` now keeps a still-future armed time.

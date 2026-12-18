@@ -104,6 +104,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                             }
                         }
                         if (optimized) Text(stringResource(R.string.battery_list_hint))
+                        if (optimized && !needed(PermissionState.Item.BATTERY)) Text(stringResource(R.string.optional_here))
                     }
                 }
                 val rows = listOf(
@@ -116,7 +117,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Triple(PermissionState.Item.DND, R.string.check_dnd, R.string.check_dnd_why)
                 )
                 rows.filter { shown(it.first) }.forEach { (item, title, why) ->
-                    CheckRow(stringResource(title), stringResource(why), ok(item)) { Permissions.openFor(context, item) }
+                    // LITE: an extra that this phone doesn't need says so, so a "Not allowed" here doesn't read as broken.
+                    val why2 = if (needed(item)) stringResource(why) else stringResource(why) + " " + stringResource(R.string.optional_here)
+                    CheckRow(stringResource(title), why2, ok(item)) { Permissions.openFor(context, item) }
                 }
 
                 Card(Modifier.fillMaxWidth()) {

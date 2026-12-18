@@ -106,6 +106,28 @@ only if nothing is lost and the full e2e (26/34/37) + `soak` + `resume` stay gre
 | `WAKE_LOCK` | Partial wake lock while ringing, `MediaPlayer.setWakeMode`, screen wake lock to light the display | CPU can sleep mid-ring (sound stops on some phones), display stays dark | Keep |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Only lets the app show the one-tap "Let app always run in background?" dialog | Nothing the alarm needs: `setAlarmClock()` alarms already wake the phone out of Doze, and the same "Unrestricted" setting is reachable without the permission (Android 12+: App info → App battery usage → Unrestricted; older: the battery optimisation list, `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`). Play restricts the permission to listed use cases and alarm clocks aren't on that list. Cost: one more tap for the user | **Drop** (PERMS-1); the setup step opens App info / the list instead |
 
+### Lighter setup (LITE, 2026-12-18)
+
+The manifest was already down to what an alarm needs, so LITE changes *when* and *where* Sunrex asks, not what it holds:
+
+- **No setup wall at launch.** The app opens on the alarm list (claude.md: "set an alarm in under 5 seconds").
+- **Asked just in time.** Saving an alarm (or a test alarm) asks for notifications with Android's own one-tap dialog,
+  then opens the setup flow only for what this phone still needs. Nothing else asks.
+- **Optional on stock phones:** "Display over other apps" and battery optimisation are needed only on makers that kill
+  apps or hide alarm screens (`strictPhone()`: Vivo/iQOO, Xiaomi/Redmi/POCO, Oppo, Realme, OnePlus, Tecno/Infinix/itel,
+  Huawei/Honor). Elsewhere `setAlarmClock()` leaves Doze and the full-screen alert shows the mission, so they are listed
+  in Settings as optional with no page, banner or sweat. Trade-off, accepted: on Android 14–15 right after a reboot and
+  before the first unlock, a stock phone without the overlay shows the mission once unlocked instead of by itself (the
+  alarm rings either way; Android 16+ shows it by itself).
+  Samsung keeps its brand guide (sleeping apps + Unrestricted), so its battery step is still asked there.
+- **One page for both maker switches** (lock screen + background pop-ups: the same settings page on Vivo/Xiaomi/Oppo).
+- Back in the flow = Skip setup (remembered, banners stay), not closing the app. The test-alarm page left the flow:
+  the list's "Test alarm in 1 minute" button stays.
+- Nothing changed on the ring path; every item is still read by `PermissionState` and logged.
+
+Pages before the list / after the first save, fresh install: Pixel (Android 14+) 4 / 0 then 1 system dialog;
+Samsung 5 / 1 dialog + brand guide; Vivo 8 / 1 dialog + 5 pages (overlay, battery, maker switches, recents lock, guide).
+
 Not a permission but read by the app with none: Vivo's lock-screen / background pop-up switches (`<queries>` for the
 Vivo permission provider), MIUI's private app ops.
 

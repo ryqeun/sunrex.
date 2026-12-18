@@ -16,7 +16,6 @@ import com.runes.sunrex.ui.FirstRun
 import com.runes.sunrex.ui.SettingsScreen
 import com.runes.sunrex.ui.SetupFlow
 import com.runes.sunrex.ui.SunrexTheme
-import com.runes.sunrex.ui.firstRunDone
 import com.runes.sunrex.ui.markFirstRunDone
 
 class MainActivity : ComponentActivity() {
@@ -33,12 +32,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             SunrexTheme {
                 var settings by rememberSaveable { mutableStateOf(false) }
-                // PERMS-2: first launch, or any launch with a missing item the user hasn't skipped.
-                val firstLaunch = rememberSaveable { !firstRunDone(this) }
-                var firstRun by rememberSaveable { mutableStateOf(firstLaunch || SetupFlow.pendingNow(this).isNotEmpty()) }
+                // LITE (2026-12-18): no setup wall at launch. The app opens on the alarm list; the setup flow comes up
+                // right after an alarm is saved or tested, and only for what this phone needs (SetupFlow.pending).
+                // Anything still missing later shows as a banner on the list.
+                var firstRun by rememberSaveable { mutableStateOf(false) }
                 if (firstRun) {
                     FirstRun(
-                        firstRun = firstLaunch,
+                        firstRun = false,
                         onTest = { vm.scheduleTest() },
                         onFinish = {
                             markFirstRunDone(this)
@@ -49,7 +49,9 @@ class MainActivity : ComponentActivity() {
                     BackHandler { settings = false }
                     SettingsScreen(onBack = { settings = false })
                 } else {
-                    AlarmListScreen(vm, onOpenSettings = { settings = true })
+                    AlarmListScreen(vm, onOpenSettings = { settings = true }, onAskSetup = {
+                        if (SetupFlow.pendingNow(this).isNotEmpty()) firstRun = true
+                    })
                 }
             }
         }

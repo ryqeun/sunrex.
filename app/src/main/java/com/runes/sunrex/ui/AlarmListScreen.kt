@@ -87,7 +87,7 @@ fun localizedDuration(c: android.content.Context, millis: Long): String = durati
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
+fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: () -> Unit = {}) {
     val context = LocalContext.current
     val alarms by vm.alarms.collectAsState()
     var editing by remember { mutableStateOf<Alarm?>(null) }
@@ -105,6 +105,19 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         perms = PermissionState.read(context)
         if (perms[PermissionState.Item.NOTIFICATIONS] == PermissionState.Status.MISSING) Permissions.openNotificationSetting(context)
+    }
+    // LITE: right after the first alarm is saved (or tested), ask just in time: notifications by Android's own one-tap
+    // dialog, then the setup flow for whatever else this phone needs (nothing on most phones).
+    val saveNotifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        perms = PermissionState.read(context)
+        onAskSetup()
+    }
+    fun askJustInTime() {
+        if (!Permissions.notificationPermissionGranted(context)) {
+            saveNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onAskSetup()
+        }
     }
 
     Scaffold(
@@ -163,6 +176,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                         val at = vm.scheduleTest()
                         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
                         scope.launch { snackbar.showSnackbar(context.getString(R.string.test_alarm_at, time)) }
+                        askJustInTime()
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.test_alarm_button)) }
@@ -197,7 +211,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit) {
                 editing = null
                 val inMs = AlarmScheduler.nextRing(it.hour, it.minute, it.days, it.skipAt) - System.currentTimeMillis()
                 scope.launch { snackbar.showSnackbar(context.getString(R.string.rings_in, localizedDuration(context, inMs))) }
-                if (!Permissions.notificationPermissionGranted(context)) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                askJustInTime()
             },
             onDelete = if (alarm.id != 0L) {
                 (

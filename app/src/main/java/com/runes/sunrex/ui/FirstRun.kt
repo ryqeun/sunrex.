@@ -2,6 +2,7 @@ package com.runes.sunrex.ui
 
 import android.Manifest
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +49,7 @@ fun FirstRun(firstRun: Boolean = true, onTest: () -> Unit, onFinish: () -> Unit)
     val context = LocalContext.current
     var pending by remember { mutableStateOf(SetupFlow.pendingNow(context)) }
     var testDone by remember { mutableStateOf(!firstRun) }
-    val total = remember { pending.size + if (firstRun) 1 else 0 }
+    val total = remember { pages(pending) + if (firstRun) 1 else 0 }
     fun refresh() {
         pending = SetupFlow.pendingNow(context, PermissionState.logIfChanged(context, "setup"))
         if (pending.isEmpty() && testDone) onFinish()
@@ -69,17 +70,25 @@ fun FirstRun(firstRun: Boolean = true, onTest: () -> Unit, onFinish: () -> Unit)
     }
     val current = pending.firstOrNull()
     if (current == null && testDone) return
+    // LITE: Vivo/Xiaomi/Oppo put both switches on one page: one step, one trip.
+    val makerBoth = current == PermissionState.Item.MAKER_LOCK && PermissionState.Item.MAKER_POPUPS in pending
+    fun skipAll() {
+        SetupFlow.skip(context, pending)
+        EventLog.add(context, "setup skipped: ${pending.joinToString { it.label }.ifEmpty { "test only" }}")
+        onFinish()
+    }
+    // Back leaves the flow like "Skip setup" (the skips are remembered, the banners stay), instead of closing the app.
+    BackHandler { skipAll() }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            val step = (total - pending.size - if (testDone) 0 else 1).coerceIn(0, total - 1) + 1
-            Row2(step = "$step/$total") {
-                SetupFlow.skip(context, pending)
-                EventLog.add(context, "setup skipped: ${pending.joinToString { it.label }.ifEmpty { "test only" }}")
-                onFinish()
+            val step = (total - pages(pending) - if (testDone) 0 else 1).coerceIn(0, total - 1) + 1
+            Row2(step = "$step/$total") { skipAll() }
+            if (!firstRun && step == 1) {
+                Text(stringResource(R.string.setup_after_save), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             }
             when (current) {
                 null -> Ask(
@@ -102,7 +111,12 @@ fun FirstRun(firstRun: Boolean = true, onTest: () -> Unit, onFinish: () -> Unit)
 
                 else -> {
                     val spec = stepSpec(current)
-                    Ask(stringResource(spec.title), stringResource(spec.body), stringResource(spec.action), onSkip = { skip(current) }) {
+                    val title = if (makerBoth) stringResource(R.string.setup_maker_both_title) else stringResource(spec.title)
+                    val onSkip = {
+                        if (makerBoth) skipBoth(context) else skip(current)
+                        refresh()
+                    }
+                    Ask(title, stringResource(spec.body), stringResource(spec.action), onSkip = onSkip) {
                         if (current == PermissionState.Item.RECENTS_LOCK) {
                             PermissionState.confirmRecentsLock(context)
                             EventLog.add(context, "setup: user confirmed Sunrex is locked in recent apps")
@@ -135,6 +149,16 @@ private fun Ask(title: String, reason: String, action: String, onSkip: () -> Uni
     Spacer(Modifier.height(16.dp))
     Button(onClick = onAction, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(action) }
     TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.skip)) }
+}
+
+/** Pages left: the two maker switches share one page. */
+internal fun pages(pending: List<PermissionState.Item>) =
+    pending.size - if (PermissionState.Item.MAKER_LOCK in pending && PermissionState.Item.MAKER_POPUPS in pending) 1 else 0
+
+private fun skipBoth(c: Context) {
+    val both = listOf(PermissionState.Item.MAKER_LOCK, PermissionState.Item.MAKER_POPUPS)
+    SetupFlow.skip(c, both)
+    EventLog.add(c, "setup: skipped ${both.joinToString { it.label }}")
 }
 
 private const val PREFS = "first_run"

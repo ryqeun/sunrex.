@@ -1038,8 +1038,8 @@ scenario_idle() { # I4, manual only: standby cost with alarms armed and no ring,
   adb shell dumpsys battery reset; hook CLEAR
 }
 
-# PERMS-2/3/4: everything allowed -> no banner anywhere; revoke one -> exactly that banner; fix -> gone; a runtime
-# permission revoked -> the next launch asks for it in the setup flow and moves on by itself once granted.
+# PERMS-2/3/4 + LITE: everything allowed -> no banner anywhere; an optional extra off (stock phone) -> no banner, marked
+# optional in Settings; notifications revoked -> one banner, no wall; saving an alarm asks with Android's dialog.
 BANNERS='needs notifications to ring|show the alarm over your lock screen|so the mission shows even when|Battery optimization is still on|Exact alarms are off|switch is off for Sunrex|Set up Sunrex for your|battery mode. Alarms may not ring|hid the alarm screen|force-closed Sunrex'
 # Nodes (not text= attributes: the dump showed a banner's text elsewhere in its node, run 47283603972) with a banner phrase.
 banner_count() { ui | grep -oE '<node [^>]*>' | grep -cE "($BANNERS)"; }
@@ -1057,7 +1057,7 @@ grant_all() {
 no_fix_buttons() { ! ui | grep -qE 'text="(Fix it|Turn it off)"'; }
 front() { home; adb shell am start -W -n $P/$C.MainActivity >/dev/null; wait_for 20 app_ready; sleep 2; }
 scenario_perms() {
-  log "== PERMS: grant all -> no banners; revoke one -> one banner; fix -> none; revoked runtime permission -> flow =="
+  log "== PERMS: grant all -> no banners; extras off -> still none; notifications revoked -> banner, asked at save =="
   hook CLEAR; grant_all
   open_app
   # The banner counts below read 0 on any screen that isn't the alarm list: be on it first (run 47397407577, API 34:
@@ -1069,32 +1069,42 @@ scenario_perms() {
   check "PERMS: all allowed -> nothing to fix in settings" no_fix_buttons
   adb shell input keyevent KEYCODE_BACK; sleep 1
   check "PERMS: state logged as all allowed" evlog_has "): all allowed"
+  # LITE (2026-12-18): on a stock phone (the emulator) overlay and battery are optional extras: no banner, no flow,
+  # and Settings marks them optional. Vivo/Xiaomi/Oppo and the like still get both (unit tests: PermissionUiTest).
   adb shell appops set $P SYSTEM_ALERT_WINDOW deny; front
-  check "PERMS: overlay revoked -> exactly one banner" wait_for 10 banners_are 1
-  check "PERMS: ... and it is the overlay banner" wait_for 10 has_text "so the mission shows even when"
-  shot "perms-one-revoked"
+  check "PERMS: overlay revoked on a stock phone -> no banner" wait_for 10 banners_are 0
+  check "PERMS: ... and no setup flow at launch" no_text "Skip setup"
+  check "PERMS: settings opens (overlay off)" tap_desc "Settings"; sleep 2
+  opt_seen() { has_text "Optional on this phone" || { swipe_up; has_text "Optional on this phone"; }; } # row may be below the fold
+  check "PERMS: ... and marks the overlay optional here" wait_for 10 opt_seen
+  shot "perms-overlay-optional"
+  adb shell input keyevent KEYCODE_BACK; sleep 1
   adb shell appops set $P SYSTEM_ALERT_WINDOW allow; front
-  check "PERMS: overlay fixed -> banner gone on return" wait_for 10 banners_are 0
   adb shell dumpsys deviceidle whitelist -$P >/dev/null; front
-  check "PERMS: battery optimisation on -> exactly its banner" wait_for 10 banners_are 1
+  check "PERMS: battery optimisation on, stock phone -> still no banner" wait_for 10 banners_are 0
   adb shell dumpsys deviceidle whitelist +$P >/dev/null; front
-  check "PERMS: battery fixed -> banner gone" wait_for 10 banners_are 0
   if [ "$API" -ge 33 ]; then
     adb shell pm revoke $P android.permission.POST_NOTIFICATIONS; sleep 2 # Android kills the app on a revoke
     adb shell am start -W -n $P/$C.MainActivity >/dev/null
-    check "PERMS: revoked notifications -> setup flow asks for them" wait_for 20 has_text "Let me make noise"
-    shot "perms-flow-notifications"
-    tap_text "Allow"; sleep 2
+    check "PERMS: revoked notifications -> no wall, the list opens" wait_for 20 has_text "Test alarm in 1 minute"
+    check "PERMS: ... with exactly the notifications banner" wait_for 10 banners_are 1
+    check "PERMS: ... and it is that banner" has_text "needs notifications to ring"
+    shot "perms-notifications-banner"
+    # LITE: saving an alarm asks just in time, with Android's own dialog (no page of ours in front of it).
+    check "PERMS: editor opens with notifications off" open_editor
+    check "PERMS: alarm saved with notifications off" save_alarm
+    check "PERMS: save asks for notifications right away" wait_for 10 has_text "permission_allow_button"
+    shot "perms-ask-at-save"
     # shellcheck disable=SC2046 # two words on purpose: x y
     adb shell input tap $(bounds resource-id "com.android.permissioncontroller:id/permission_allow_button" | awk '{print int(($1+$3)/2), int(($2+$4)/2)}') 2>/dev/null
-    check "PERMS: granted -> flow moves on by itself to the alarm list" wait_for 20 has_text "Test alarm in 1 minute"
-    check "PERMS: ... with no banner" banners_are 0
+    check "PERMS: granted -> back on the alarm list" wait_for 20 has_text "Test alarm in 1 minute"
+    check "PERMS: ... with no banner" wait_for 10 banners_are 0
+    check "PERMS: ... and no setup flow (nothing else needed here)" no_text "Skip setup"
+    hook CLEAR
   fi
   adb shell dumpsys deviceidle whitelist -$P >/dev/null # the doze scenarios need Sunrex optimised, like a fresh install
-  # Battery is missing again and its old skip was dropped when it was allowed: the next launch asks (by design). Skip it
-  # once more so later scenarios start on the alarm list like before.
   adb shell am force-stop $P; open_app
-  check "PERMS: re-revoked battery -> flow asked again, skipped" has_text "Test alarm in 1 minute"
+  check "PERMS: battery optimised again -> list, no flow (an extra on this phone)" has_text "Test alarm in 1 minute"
 }
 
 instr_ok() { echo "$INSTR_OUT" | grep -q "^OK (" && ! echo "$INSTR_OUT" | grep -q "Process crashed"; }
