@@ -11,8 +11,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -73,7 +72,7 @@ import com.runes.sunrex.data.Alarm
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, onDelete: (() -> Unit)?) {
     val time = rememberTimePickerState(initial.hour, initial.minute, is24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current))
@@ -216,26 +215,22 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                         }
                     }
                     Section(stringResource(R.string.snooze)) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(0, 1, 2, 3).forEach { n ->
-                                FilterChip(
-                                    selected = snoozeCount == n,
-                                    onClick = { snoozeCount = n },
-                                    label = { Text(if (n == 0) stringResource(R.string.off) else stringResource(R.string.snooze_times, n)) },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
-                            }
+                        ChipRows(listOf(0, 1, 2, 3)) { n ->
+                            FilterChip(
+                                selected = snoozeCount == n,
+                                onClick = { snoozeCount = n },
+                                label = { Text(if (n == 0) stringResource(R.string.off) else stringResource(R.string.snooze_times, n)) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
                         }
                         if (snoozeCount > 0) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(5, 10).forEach { m ->
-                                    FilterChip(
-                                        selected = snoozeMinutes == m,
-                                        onClick = { snoozeMinutes = m },
-                                        label = { Text(stringResource(R.string.unit_minutes, m)) },
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    )
-                                }
+                            ChipRows(listOf(5, 10)) { m ->
+                                FilterChip(
+                                    selected = snoozeMinutes == m,
+                                    onClick = { snoozeMinutes = m },
+                                    label = { Text(stringResource(R.string.unit_minutes, m)) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                )
                             }
                         }
                         Text(
@@ -282,4 +277,15 @@ private fun phoneSoundName(context: Context, uri: String): String? = try {
     RingtoneManager.getRingtone(context, Uri.parse(uri))?.getTitle(context)
 } catch (_: Exception) {
     null
+}
+
+/** Chips in rows: all on one line, or two per line at large font sizes. Plain Rows: FlowRow cost ~KBs of APK. */
+@Composable
+private fun <T> ChipRows(items: List<T>, chip: @Composable (T) -> Unit) {
+    val perRow = if (LocalDensity.current.fontScale > 1.3f) 2 else items.size
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        items.chunked(perRow).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { chip(it) } }
+        }
+    }
 }
