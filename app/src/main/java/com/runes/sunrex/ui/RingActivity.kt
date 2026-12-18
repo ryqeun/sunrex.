@@ -231,6 +231,7 @@ class RingActivity : ComponentActivity() {
 
     // Another alarm waiting: stay on screen, the mission resets for it.
     private fun onSolved() {
+        if (RingState.alarmId != AlarmScheduler.TEST_ID) Wins.record(this) // D6: the home screen's "mornings in a row"
         if (RingActions.solved(this)) return
         openAlarmList()
         finish()

@@ -8,7 +8,8 @@ in memes, ads and short animations.
 
 | File | What it is | Status |
 |---|---|---|
-| `02-model-sheet.png` | Front, 3/4, side, back, height chart, close-ups of eye, teeth, arm, foot | **Master reference.** Attach to every new image prompt. |
+| `02b-model-sheet-spikes-fixed.png` | Model sheet with the back view fixed (one row of spikes), from the owner on Dec 18 | **Master reference.** Attach to every new image prompt. |
+| `02-model-sheet.png` | Model sheet before the back-spike fix | Archive |
 | `03-expressions-a-dry-light.png` | 12 faces: deadpan, side-eye, smug, fake innocent, happy, proud (arms on hips), confused (with ?), slow blink, embarrassed, yawn, giggle, "really?" | Official (Dec 2 fix) |
 | `03-old-expressions-a.png` | Before the proud/confused fix | Archive |
 | `04-expressions-b-dark-absurd.png` | 12 faces: unhinged roar, maniacal laugh, scheming, thousand-yard stare, panic, sobbing, betrayed, villain smirk, twitch smile, soul leaving body, menacing stare from dark, gremlin glee | Official |
@@ -185,7 +186,7 @@ Make an Android app icon, 1024x1024: only Sunrex's head and the top of his tiny 
 - Fix 4a banner: half done. 16:9 with all 5 modes, but the wordmark top and the dinos' lower halves fall outside
   YouTube's centre band (1546x423 of 2560x1440), so they get cut on desktop and phones. Needs Fix 4c.
 - Fix 4b X header: OK to crop from `09-banner-16x9-draft.png` now (everything fits a 3:1 strip).
-- Fix 1 back spikes: ChatGPT did not change it. Still open, low priority.
+- Fix 1 back spikes: DONE Dec 18 (`02b-model-sheet-spikes-fixed.png`, from the owner).
 - App icon vs pfp: same face and style, but a separate file. The icon is just the head, bigger and simpler, inside
   Android's centre safe zone, with no body or arms near the edges. Make it in the design milestone.
 
@@ -198,3 +199,23 @@ Keep this exact banner art, colors and text, but scale the whole group (the SUNR
 
 - Dec 2, later: APP ICON DONE (art only). See `docs/brand/app-icon/README.md`. It ships in the design milestone, not before.
 - Dec 2, later: icon switched to the ROAR (docs/brand/app-icon/); pfp stays deadpan. Deadpan icon kept in app-icon-deadpan-alt/.
+
+## Art in the app (D6, Dec 18, 2026)
+
+`docs/brand/tools/cut_all.py` cuts 16 moods from the official sheets into `app/src/main/res/drawable-xxhdpi/sunrex_*.webp`
+(white turned transparent, 360 px tall, 64 colours, lossless WebP, about 10-15 KB each, so the APK stays in budget).
+Re-run it after a sheet changes; never draw a new pose by hand. Where each mood shows (`ui/Mood.kt`):
+
+| Mood | Sheet | Where |
+|---|---|---|
+| deadpan | Expressions A | Home, no alarms yet |
+| grin / yawn | Expressions A | Home, next ring (yawn at night) |
+| glee / proud | Expressions B / A | Home, after a morning won (proud from 3 in a row) |
+| sleeping | Poses | Home, every alarm off |
+| sweat / panic | Expressions A / B | Home, setup warnings / force-closed |
+| giggle | Expressions A | Poke Sunrex on the home card |
+| roar | Expressions B | Ring screen |
+| mug | Poses (05b) | Wake check |
+| phone sit | Poses (05b) | First run |
+| betrayed | Expressions B | Missed-alarm notice |
+| confused, really, run | Expressions A / Poses | Spare, for missions |
