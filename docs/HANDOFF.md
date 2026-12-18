@@ -26,6 +26,10 @@ _Last updated 2026-12-18 by [code] (PR #20 lifecycle fix merged; dino redesign P
   the app"); home card with Sunrex (countdown, yawn at night, morning won + streak, setup sweat, force-close panic,
   poke for a line); visible ⋮ menu on each alarm; mission reactions; Settings header. Release APK 2,002,952 bytes
   (budget 2,031,402: only ~28 KB left). Full emulator e2e green on the branch. BrowserStack CI secrets are still unset.
+  Merged as PR #21 (main 042090e). Real Galaxy S24 (Android 14, published APK): onboarding, home card, add alarm,
+  test ring (roar, wrong-answer glare, running on the last sum), solve back to home, Settings header all right.
+- **CI lesson:** a `[skip ci]` commit inside a PR branch lands in the squash message and skips main's CI. Keep doc
+  commits in PR branches without it (or dispatch android/safety/play on main by hand, as done for 042090e).
 - **Next ideas:** more missions (shake, memory, typing) with a Room migration that defaults to maths; day dots on cards.
 
 - **Main = PRs #14 A3, #15 CI secret scope + pinned pip, #16 lost snooze, #17 e2e backup fix, #18 empty-list text**
