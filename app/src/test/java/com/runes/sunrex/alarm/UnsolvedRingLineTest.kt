@@ -277,6 +277,19 @@ class UnsolvedRingLineTest {
     }
 
     @Test
+    fun aRingHandedOverFromTheLineThatNeverRangIsReportedWhenTooLate() { // L1 seed 4610442
+        UnsolvedRing.save(context, ring(41, now - max - 120 * 60_000))
+        UnsolvedRing.saveQueue(context, listOf(ring(42, now - 120 * 60_000)))
+        assertTrue(UnsolvedRing.resume(context, "zone change", now)) // #42 is next; a force-stop erases its resume
+        assertEquals(42L, ur.getLong("id", 0))
+        trace.clear()
+        assertFalse(UnsolvedRing.resume(context, "app start", now + 60 * 60_000))
+        assertEquals(listOf(RingTrace.Kind.MISSED to 42L), trace)
+        assertFalse(UnsolvedRing.resume(context, "app start", now + 61 * 60_000)) // once
+        assertEquals(listOf(RingTrace.Kind.MISSED to 42L), trace)
+    }
+
+    @Test
     fun resumedRightOnItsTimeSaysZeroMinutesAfter() {
         UnsolvedRing.save(context, ring(40, now))
         assertTrue(UnsolvedRing.resume(context, "test", now))
