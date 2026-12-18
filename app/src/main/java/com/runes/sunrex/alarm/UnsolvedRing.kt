@@ -14,6 +14,7 @@ object UnsolvedRing {
 
     private fun ceilMinutes(ms: Long) = (ms + MINUTE_MS - 1) / MINUTE_MS
     private const val QUEUE = "queue"
+    private const val HANDED_OVER = "handed_over"
 
     private fun prefs(c: Context) = DeviceStorage.prefs(c, "unsolved_ring")
 
@@ -25,6 +26,7 @@ object UnsolvedRing {
             .putString("sound", ring.getStringExtra(AlarmScheduler.EXTRA_SOUND))
             .putString("snooze", Snooze.from(ring).encode())
             .putLong("from", ring.getLongExtra(AlarmScheduler.EXTRA_COUNT_FROM, 0)) // L1: 0 = the alarm time
+            .putBoolean(HANDED_OVER, false)
             .apply()
     }
 
@@ -145,6 +147,7 @@ object UnsolvedRing {
         clear(c)
         if (next.isEmpty()) return false
         save(c, next.first())
+        prefs(c).edit().putBoolean(HANDED_OVER, true).apply() // saved from the line: it hasn't rung yet
         saveQueue(c, next.drop(1))
         return resume(c, why, now, evenIfRinging, log)
     }
@@ -177,7 +180,7 @@ object UnsolvedRing {
             log("unsolved ring #$id not resumed after $why: $over")
             // L1 (seed 4610442): a ring handed over from the line whose resume a force-stop erased never rang at all:
             // over 3 h late now, it gets its missed notice here, once, instead of vanishing with the saved ring.
-            saved(c)?.let { reportStale(c, listOf(it), now) }
+            if (p.getBoolean(HANDED_OVER, false)) saved(c)?.let { reportStale(c, listOf(it), now) }
             return handOver(c, why, now, evenIfRinging, log)
         }
         val ring = saved(c) ?: return false
