@@ -15,12 +15,14 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun SideOrBelow(modifier: Modifier = Modifier, gap: Dp = 8.dp, text: @Composable () -> Unit, action: @Composable () -> Unit) {
-    val ems = MaterialTheme.typography.bodyMedium.fontSize * MIN_TEXT_EMS
+    val em = MaterialTheme.typography.bodyMedium.fontSize
     Layout(contents = listOf(text, action), modifier) { (t, a), c ->
         val gapPx = gap.roundToPx()
         val width = if (c.hasBoundedWidth) c.maxWidth else Constraints.Infinity
         val ap = a.first().measure(c.copy(minWidth = 0, minHeight = 0))
-        val side = width != Constraints.Infinity && width - ap.width - gapPx >= ems.roundToPx()
+        // The em goes to pixels first: Android 14+ scales big font sizes less (non-linear), so "126sp" would come out
+        // far smaller at 200% than nine real 14sp letters.
+        val side = width != Constraints.Infinity && width - ap.width - gapPx >= em.toPx() * MIN_TEXT_EMS
         if (side) {
             val tp = t.first().measure(Constraints(maxWidth = width - ap.width - gapPx))
             val h = maxOf(tp.height, ap.height)
