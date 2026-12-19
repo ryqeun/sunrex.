@@ -112,4 +112,15 @@ class PermissionUiTest {
         assertEquals(2, pages(listOf(Item.OVERLAY, Item.MAKER_POPUPS)))
         assertEquals(3, pages(listOf(Item.NOTIFICATIONS, Item.MAKER_LOCK, Item.MAKER_POPUPS, Item.BRAND_GUIDE)))
     }
+
+    @Test
+    fun homeListsEveryBannerOnceMostUrgentFirst() {
+        // Every item has a place, so no banner can drop off the home screen.
+        assertEquals(Item.entries.toSet(), BANNER_ORDER.toSet())
+        assertEquals(Item.entries.size, BANNER_ORDER.size)
+        val all = banners(state(*Item.entries.toTypedArray()), strict = true)
+        assertEquals(all.toSet(), byUrgency(all).toSet())
+        assertEquals(Item.NOT_KILLED, byUrgency(all).first())
+        assertEquals(listOf(Item.DND, Item.NOTIFICATIONS, Item.BATTERY), byUrgency(listOf(Item.BATTERY, Item.NOTIFICATIONS, Item.DND)))
+    }
 }

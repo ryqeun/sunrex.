@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -20,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,7 +81,7 @@ private const val POKE_SHOW_MS = 2_500L
 
 /** D6: the top of the home screen. Sunrex shows how things stand; poke it for a line. */
 @Composable
-fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onTest: () -> Unit = {}) {
+fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onAdd: () -> Unit = {}, onTest: () -> Unit = {}) {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -133,7 +135,9 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onTest: 
                     AnimatedContent(showing, label = "line") { s ->
                         Text(
                             if (s >= 0) lines[s] else hint,
-                            Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                            // Only a poke's line is announced. The countdown above changes every minute; a live region
+                            // here would make TalkBack read the whole card again each time.
+                            Modifier.padding(top = 6.dp).then(if (s >= 0) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (s >= 0) Gold else MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -146,16 +150,44 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onTest: 
                 }
             }
             Spacer(Modifier.height(12.dp))
-            // The brand guide's "prove it" button lives with Sunrex, not in the alarm list.
-            Button(
-                onClick = onTest,
-                modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream),
-                contentPadding = PaddingValues(start = 16.dp, end = 20.dp)
-            ) {
+            val empty = alarms.isEmpty()
+            if (empty) {
+                // A newcomer's first job is an alarm, so it gets the big labelled button; the + below stays as the
+                // shortcut. The icon is decoration: the button's text names it, and only the + says "Add alarm" by
+                // description.
+                Button(
+                    onClick = onAdd,
+                    modifier = Modifier.fillMaxWidth().padding(end = 8.dp).heightIn(min = 56.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(24.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.add_alarm), style = MaterialTheme.typography.titleMedium)
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+            // The brand guide's "prove it" button lives with Sunrex, not in the alarm list. With no alarm yet it is
+            // the second step, so it steps back to a quiet text button.
+            val testContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.test_alarm_button))
+            }
+            if (empty) {
+                TextButton(
+                    onClick = onTest,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Cream),
+                    content = testContent
+                )
+            } else {
+                Button(
+                    onClick = onTest,
+                    modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream),
+                    contentPadding = PaddingValues(start = 16.dp, end = 20.dp),
+                    content = testContent
+                )
             }
         }
     }

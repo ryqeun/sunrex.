@@ -32,6 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFloatingActionButton
@@ -58,7 +59,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -161,36 +161,40 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
                     contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    val openNew = { editing = Alarm(hour = 7, minute = 0) }
+                    val problems = byUrgency(banners(perms))
                     item(key = "hero") {
-                        HomeHero(alarms, banners(perms)) {
+                        HomeHero(alarms, problems, onAdd = openNew) {
                             val at = vm.scheduleTest()
                             val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
                             scope.launch { snackbar.showSnackbar(context.getString(R.string.test_alarm_at, time)) }
                             askJustInTime()
                         }
                     }
-                    items(banners(perms), key = { "banner-${it.name}" }) { item ->
-                        val spec = bannerSpec(item)
-                        val text = if (item == PermissionState.Item.BRAND_GUIDE) stringResource(spec.text, brandName()) else stringResource(spec.text)
-                        Banner(text, stringResource(spec.action)) {
-                            when (item) {
-                                PermissionState.Item.NOTIFICATIONS ->
-                                    Permissions.fixNotifications(context) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                    if (problems.isNotEmpty()) {
+                        // Every problem stays on screen, most urgent first, but as rows of one card instead of a stack
+                        // of bordered cards: a phone with five steps left looks like a to-do list, not an alarm panel.
+                        item(key = "problems") {
+                            ProblemCard(problems) { item ->
+                                when (item) {
+                                    PermissionState.Item.NOTIFICATIONS ->
+                                        Permissions.fixNotifications(context) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
 
-                                PermissionState.Item.NOT_KILLED -> {
-                                    vm.dismissKilled()
-                                    onOpenSettings()
+                                    PermissionState.Item.NOT_KILLED -> {
+                                        vm.dismissKilled()
+                                        onOpenSettings()
+                                    }
+
+                                    PermissionState.Item.SCREEN, PermissionState.Item.BRAND_GUIDE -> onOpenSettings()
+
+                                    PermissionState.Item.RECENTS_LOCK -> {
+                                        PermissionState.confirmRecentsLock(context)
+                                        com.runes.sunrex.alarm.EventLog.add(context, "user confirmed Sunrex is locked in recent apps")
+                                        perms = PermissionState.read(context)
+                                    }
+
+                                    else -> Permissions.openFor(context, item)
                                 }
-
-                                PermissionState.Item.SCREEN, PermissionState.Item.BRAND_GUIDE -> onOpenSettings()
-
-                                PermissionState.Item.RECENTS_LOCK -> {
-                                    PermissionState.confirmRecentsLock(context)
-                                    com.runes.sunrex.alarm.EventLog.add(context, "user confirmed Sunrex is locked in recent apps")
-                                    perms = PermissionState.read(context)
-                                }
-
-                                else -> Permissions.openFor(context, item)
                             }
                         }
                     }
@@ -241,25 +245,32 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
     }
 }
 
-/** A problem that can stop the alarm: gold edge, one plain sentence, one button that goes straight to the fix. */
+/**
+ * Problems that can stop the alarm: one gold-edged card, one row per problem (one plain sentence and the button that goes
+ * straight to the fix). The button sits beside the sentence while the sentence keeps room to read, else under it.
+ */
 @Composable
-private fun Banner(text: String, action: String, onClick: () -> Unit) {
+private fun ProblemCard(items: List<PermissionState.Item>, onFix: (PermissionState.Item) -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaroonDeep),
         border = BorderStroke(1.5.dp, Gold)
     ) {
-        // One line of card per problem: the button sits beside the text, and drops below it only at large font sizes.
-        val stacked = LocalDensity.current.fontScale > 1.3f
-        val button = @Composable { m: Modifier -> Button(onClick = onClick, modifier = m.heightIn(min = 48.dp)) { Text(action) } }
-        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = Gold, modifier = Modifier.size(20.dp))
-                Text(text, Modifier.padding(start = 12.dp, end = 8.dp).weight(1f), style = MaterialTheme.typography.bodyMedium)
-                if (!stacked) button(Modifier)
+        Column(Modifier.padding(vertical = 4.dp)) {
+            items.forEachIndexed { i, item ->
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Gold.copy(alpha = 0.3f))
+                val spec = bannerSpec(item)
+                val text = if (item == PermissionState.Item.BRAND_GUIDE) stringResource(spec.text, brandName()) else stringResource(spec.text)
+                Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
+                    Icon(Icons.Filled.Warning, contentDescription = null, tint = Gold, modifier = Modifier.padding(top = 2.dp).size(20.dp))
+                    SideOrBelow(Modifier.padding(start = 12.dp).weight(1f), text = {
+                        Text(text, style = MaterialTheme.typography.bodyMedium)
+                    }) {
+                        Button(onClick = { onFix(item) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(spec.action)) }
+                    }
+                }
             }
-            if (stacked) button(Modifier.align(Alignment.End).padding(top = 8.dp))
         }
     }
 }
