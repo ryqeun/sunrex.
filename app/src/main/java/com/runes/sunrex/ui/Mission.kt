@@ -68,14 +68,17 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
     LaunchedEffect(solved, snoozing) { if (!snoozing) MissionProgress.save(context, ringKey, solved) }
     var typed by rememberSaveable { mutableStateOf("") }
     var wrong by rememberSaveable { mutableStateOf(false) }
+    var right by rememberSaveable { mutableStateOf(false) } // a sum just solved, until the next key
 
     fun submit() {
         if (MathMission.isCorrect(problem, typed)) {
             solved++
             wrong = false
+            right = true
             if (solved >= needed) return if (snoozing) onSnooze() else onSolved()
         } else {
             wrong = true
+            right = false
         }
         problem = MathMission.next()
         typed = ""
@@ -96,6 +99,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                     // D6: Sunrex reacts: roars, rolls its eyes at a wrong answer, yawns at a snooze, runs on the last sum.
                     val mood = when {
                         wrong -> Mood.REALLY
+                        right && solved < needed - 1 -> Mood.GLEE
                         snoozing -> Mood.YAWN
                         solved == needed - 1 && needed > 1 -> Mood.RUN
                         else -> Mood.ROAR
@@ -120,14 +124,16 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                // Progress in words, always on screen (also after a wrong answer), and announced when it moves.
                 Text(
-                    when {
-                        wrong -> stringResource(R.string.mission_wrong)
-                        snoozing -> stringResource(R.string.mission_snoozing, snooze.minutes)
-                        else -> stringResource(R.string.mission_progress, MathMission.PROBLEMS, solved + 1, MathMission.PROBLEMS)
+                    if (snoozing) {
+                        stringResource(R.string.mission_snoozing, snooze.minutes)
+                    } else {
+                        stringResource(R.string.mission_progress, MathMission.PROBLEMS, solved + 1, MathMission.PROBLEMS)
                     },
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (wrong) Gold else MaterialTheme.colorScheme.onBackground,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 Spacer(Modifier.height(8.dp))
@@ -161,6 +167,22 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                         }
                     )
                 }
+                // What the answer box is doing, in words, never by colour alone: waiting, ready to check, wrong, right.
+                // Only wrong and right are announced; while typing, each key already speaks its digit.
+                val (hint, loud) = when {
+                    wrong -> stringResource(R.string.mission_wrong) to true
+                    right -> stringResource(R.string.mission_right) to true
+                    typed.isEmpty() -> stringResource(R.string.mission_type) to false
+                    else -> stringResource(R.string.mission_check) to false
+                }
+                Text(
+                    hint,
+                    Modifier.padding(top = 8.dp).then(if (loud) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (wrong || right) Gold else MaterialTheme.colorScheme.onBackground,
+                    fontWeight = if (wrong || right) FontWeight.Bold else null,
+                    textAlign = TextAlign.Center
+                )
                 Spacer(Modifier.height(16.dp))
                 if (snooze.max > 0 && !snoozing) {
                     if (snooze.left > 0) {
@@ -169,6 +191,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                             solved = 0
                             typed = ""
                             wrong = false
+                            right = false
                             problem = MathMission.next()
                         }) {
                             Text(
@@ -189,6 +212,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                         solved = 0
                         typed = ""
                         wrong = false
+                        right = false
                     }) { Text(stringResource(R.string.mission_never_mind)) }
                 }
                 val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "✓"))
@@ -207,10 +231,20 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                                         "✓" -> if (typed.isNotEmpty()) submit()
                                         else -> if (typed.length < 4) typed += key
                                     }
+                                    // Sunrex's glare or cheer lasts until the next key, not the whole next sum.
+                                    if (key != "✓") {
+                                        wrong = false
+                                        right = false
+                                    }
                                 },
                                 modifier = Modifier.weight(1f).heightIn(min = 64.dp),
                                 shape = MaterialTheme.shapes.medium,
-                                colors = if (key == "✓") {
+                                // ✓ looks unavailable until there is something to check. Only looks: a real disabled
+                                // button drops focus while focused, and the focus move that follows could still be
+                                // running when the solved screen goes away (monkey crash, e2e run 50455588665).
+                                colors = if (key == "✓" && typed.isEmpty()) {
+                                    ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream.copy(alpha = 0.5f))
+                                } else if (key == "✓") {
                                     ButtonDefaults.buttonColors()
                                 } else {
                                     ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream)

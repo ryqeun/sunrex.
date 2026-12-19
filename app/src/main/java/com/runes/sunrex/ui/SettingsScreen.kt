@@ -114,7 +114,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         optional = !needed(PermissionState.Item.BATTERY),
                         state = stringResource(if (optimized) R.string.state_on else R.string.state_off)
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FitRow {
                             Button(onClick = {
                                 Permissions.openBatterySetting(context)
                             }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.turn_it_off)) }
@@ -148,13 +148,16 @@ fun SettingsScreen(onBack: () -> Unit) {
                         Text(stringResource(R.string.log_title), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.log_body))
                         val log by produceState(stringResource(R.string.loading), tick) { value = withContext(Dispatchers.IO) { EventLog.read(context) } }
-                        Button(modifier = Modifier.heightIn(min = 48.dp), onClick = {
-                            context.getSystemService(ClipboardManager::class.java)
-                                .setPrimaryClip(ClipData.newPlainText("Sunrex log", log))
-                        }) { Text(stringResource(R.string.copy_log)) }
-                        OutlinedButton(onClick = {
-                            runCatching { context.startActivity(ReportProblem.intent(context, log)) }
-                        }) { Text(stringResource(R.string.report_problem)) }
+                        // Help tools, not fixes: quiet outlined buttons, so they don't compete with the checklist above.
+                        FitRow {
+                            OutlinedButton(modifier = Modifier.heightIn(min = 48.dp), onClick = {
+                                context.getSystemService(ClipboardManager::class.java)
+                                    .setPrimaryClip(ClipData.newPlainText("Sunrex log", log))
+                            }) { Text(stringResource(R.string.copy_log)) }
+                            OutlinedButton(modifier = Modifier.heightIn(min = 48.dp), onClick = {
+                                runCatching { context.startActivity(ReportProblem.intent(context, log)) }
+                            }) { Text(stringResource(R.string.report_problem)) }
+                        }
                         var showLog by remember { mutableStateOf(false) }
                         TextButton(onClick = { showLog = !showLog }, Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(if (showLog) R.string.log_hide else R.string.log_show))
@@ -169,7 +172,12 @@ fun SettingsScreen(onBack: () -> Unit) {
                         Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.privacy_body))
                         val policy = PrivacyPolicy.intent()
-                        OutlinedButton(onClick = { policy?.let { runCatching { context.startActivity(it) } } }, enabled = policy != null) {
+                        OutlinedButton(
+                            onClick = { policy?.let { runCatching { context.startActivity(it) } } },
+                            Modifier.heightIn(min = 48.dp),
+                            enabled =
+                                policy != null
+                        ) {
                             Text(stringResource(R.string.privacy_open))
                         }
                     }
@@ -207,8 +215,8 @@ private fun CheckRow(title: String, why: String, ok: Boolean, optional: Boolean,
                 style = MaterialTheme.typography.titleMedium
             )
         }
+        // A failing check reads as a task: what's wrong (above), whether this phone really needs it, why, then the fix.
         if (!ok) {
-            Text(why, style = MaterialTheme.typography.bodyMedium)
             if (optional) {
                 Text(
                     stringResource(R.string.optional_here),
@@ -216,6 +224,7 @@ private fun CheckRow(title: String, why: String, ok: Boolean, optional: Boolean,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Text(why, style = MaterialTheme.typography.bodyMedium)
             fix()
         }
     }

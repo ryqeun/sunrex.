@@ -64,7 +64,7 @@
 
     <!-- Alarm editor -->
     <string name="new_alarm">New alarm</string>
-    <string name="editor_next">Next ring: %1$s, in %2$s</string>
+    <string name="editor_next">Next ring: %1$s %2$s, in %3$s</string>
     <string name="repeat">Repeat</string>
     <string name="delete_alarm">Delete this alarm</string>
     <string name="sound">Sound</string>
@@ -85,6 +85,9 @@
     <string name="mission_wrong">Nice try. Wrong. Here\'s a fresh one.</string>
     <string name="mission_snoozing">One sum buys you %1$d more minutes.</string>
     <string name="mission_progress">Solve %1$d to shut me up · %2$d/%3$d</string>
+    <string name="mission_type">Type the answer, then tap ✓.</string>
+    <string name="mission_check">Tap ✓ to check it.</string>
+    <string name="mission_right">Correct. Fine. Next one.</string>
     <string name="mission_answer_empty">Your answer: nothing typed yet</string>
     <string name="mission_answer">Your answer: %1$s</string>
     <string name="mission_snooze_last">Snooze %1$d min (last one, no more after this)</string>
@@ -125,8 +128,8 @@
     <string name="app_info">App info</string>
     <string name="guide_title">Make Sunrex unkillable on your %1$s</string>
     <string name="guide_body">Your phone\'s battery saver freezes or force-closes apps, and a force-close erases alarms. Do these once. Menu names can differ a little.</string>
-    <string name="guide_step">%1$d. %2$s</string>
-    <string name="guide_test">%1$d. Test it: tap \"Test alarm in 1 minute\", swipe Sunrex away, lock the phone. If it rings, you\'re set.</string>
+    <string name="guide_step">Step %1$d: %2$s</string>
+    <string name="guide_test_step">Test it: tap \"Test alarm in 1 minute\", swipe Sunrex away, lock the phone. If it rings, you\'re set.</string>
     <string name="guide_done_rang">Done, it rang</string>
     <string name="guide_lock_recents">Open recent apps, press and hold Sunrex (or pull its card down) and tap Lock. Then \"clear all\" can\'t kill it.</string>
     <string name="guide_vivo_power">Settings → Battery → Background power consumption management → Sunrex → Allow.</string>
@@ -231,11 +234,11 @@
     <string name="home_tomorrow">Tomorrow</string>
     <string name="home_all_off">Every alarm is off. Living dangerously, I see.</string>
     <string name="home_all_off_hint">Flip a switch below and I\'ll be there.</string>
-    <string name="home_empty_hint">Tap + and I\'ll do the yelling.</string>
+    <string name="home_empty_hint">Add one and I\'ll do the yelling.</string>
     <string name="home_fix">I can\'t ring properly yet.</string>
-    <string name="home_fix_hint">Fix the cards below and I\'m unstoppable.</string>
+    <string name="home_fix_hint">Fix the list below and I\'m unstoppable.</string>
     <string name="home_killed">Someone force-closed me.</string>
-    <string name="home_killed_hint">Rude. Check the card below so it doesn\'t happen again.</string>
+    <string name="home_killed_hint">Rude. Check the list below so it doesn\'t happen again.</string>
     <plurals name="home_won">
         <item quantity="one">Up at %1$s. Morning won.</item>
         <item quantity="other">Up at %1$s. %2$d mornings in a row.</item>

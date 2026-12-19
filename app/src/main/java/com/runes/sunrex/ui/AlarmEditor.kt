@@ -11,8 +11,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,6 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -65,10 +70,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.Sounds
+import com.runes.sunrex.alarm.clockText
 import com.runes.sunrex.data.Alarm
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,6 +91,7 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
     var snoozeCount by remember { mutableIntStateOf(initial.snoozeCount) }
     var snoozeMinutes by remember { mutableIntStateOf(initial.snoozeMinutes) }
     val context = LocalContext.current
+    val compactScreen = LocalConfiguration.current.screenHeightDp < COMPACT_HEIGHT_DP
     val preview = remember { mutableStateOf<MediaPlayer?>(null) }
     val scope = rememberCoroutineScope()
     DisposableEffect(Unit) { onDispose { preview.value?.release() } }
@@ -134,15 +143,17 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                 Button(onClick = { save() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.save)) }
             }
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = EDGE),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = time) }
+                ClockPicker(time, compactScreen)
                 val at = AlarmScheduler.nextRing(time.hour, time.minute, days, 0L)
+                // Says the picked time in words too ("Tomorrow 7:00 AM"), so AM/PM is never a guess, also for TalkBack.
                 Text(
                     stringResource(
                         R.string.editor_next,
                         dayLabel(at, System.currentTimeMillis()),
+                        clockText(time.hour, time.minute, time.is24hour),
                         localizedDuration(
                             context,
                             at - System.currentTimeMillis()
@@ -154,34 +165,29 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                     textAlign = TextAlign.Center
                 )
                 Section(stringResource(R.string.repeat)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        for (i in 0..6) {
-                            val letter = dayName(i, java.time.format.TextStyle.NARROW)
-                            val fullName = dayName(i, java.time.format.TextStyle.FULL)
-                            val bit = 1 shl i
-                            val on = days and bit != 0
-                            // Whole 48dp-tall cell is the touch target; TalkBack reads "Monday, checked".
-                            Box(
-                                Modifier.weight(1f).heightIn(min = 48.dp)
-                                    .toggleable(value = on, role = Role.Checkbox, onValueChange = { days = days xor bit })
-                                    .semantics { contentDescription = fullName },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (on) Gold else Color.Transparent,
-                                    contentColor = if (on) MaroonDeep else Cream,
-                                    border = BorderStroke(1.5.dp, if (on) Gold else MaterialTheme.colorScheme.outline),
-                                    // Shrinks on narrow phones so the seven circles never touch.
-                                    modifier = Modifier.padding(2.dp).widthIn(max = 40.dp).fillMaxWidth().aspectRatio(1f)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) { Text(letter, fontWeight = FontWeight.Bold) }
+                    // Each day is a full 48dp target: the row borrows the screen's side margins, and on a phone too
+                    // narrow for seven 48dp cells it splits into two rows (Mon to Thu, Fri to Sun).
+                    BoxWithConstraints(Modifier.bleed(EDGE - 4.dp)) {
+                        val perRow = if (maxWidth / 7 < 48.dp) 4 else 7
+                        Column {
+                            for (row in (0..6).chunked(perRow)) {
+                                Row(Modifier.fillMaxWidth()) {
+                                    row.forEach { i -> DayToggle(i, days and (1 shl i) != 0) { days = days xor (1 shl i) } }
+                                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                         }
                     }
                     Text(daysText(days), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it.take(40) },
+                    label = { Text(stringResource(R.string.label)) },
+                    placeholder = { Text(stringResource(R.string.mission_default_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                )
                 Section(stringResource(R.string.sound)) {
                     Sounds.BUILT_IN.forEach { s ->
                         // D5: one 48dp target per row, read as a radio button.
@@ -243,14 +249,6 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it.take(40) },
-                    label = { Text(stringResource(R.string.label)) },
-                    placeholder = { Text(stringResource(R.string.mission_default_label)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                )
                 if (onDelete != null) {
                     TextButton(
                         onClick = onDelete,
@@ -266,6 +264,61 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
         }
     }
 }
+
+private val EDGE = 20.dp
+private const val COMPACT_HEIGHT_DP = 640
+
+/** One day of the week: the whole 48dp cell is the target; TalkBack reads "Monday, checked". */
+@Composable
+private fun RowScope.DayToggle(i: Int, on: Boolean, onToggle: () -> Unit) {
+    val fullName = dayName(i, java.time.format.TextStyle.FULL)
+    Box(
+        Modifier.weight(1f).heightIn(min = 48.dp)
+            .toggleable(value = on, role = Role.Checkbox, onValueChange = { onToggle() })
+            .semantics { contentDescription = fullName },
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = if (on) Gold else Color.Transparent,
+            contentColor = if (on) MaroonDeep else Cream,
+            border = BorderStroke(1.5.dp, if (on) Gold else MaterialTheme.colorScheme.outline),
+            // Shrinks on narrow phones so the seven circles never touch.
+            modifier = Modifier.padding(2.dp).widthIn(max = 40.dp).fillMaxWidth().aspectRatio(1f)
+        ) {
+            Box(contentAlignment = Alignment.Center) { Text(dayName(i, java.time.format.TextStyle.NARROW), fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+/** Lets a row reach [by] past each side of its parent's padding. */
+private fun Modifier.bleed(by: Dp) = layout { m, c ->
+    val extra = by.roundToPx() * 2
+    val w = if (c.hasBoundedWidth) c.maxWidth + extra else c.maxWidth
+    val p = m.measure(c.copy(minWidth = w, maxWidth = w))
+    layout(c.maxWidth, p.height) { p.placeRelative(-extra / 2, 0) }
+}
+
+/**
+ * The time dial. Its numbers are already huge, so past 130% font they stop growing (at 200% the hour box clipped its
+ * own digits); on a phone narrower than the picker it is drawn a little smaller instead of being cut off at the sides,
+ * and on a short screen a little smaller too, so Repeat is on the first screen. (M3's typed TimeInput would have been
+ * the short-screen answer, but it costs ~25 KB of APK, more than the size budget has left.)
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClockPicker(state: androidx.compose.material3.TimePickerState, compact: Boolean) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val outer = LocalDensity.current
+        val need = if (state.is24hour) 216.dp else 280.dp
+        val shrink = minOf(if (maxWidth < need) maxWidth / need else 1f, if (compact) COMPACT_SHRINK else 1f)
+        val inner = Density(outer.density * shrink, minOf(outer.fontScale, MAX_PICKER_FONT_SCALE))
+        CompositionLocalProvider(LocalDensity provides inner) { TimePicker(state = state) }
+    }
+}
+
+private const val COMPACT_SHRINK = 0.8f
+private const val MAX_PICKER_FONT_SCALE = 1.3f
 
 /** A titled block of the editor. */
 @Composable

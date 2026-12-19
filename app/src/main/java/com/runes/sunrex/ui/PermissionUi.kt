@@ -58,6 +58,18 @@ data class BannerSpec(@StringRes val text: Int, @StringRes val action: Int)
 
 fun banners(s: Snapshot, strict: Boolean = strictPhone()): List<Item> = s.missing.filter { needed(it, strict) }
 
+/**
+ * The order the home screen lists problems in, most urgent first: what already went wrong, then what silences or
+ * delays every alarm, then the maker switches and the one-time steps. Display order only: [banners] and the setup flow
+ * keep PermissionState's order.
+ */
+val BANNER_ORDER = listOf(
+    Item.NOT_KILLED, Item.SCREEN, Item.DND, Item.NOTIFICATIONS, Item.EXACT, Item.FULL_SCREEN, Item.BACKGROUND,
+    Item.MAKER_LOCK, Item.MAKER_POPUPS, Item.BATTERY, Item.OVERLAY, Item.BRAND_GUIDE, Item.RECENTS_LOCK
+)
+
+fun byUrgency(items: List<Item>): List<Item> = items.sortedBy { BANNER_ORDER.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+
 /** LITE: optional items still missing on this phone (Settings only). */
 fun extras(s: Snapshot, strict: Boolean = strictPhone()): List<Item> = s.missing.filter { !needed(it, strict) }
 
