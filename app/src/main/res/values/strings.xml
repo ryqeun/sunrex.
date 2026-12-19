@@ -65,8 +65,6 @@
     <!-- Alarm editor -->
     <string name="new_alarm">New alarm</string>
     <string name="editor_next">Next ring: %1$s %2$s, in %3$s</string>
-    <string name="time_type_it">Type the time instead</string>
-    <string name="time_use_dial">Use the clock dial</string>
     <string name="repeat">Repeat</string>
     <string name="delete_alarm">Delete this alarm</string>
     <string name="sound">Sound</string>

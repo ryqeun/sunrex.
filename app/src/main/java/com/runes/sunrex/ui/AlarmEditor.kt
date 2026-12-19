@@ -45,7 +45,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -147,14 +146,7 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = EDGE),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Short screens start with the typed time, so the days and the label are on the first screen; the
-                // dial is one tap away (and the other way round on tall screens).
-                var typing by remember { mutableStateOf(compactScreen) }
-                ClockPicker(time, typing)
-                TextButton(
-                    onClick = { typing = !typing },
-                    modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
-                ) { Text(stringResource(if (typing) R.string.time_use_dial else R.string.time_type_it)) }
+                ClockPicker(time, compactScreen)
                 val at = AlarmScheduler.nextRing(time.hour, time.minute, days, 0L)
                 // Says the picked time in words too ("Tomorrow 7:00 AM"), so AM/PM is never a guess, also for TalkBack.
                 Text(
@@ -308,24 +300,24 @@ private fun Modifier.bleed(by: Dp) = layout { m, c ->
 }
 
 /**
- * The time: the dial, or typed hour and minute fields. The numbers are already huge, so past 130% font they stop
- * growing (at 200% the hour box clipped its own digits), and on a phone narrower than the picker it is drawn a little
- * smaller instead of being cut off at the sides.
+ * The time dial. Its numbers are already huge, so past 130% font they stop growing (at 200% the hour box clipped its
+ * own digits); on a phone narrower than the picker it is drawn a little smaller instead of being cut off at the sides,
+ * and on a short screen a little smaller too, so Repeat is on the first screen. (M3's typed TimeInput would have been
+ * the short-screen answer, but it costs ~25 KB of APK, more than the size budget has left.)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ClockPicker(state: androidx.compose.material3.TimePickerState, typing: Boolean) {
+private fun ClockPicker(state: androidx.compose.material3.TimePickerState, compact: Boolean) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val outer = LocalDensity.current
         val need = if (state.is24hour) 216.dp else 280.dp
-        val shrink = if (maxWidth < need) maxWidth / need else 1f
+        val shrink = minOf(if (maxWidth < need) maxWidth / need else 1f, if (compact) COMPACT_SHRINK else 1f)
         val inner = Density(outer.density * shrink, minOf(outer.fontScale, MAX_PICKER_FONT_SCALE))
-        CompositionLocalProvider(LocalDensity provides inner) {
-            if (typing) TimeInput(state = state) else TimePicker(state = state)
-        }
+        CompositionLocalProvider(LocalDensity provides inner) { TimePicker(state = state) }
     }
 }
 
+private const val COMPACT_SHRINK = 0.8f
 private const val MAX_PICKER_FONT_SCALE = 1.3f
 
 /** A titled block of the editor. */

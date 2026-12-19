@@ -25,8 +25,8 @@ _Last updated 2026-12-19 by [code] (UI audit pass, PR #27)_
   description), Test is a text button until an alarm exists; all banners stay but as rows of one card, ordered by
   `byUrgency` (display only; PermissionState order unchanged), button beside/under by real width (`Fit.kt`
   SideOrBelow; ems converted to px first because of non-linear font scaling); the hero's live region only for poke
-  lines (the countdown no longer re-reads the card). Editor: screens < 640dp tall start with `TimeInput` (toggle to
-  the dial), picker font capped at 130% and shrunk on phones narrower than it, day cells 48dp (row bleeds into the
+  lines (the countdown no longer re-reads the card). Editor: dial drawn at 80% on screens < 640dp tall (M3 `TimeInput`
+  was tried: +~25 KB, over budget), picker font capped at 130% and shrunk on phones narrower than it, day cells 48dp (row bleeds into the
   margins; 4+3 rows below 336dp), label under Repeat, "Next ring:" now names the time (AM/PM in words). Settings:
   guide = one card per step with its shortcut, test step last; failing check = status, optional, why, fix; log
   buttons outlined in a FitRow. Mission: progress line always shown, a state line under the answer (type / check /
