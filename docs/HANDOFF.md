@@ -18,7 +18,21 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-18 by [code] (UI polish + fast UI shots + lifecycle seed 4610442)_
+_Last updated 2026-12-19 by [code] (UI audit pass, PR #27)_
+
+- **2026-12-19 UI audit pass (owner sent ChatGPT's "Sunrex Complete UI/UX Audit", treated as proposals, PR #27):**
+  Home: empty card has a full-width "Add alarm" button (FAB's editor; FAB kept, only it has the "Add alarm"
+  description), Test is a text button until an alarm exists; all banners stay but as rows of one card, ordered by
+  `byUrgency` (display only; PermissionState order unchanged), button beside/under by real width (`Fit.kt`
+  SideOrBelow; ems converted to px first because of non-linear font scaling); the hero's live region only for poke
+  lines (the countdown no longer re-reads the card). Editor: screens < 640dp tall start with `TimeInput` (toggle to
+  the dial), picker font capped at 130% and shrunk on phones narrower than it, day cells 48dp (row bleeds into the
+  margins; 4+3 rows below 336dp), label under Repeat, "Next ring:" now names the time (AM/PM in words). Settings:
+  guide = one card per step with its shortcut, test step last; failing check = status, optional, why, fix; log
+  buttons outlined in a FitRow. Mission: progress line always shown, a state line under the answer (type / check /
+  wrong / right; only wrong/right are live), ✓ disabled until typed, reactions end at the next key.
+  Checked, unchanged: dino poke already labelled; outline (3.9:1 on cards) is not used for text on MaroonLight
+  cards (off alarms sit on MaroonDeep, 6.0:1); bottom padding 120dp clears both FAB sizes.
 
 - **2026-12-18 lifecycle seed 4610442 (main run 50338328419):** a zone change woke the dead app mid-ring; the ring was
   too late to resume, so the alarm waiting in line was saved to resume next, then a force-stop erased that resume. At
