@@ -31,6 +31,11 @@ _Last updated 2026-12-19 by [code] (UI audit pass, PR #27)_
   guide = one card per step with its shortcut, test step last; failing check = status, optional, why, fix; log
   buttons outlined in a FitRow. Mission: progress line always shown, a state line under the answer (type / check /
   wrong / right; only wrong/right are live), ✓ disabled until typed, reactions end at the next key.
+  First full e2e (50455588665) on API 37: monkey crashed the release app ("LayoutNode should be attached to an
+  owner", during a SubcomposeLayout placement) and the a11y reader found no clickable Submit. Both came with focus
+  changes: a really disabled ✓ (drops focus while focused) and the Test button switching composable when the first
+  alarm is saved. Now ✓ only looks dim (still enabled, no-op when empty) and Test is one Button in every state:
+  monkey green on 34/37 release + debug (50457294483), then the full e2e again.
   Checked, unchanged: dino poke already labelled; outline (3.9:1 on cards) is not used for text on MaroonLight
   cards (off alarms sit on MaroonDeep, 6.0:1); bottom padding 120dp clears both FAB sizes.
 
