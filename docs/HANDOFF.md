@@ -36,6 +36,10 @@ _Last updated 2026-12-19 by [code] (UI audit pass, PR #27)_
   changes: a really disabled ✓ (drops focus while focused) and the Test button switching composable when the first
   alarm is saved. Now ✓ only looks dim (still enabled, no-op when empty) and Test is one Button in every state:
   monkey green on 34/37 release + debug (50457294483), then the full e2e again.
+  Merged as 609b12e (APK 2,021,760 bytes). Real phones, published APK: Galaxy S24 (Android 14) empty card ->
+  Add alarm -> editor with days + label on screen one -> save -> Android's notification ask -> setup step cards ->
+  test ring 08:14 (heads-up while unlocked, opened from "Mission's not done") -> wrong answer kept 1/3 -> 3 sums ->
+  home; Settings checklist right. Pixel 9 (Android 17): home card and editor right.
   Checked, unchanged: dino poke already labelled; outline (3.9:1 on cards) is not used for text on MaroonLight
   cards (off alarms sit on MaroonDeep, 6.0:1); bottom padding 120dp clears both FAB sizes.
 
