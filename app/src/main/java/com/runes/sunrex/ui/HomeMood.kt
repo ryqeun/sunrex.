@@ -21,7 +21,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
@@ -167,27 +167,17 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onAdd: (
                 Spacer(Modifier.height(4.dp))
             }
             // The brand guide's "prove it" button lives with Sunrex, not in the alarm list. With no alarm yet it is
-            // the second step, so it steps back to a quiet text button.
-            val testContent: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+            // the second step, so it steps back to look like a text button. One Button either way: swapping
+            // composables would drop its focus the moment the first alarm is saved.
+            Button(
+                onClick = onTest,
+                modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = if (empty) Color.Transparent else MaroonLight, contentColor = Cream),
+                contentPadding = PaddingValues(start = if (empty) 8.dp else 16.dp, end = 20.dp)
+            ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.test_alarm_button))
-            }
-            if (empty) {
-                TextButton(
-                    onClick = onTest,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = Cream),
-                    content = testContent
-                )
-            } else {
-                Button(
-                    onClick = onTest,
-                    modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream),
-                    contentPadding = PaddingValues(start = 16.dp, end = 20.dp),
-                    content = testContent
-                )
             }
         }
     }

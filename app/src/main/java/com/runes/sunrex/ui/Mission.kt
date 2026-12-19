@@ -238,11 +238,14 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                                     }
                                 },
                                 modifier = Modifier.weight(1f).heightIn(min = 64.dp),
-                                // ✓ looks (and is read as) unavailable until there is something to check.
-                                enabled = key != "✓" || typed.isNotEmpty(),
                                 shape = MaterialTheme.shapes.medium,
-                                colors = if (key == "✓") {
-                                    ButtonDefaults.buttonColors(disabledContainerColor = MaroonLight, disabledContentColor = Cream.copy(alpha = 0.5f))
+                                // ✓ looks unavailable until there is something to check. Only looks: a real disabled
+                                // button drops focus while focused, and the focus move that follows could still be
+                                // running when the solved screen goes away (monkey crash, e2e run 50455588665).
+                                colors = if (key == "✓" && typed.isEmpty()) {
+                                    ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream.copy(alpha = 0.5f))
+                                } else if (key == "✓") {
+                                    ButtonDefaults.buttonColors()
                                 } else {
                                     ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream)
                                 }
