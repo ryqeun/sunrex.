@@ -1646,7 +1646,8 @@ scenario_oldapk() {
   to_ring_screen
   check "oldapk-db: mission solved" solve_rest
   check "oldapk-db: quiet" wait_for 10 quiet
-  check "oldapk-db: database migrated to v3 (by the ring at the latest)" wait_for 20 db_is 3
+  local want; want=$(grep -oE 'const val VERSION = [0-9]+' app/src/main/java/com/runes/sunrex/data/AppDatabase.kt | grep -oE '[0-9]+$')
+  check "oldapk-db: database migrated to v$want (by the ring at the latest)" wait_for 20 db_is "$want"
   check "oldapk-db: alarm still in the database after the migration" db_has_alarms
   check "oldapk-db: no crash" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
   # Back to this build, clean, for the scenarios after this one.
