@@ -1,1 +1,1 @@
-Test builds for the issue #7 A/B on real phones (BrowserStack). Not a release; delete this branch any time.
+Test build for the issue #7 standby test: Sunrex without the quiet "Next alarm" service, versionCode 246. Steps: docs/VIVO-TEST.md on main. Not a release; delete this branch after the test.
