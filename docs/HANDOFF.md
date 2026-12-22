@@ -20,10 +20,10 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-23 by [code]. Overnight pass: new look, missions, mornings, naps. The owner now wants features: the list is `docs/FEATURES.md`._
+_Last updated 2026-12-23 by [code]. PR #40 is merged (`ad0604f`, versionCode 254, 1,986,685 bytes; full e2e 51185186311 green, one job on its second try). The owner now wants features: the list is `docs/FEATURES.md`._
 
 - **Main:** PRs #28, #31, #32, #33, #34 (small-phone fixes, CI security, store graphics, docs). Every app PR passed the full e2e (API 26/34/37) on its tip; #34: 51071619345, the same files as main `759fd49`.
-- **Release APK:** 2,022,395 bytes, budget 2,031,402: ~9 KB free. English-only library strings, no kotlin-reflect metadata.
+- **Release APK:** 1,986,685 bytes, budget 2,031,402: ~45 KB free. English-only library strings, no kotlin-reflect metadata.
 - **Toolchain:** Compose BOM 2026.12, core-ktx 1.20, Kotlin 2.5, KSP 2.3.16, Gradle 9.9.4, `compileSdk` 37.1, `targetSdk` 37.
 - **Fixed today:** solved sums were lost when a phone killed the app mid-mission (RELIABILITY 78, found by the weekly
   1 GB emulator run). That shard then passed 3 runs in a row (51033871044, 51033874742, 51033878914).
