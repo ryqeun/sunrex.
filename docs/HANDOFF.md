@@ -20,13 +20,15 @@ sessions) can pass work to each other without the owner copying messages back an
 
 _Last updated 2026-12-22 by [code]. Part A of `docs/HANDOFF-opus.md` is done; only the owner's list below is left._
 
-- **Main:** PRs #28, #31, #32, #33 and this docs PR. Every app PR passed the full e2e (API 26/34/37) on its tip.
+- **Main:** PRs #28, #31, #32, #33, then this PR (docs, store graphics, CI security). Every app PR passed the full e2e (API 26/34/37) on its tip.
 - **Release APK:** 2,015,402 bytes, budget 2,031,402: ~16 KB free. English-only library strings, no kotlin-reflect metadata.
 - **Toolchain:** Compose BOM 2026.12, core-ktx 1.20, Kotlin 2.5, KSP 2.3.16, Gradle 9.9.4, `compileSdk` 37.1, `targetSdk` 37.
 - **Fixed today:** solved sums were lost when a phone killed the app mid-mission (RELIABILITY 78, found by the weekly
   1 GB emulator run). That shard then passed 3 runs in a row (51033871044, 51033874742, 51033878914).
 - **New today:** "Type the time instead" in the alarm editor; brand guide brought up to date; Samsung button opens
   "Never auto sleeping apps" (checked on a real S24); Honor's own shortcut.
+- **CI security:** build jobs can't write to the repo and secrets reach only the steps that use them (zizmor: 8 high findings, now 0; it runs in
+  `local-ci.sh ci`). `SECURITY.md` added.
 - **CI:** every job asks Google's Maven Central mirror first (`settings.gradle.kts`), so 429s shouldn't turn it red.
 - **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`. Lint-vital runs here too now, and sizes match CI's.
 - **Real phones that rang:** S24, Pixel 9, OnePlus 13R, S20, Huawei Nova 11 SE, Galaxy M32. Today S24 and OnePlus 13R also rang
@@ -41,7 +43,9 @@ _Last updated 2026-12-22 by [code]. Part A of `docs/HANDOFF-opus.md` is done; on
 2. Standby test, two nights on the Vivo: end of `docs/VIVO-TEST.md` (decides #7; options and a recommendation are on the issue).
 3. VIVO-TEST steps 9 to 11.
 4. The rest of Part B in `docs/HANDOFF-opus.md`: Drive key copy, Play Console account, first upload, testers, maroon hex.
-5. Delete old branches (GitHub in the browser → repo → Branches → bin icon). All can go except the first one:
+5. GitHub switches only you can flip (repo → Settings). **Advanced Security:** turn on Private vulnerability reporting, Dependabot
+   alerts, Secret scanning and Push protection. **Rules → Rulesets → New branch ruleset** for `main`: Restrict deletions and Block force pushes.
+6. Delete old branches (GitHub in the browser → repo → Branches → bin icon). All can go except the first one:
 
 | Branch | Why |
 |---|---|
@@ -50,10 +54,10 @@ _Last updated 2026-12-22 by [code]. Part A of `docs/HANDOFF-opus.md` is done; on
 | `claude/after-ring-list` #14, `claude/ci-secret-scope` #15, `claude/snooze-slot` #16, `claude/e2e-solve-diag` #17, `claude/empty-text-fab` #18, `claude/e2e-open-retry` #19 | Merged |
 | `claude/title-line-height` #12, `claude/store-docs` #13, `fix/zone-queue-missed` #20, `design/dino-home` #21, `perms/lighter-setup` #22, `ci/fast-shots` #23, `design/polish` #24, `ui/editor-insets` #25, `fix/line-after-forcestop` #26, `ui/audit-pass` #27, `docs/handoff-opus` #30 | Merged (squashed) |
 | `deps/compose-2026-12` #31, `fix/progress-after-death` #32, `ui/typed-time` #33, `docs/part-a-done` | Merged today (squashed) |
-| `dependabot/github_actions/actions-0f0a31946f` #5, `actions-3463f906e9` #28, `actions-92883c449b` #1, `dependabot/gradle/gradle-deps-e9b55f42c6` #29 | Merged, or their bumps are on main another way |
+| `dependabot/github_actions/actions-0f0a31946f` #5, `actions-92883c449b` #1, `dependabot/gradle/gradle-deps-e9b55f42c6` #29 | Merged, or their bumps are on main another way |
 | `ccr-d4f62ec0-14psw9` (1 commit) | Action version bumps, long on main |
 | `claude/deps-check` (2 commits) | Dependency bumps, main is newer |
-| `claude/perms` (17 commits) | Its 11 missing alarm unit tests came in with this PR. The rest (its own versions of the `perf`, `dnd` and `faults` e2e scenarios, old notes) was redone on main since |
+| `claude/perms` (17 commits) | Its 12 missing alarm unit tests came in with this PR. Main has its own `perf`, `dnd` and `faults` e2e scenarios since. Two fault cases exist only here: another app holding audio focus, and the database locked at ring time (main covers both with unit tests) |
 
 ## Requests to Claude Code (from chat)
 
@@ -928,7 +932,7 @@ _Open:_
   - The Compose jump cost 224 KB and was paid for by dropping ~90 languages of library strings from an English-only app.
     Side effect found on a real S24: Material now draws button borders with `outlineVariant`, so they vanished; fixed in #32.
   - Local size readings were 33 KB too high because the container's zlib-ng compresses worse; `local-ci.sh` uses the system zlib.
-  - Recovered from `claude/perms`: `SchedulerIntentsTest`, `PermissionEdgesTest`, one sum-text and one sound test.
+  - Recovered from `claude/perms`: `SchedulerIntentsTest`, `PermissionEdgesTest`, one sum-text and one sound test (12 tests).
   - Blocked: branch deletion (403), Android 18 on a real phone, #8 (needs the owner's two values), #7 (his decision).
 
 - 2026-12-17 [code] **Real-phone check on BrowserStack, three text fixes, store docs.**

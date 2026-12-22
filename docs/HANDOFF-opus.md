@@ -203,7 +203,7 @@ older Sunrex notes were filed under `ryqeun/shorts-render`; file new ones under 
 a new Claude could start from `CONTEXT.md` + "Current state" alone.
 
 ### A12. Branch list for the owner
-> ✅ done 2026-12-22. Deleting is refused from cloud sessions (403), so the list with reasons is in "Current state". 11 unit tests recovered from `claude/perms`.
+> ✅ done 2026-12-22. Deleting is refused from cloud sessions (403), so the list with reasons is in "Current state". 12 unit tests recovered from `claude/perms`.
 
 Earlier sessions couldn't delete branches. List every branch except `main`, and for each say: merged (by PR #), or
 holds commits not on main (checked 2026-12-22: `ccr-d4f62ec0-14psw9` 1 ahead, `claude/deps-check` 2 ahead,

@@ -1,7 +1,7 @@
 # Google Play store listing (updated Dec 22 2026)
 
 Text to paste into Play Console → Grow → Store presence → Main store listing. Every line is true for the code on
-`main` as of Dec 17, 2026 (math mission only, no billing, no INTERNET permission). Re-check before pasting if a
+`main` as of Dec 22, 2026 (math mission only, no billing, no INTERNET permission). Re-check before pasting if a
 mission, a paid unlock or a network library has been added since.
 
 ## App name (30 max)

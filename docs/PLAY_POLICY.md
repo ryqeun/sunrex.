@@ -17,7 +17,7 @@ until the user is awake. If the system paused or delayed it, the user would over
 ### `systemExempted` (StandbyService) — **VERIFY before the first upload** (issue #7)
 > **Verify:** Android's documentation allows `systemExempted` for exact-alarm apps to *continue alarms in the
 > background*; an idle "next alarm" notice may not fit that wording. Since A5 a build switch (`STANDBY_SERVICE=off`)
-> builds Sunrex without this service; the emulator A/B result is in HANDOFF, the real-phone A/B is the owner's. Keep
+> builds Sunrex without this service; the emulators, a Galaxy S24 and a OnePlus 13R ring without it (issue #7); the Vivo test is the owner's. Keep
 > or drop this declaration only after that decision; don't paste the text below unchanged until then.
 
 **If the service is kept, paste this:**
