@@ -1,7 +1,7 @@
-# Google Play store listing (updated Dec 22 2026)
+# Google Play store listing (updated Dec 23 2026)
 
 Text to paste into Play Console → Grow → Store presence → Main store listing. Every line is true for the code on
-`main` as of Dec 22, 2026 (math mission only, no billing, no INTERNET permission). Re-check before pasting if a
+`main` as of Dec 23, 2026 (sums, shake, memory and typing missions, no billing, no INTERNET permission). Re-check before pasting if a
 mission, a paid unlock or a network library has been added since.
 
 ## App name (30 max)
@@ -20,13 +20,14 @@ Spare: `Mission alarm clock: solve sums to stop it. No ads, no account, no inter
 Sunrex is an alarm clock with a grudge. When it rings, you don't get a Stop button. You get maths.
 
 SOLVE IT TO STOP IT
-• Three quick sums stand between you and silence.
+• Three quick sums stand between you and silence. Or pick another fight: shake the phone, remember which tiles lit up, type a sentence, or let Sunrex surprise you.
+• Easy, normal or hard, for each alarm.
 • Wrong answer? "Nice try." You get a fresh sum, and your progress stays.
 • The Back button doesn't get you out.
 • Close the screen and Sunrex keeps ringing and calls you back to finish.
 
 STILL UP?
-A few minutes after you solve it, Sunrex checks on you. No answer within a minute and the alarm starts again, sums included.
+A few minutes after you solve it, Sunrex checks on you. No answer within a minute and the alarm starts again, mission included. You can switch this off for any alarm.
 
 SNOOZE, IF YOU MUST
 Snooze is off by default. Turn it on per alarm and each snooze costs you one sum. Stopping for good still takes the full mission.
@@ -42,7 +43,10 @@ BUILT TO ACTUALLY RING
 YOUR ALARMS
 • Repeat on any days, or once. Skip the next ring without turning the alarm off.
 • Three built-in sounds (beeps, siren, rising chimes) or any ringtone on your phone.
-• Volume that rises so it starts kind and ends loud.
+• Volume that rises so it starts kind and ends loud, in ten seconds or a whole minute.
+• Going away? Repeating alarms stay quiet and come back by themselves.
+• Quick naps: ring me in 10, 20, 30 or 60 minutes.
+• Your mornings: how many in a row, your best run, and how fast you get up.
 • Labels, so 6:00 knows it's for the gym.
 
 NO NONSENSE

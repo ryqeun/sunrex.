@@ -1062,7 +1062,7 @@ scenario_perms() {
   open_app
   # The banner counts below read 0 on any screen that isn't the alarm list: be on it first (run 47397407577, API 34:
   # PERMS was the shard's first scenario and every dump came back empty, so "0 banners" passed for the wrong reason)
-  check "PERMS: alarm list on screen" wait_for 30 has_text "Test alarm in 1 minute"
+  check "PERMS: alarm list on screen" wait_for 30 list_up
   check "PERMS: all allowed -> no banner on the main screen" wait_for 10 banners_are 0
   shot "perms-all-allowed"
   check "PERMS: settings opens" tap_desc "Settings"; sleep 2
@@ -1095,7 +1095,7 @@ scenario_perms() {
   if [ "$API" -ge 33 ]; then
     adb shell pm revoke $P android.permission.POST_NOTIFICATIONS; sleep 2 # Android kills the app on a revoke
     adb shell am start -W -n $P/$C.MainActivity >/dev/null
-    check "PERMS: revoked notifications -> no wall, the list opens" wait_for 20 has_text "Test alarm in 1 minute"
+    check "PERMS: revoked notifications -> no wall, the list opens" wait_for 20 list_up
     check "PERMS: ... with exactly the notifications banner" wait_for 10 banners_are 1
     check "PERMS: ... and it is that banner" has_text "needs notifications to ring"
     shot "perms-notifications-banner"
@@ -1106,14 +1106,14 @@ scenario_perms() {
     shot "perms-ask-at-save"
     # shellcheck disable=SC2046 # two words on purpose: x y
     adb shell input tap $(bounds resource-id "com.android.permissioncontroller:id/permission_allow_button" | awk '{print int(($1+$3)/2), int(($2+$4)/2)}') 2>/dev/null
-    check "PERMS: granted -> back on the alarm list" wait_for 20 has_text "Test alarm in 1 minute"
+    check "PERMS: granted -> back on the alarm list" wait_for 20 list_up
     check "PERMS: ... with no banner" wait_for 10 banners_are 0
     check "PERMS: ... and no setup flow (nothing else needed here)" no_text "Skip setup"
     hook CLEAR
   fi
   adb shell dumpsys deviceidle whitelist -$P >/dev/null # the doze scenarios need Sunrex optimised, like a fresh install
   adb shell am force-stop $P; open_app
-  check "PERMS: battery optimised again -> list, no flow (an extra on this phone)" has_text "Test alarm in 1 minute"
+  check "PERMS: battery optimised again -> list, no flow (an extra on this phone)" list_up
 }
 
 instr_ok() { echo "$INSTR_OUT" | grep -q "^OK (" && ! echo "$INSTR_OUT" | grep -q "Process crashed"; }
@@ -1646,7 +1646,8 @@ scenario_oldapk() {
   to_ring_screen
   check "oldapk-db: mission solved" solve_rest
   check "oldapk-db: quiet" wait_for 10 quiet
-  check "oldapk-db: database migrated to v3 (by the ring at the latest)" wait_for 20 db_is 3
+  local want; want=$(grep -oE 'const val VERSION = [0-9]+' app/src/main/java/com/runes/sunrex/data/AppDatabase.kt | grep -oE '[0-9]+$')
+  check "oldapk-db: database migrated to v$want (by the ring at the latest)" wait_for 20 db_is "$want"
   check "oldapk-db: alarm still in the database after the migration" db_has_alarms
   check "oldapk-db: no crash" sh -c "! adb logcat -d -b crash | grep -q 'Process: $P'"
   # Back to this build, clean, for the scenarios after this one.
@@ -1849,7 +1850,7 @@ adb shell settings put system font_scale 1.0; hook CLEAR
 # H24: right-to-left layout renders and works.
 adb shell settings put global debug.force_rtl 1; adb shell am force-stop $P 2>/dev/null; sleep 1
 adb shell am start -W -n $P/$C.MainActivity >/dev/null; wait_for 20 app_ready
-check "RTL: main screen renders" has_text "Test alarm in 1 minute"
+check "RTL: main screen renders" list_up
 shot "rtl-main"
 check "RTL: editor opens" tap_desc "Add alarm"; sleep 2; shot "rtl-editor"
 check "RTL: editor saves" save_alarm

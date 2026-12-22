@@ -57,6 +57,57 @@ abstract class DbV2 : RoomDatabase() {
     abstract fun dao(): AlarmV2Dao
 }
 
+/** The alarms table as version 3 stored it (v2 + snooze and skip). */
+@Entity(tableName = "alarms")
+data class AlarmV3(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val hour: Int,
+    val minute: Int,
+    val days: Int,
+    val label: String,
+    val enabled: Boolean,
+    val sound: String,
+    val snoozeCount: Int,
+    val snoozeMinutes: Int,
+    val skipAt: Long
+)
+
+@Dao interface AlarmV3Dao {
+    @Insert fun insert(a: AlarmV3)
+}
+
+@Database(entities = [AlarmV3::class], version = 3, exportSchema = true)
+abstract class DbV3 : RoomDatabase() {
+    abstract fun dao(): AlarmV3Dao
+}
+
+/** The alarms table as version 4 stored it (v3 + mission). */
+@Entity(tableName = "alarms")
+data class AlarmV4(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val hour: Int,
+    val minute: Int,
+    val days: Int,
+    val label: String,
+    val enabled: Boolean,
+    val sound: String,
+    val snoozeCount: Int,
+    val snoozeMinutes: Int,
+    val skipAt: Long,
+    val mission: String,
+    val level: Int,
+    val stillUp: Boolean
+)
+
+@Dao interface AlarmV4Dao {
+    @Insert fun insert(a: AlarmV4)
+}
+
+@Database(entities = [AlarmV4::class], version = 4, exportSchema = true)
+abstract class DbV4 : RoomDatabase() {
+    abstract fun dao(): AlarmV4Dao
+}
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MigrationTest {
@@ -111,6 +162,24 @@ class MigrationTest {
             assertEquals(5, it.snoozeMinutes)
             assertEquals(0L, it.skipAt)
         }
+    }
+
+    @Test
+    fun v3AlarmsKeepEverythingAndGetTheNormalSums() = runBlocking {
+        val old = Room.databaseBuilder(context, DbV3::class.java, "sunrex.db").allowMainThreadQueries().build()
+        old.dao().insert(AlarmV3(0, 6, 30, 0b0011111, "Gym", true, "builtin:siren", 2, 10, 1_800_000_000_000L))
+        old.close()
+        val a = AppDatabase.get(context).alarmDao().getAll().single()
+        assertEquals(Alarm(a.id, 6, 30, 0b0011111, "Gym", true, "builtin:siren", 2, 10, 1_800_000_000_000L, "math", 1, true), a)
+    }
+
+    @Test
+    fun v4AlarmsKeepTheirMissionVibrateAndAreNotPaused() = runBlocking {
+        val old = Room.databaseBuilder(context, DbV4::class.java, "sunrex.db").allowMainThreadQueries().build()
+        old.dao().insert(AlarmV4(0, 6, 30, 0b0011111, "Gym", true, "builtin:siren", 2, 10, 0, "shake", 2, false))
+        old.close()
+        val a = AppDatabase.get(context).alarmDao().getAll().single()
+        assertEquals(Alarm(a.id, 6, 30, 0b0011111, "Gym", true, "builtin:siren", 2, 10, 0, "shake", 2, false, true, false, 0), a)
     }
 
     /**

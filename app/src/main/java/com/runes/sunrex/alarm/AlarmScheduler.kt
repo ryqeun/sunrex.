@@ -21,7 +21,8 @@ class AlarmScheduler(private val context: Context) {
     fun schedule(alarm: Alarm) {
         if (!alarm.enabled) return cancel(alarm.id)
         MissedCheck.keepDueTime(context, alarm.id) // L1: its armed time came due but hasn't rung yet: not replaced
-        val at = nextRing(alarm.hour, alarm.minute, alarm.days, alarm.skipAt)
+        MissionPick.save(context, alarm)
+        val at = nextRing(alarm)
         scheduleAt(alarm.id, at, alarm.label, alarm.sound, Snooze(alarm.id, alarm.snoozeCount, alarm.snoozeMinutes, 0))
         // Enough to compute the next ring without the database (before first unlock).
         prefs.edit().putInt("$DAYS${alarm.id}", alarm.days).putInt("$HM${alarm.id}", alarm.hour * 60 + alarm.minute).apply()
@@ -366,6 +367,19 @@ class AlarmScheduler(private val context: Context) {
             if (days == 0 || t != skipAt) return t
             return nextTrigger(hour, minute, days, java.time.Instant.ofEpochMilli(t).atZone(now.zone))
         }
+
+        /**
+         * When [a] rings next. A holiday counts for repeating alarms only, and never longer than [Holiday.MAX_DAYS]: a
+         * damaged value or a clock set back years must not keep an alarm quiet for good.
+         */
+        fun nextRing(a: Alarm, now: ZonedDateTime = WallClock.zoned()): Long {
+            val from = if (a.repeats && Holiday.isOn(a.pauseUntil, now.toInstant().toEpochMilli())) {
+                java.time.Instant.ofEpochMilli(a.pauseUntil - 1).atZone(now.zone) // an alarm at the very end still rings
+            } else {
+                now
+            }
+            return nextRing(a.hour, a.minute, a.days, a.skipAt, from)
+        }
         const val WAKE_ID = -2L // the re-ring after a missed wake check
         private const val WAKE_CHECK_CODE = -1000
         const val WAKE_CHECK_DELAY_MS = 3 * 60_000L
@@ -387,6 +401,11 @@ class AlarmScheduler(private val context: Context) {
         private const val DISABLE = "disable_"
         private const val KILLED = "killed"
         private const val KILLED_AT = "killed_at"
+
+        /** When the next snoozed ring comes back, or 0. For the home screen only. */
+        fun pendingSnooze(c: Context, now: Long = WallClock.now()): Long = DeviceStorage.prefs(c, PREFS).all
+            .filterKeys { k -> k.startsWith(AT) && (k.removePrefix(AT).toLongOrNull() ?: 0) < SNOOZE_ID_BASE }
+            .values.filterIsInstance<Long>().filter { it > now }.minOrNull() ?: 0
 
         fun pendingTest(c: Context) = DeviceStorage.prefs(c, PREFS).getLong(TEST_AT, 0)
         const val BACKUP_DELAY_MS = 60_000L

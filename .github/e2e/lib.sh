@@ -63,7 +63,9 @@ save_alarm() {
 has_text() { ui | grep -q "$1"; }
 no_text() { ! has_text "$1"; }
 # The alarm list is on screen and not empty. A bare no_text passed with the launcher in front (run 50116591071).
-list_has_alarm() { local u; u=$(ui); grep -q "Test alarm in 1 minute" <<<"$u" && ! grep -q "Bold of you to trust your body clock" <<<"$u"; }
+# The gear is on the alarm list and nowhere else. (The test button sits under the last alarm since 2026-12-23: a long list hides it.)
+list_up() { ui | grep -q 'content-desc="Settings"'; }
+list_has_alarm() { local u; u=$(ui); grep -q 'content-desc="Settings"' <<<"$u" && ! grep -q "Bold of you" <<<"$u"; }
 wait_for() { local t=$1; shift; while [ "$t" -gt 0 ]; do "$@" && return 0; sleep 2; t=$((t - 2)); done; return 1; }
 # Ringing = RingService is *started* (its record says started=true, or startRequested=true in a full dump). Android also keeps a record for a service
 # another app only tried to start (refused: not exported), so the name alone is not enough: CORE-36's second app made
@@ -100,7 +102,7 @@ sys_dialog() {
   echo "$f" | grep -qiE 'Not Responding|Application Error' || return 1
   log "  system dialog dismissed: $f"; adb shell input keyevent KEYCODE_BACK; sleep 2
 }
-app_ready() { sys_dialog; ui | grep -qE 'Skip setup|Test alarm in 1 minute'; }
+app_ready() { sys_dialog; ui | grep -qE 'Skip setup|content-desc="Settings"'; }
 open_app() {
   adb shell am start -W -n $P/$C.MainActivity >/dev/null
   if ! wait_for 20 app_ready; then

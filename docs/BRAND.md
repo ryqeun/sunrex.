@@ -202,8 +202,8 @@ Keep this exact banner art, colors and text, but scale the whole group (the SUNR
 
 ## Art in the app (D6, Dec 18, 2026)
 
-`docs/brand/tools/cut_all.py` cuts 16 moods from the official sheets into `app/src/main/res/drawable-xxhdpi/sunrex_*.webp`
-(white turned transparent, 360 px tall, 64 colours, lossless WebP, about 10-15 KB each, so the APK stays in budget).
+`docs/brand/tools/recut.py` cuts 14 moods from the official sheets into `app/src/main/res/drawable-xxhdpi/sunrex_*.webp`
+(flat colours, line traced at 4x so no white fringe is left, 420 px, about 19 KB each).
 Re-run it after a sheet changes; never draw a new pose by hand. Where each mood shows (`ui/Mood.kt`):
 
 | Mood | Sheet | Where |
@@ -218,18 +218,20 @@ Re-run it after a sheet changes; never draw a new pose by hand. Where each mood 
 | mug | Poses (05b) | Wake check |
 | phone sit | Poses (05b) | First run |
 | betrayed | Expressions B | Missed-alarm notice |
-| confused, really, run | Expressions A / Poses | Spare, for missions |
+| really | Expressions A | Ring screen, wrong answer |
 
-## The look of the app (Dec 22, 2026)
+## The look of the app (Dec 23, 2026)
 
-The app is drawn the way Sunrex is drawn. Everything comes from him:
+Sunrex is the only loud thing on the screen. Everything around him is flat and quiet:
 
-- **Marker edge** (`InkShape`, `Marker` in `ui/InkShape.kt`): cards, mission keys and the one big gold button per screen are cut by
-  hand and outlined in his brown `#3A1A12`. No two neighbours are the same cut. Small and quiet things (chips, "Allow", outlined
-  buttons, Settings cards) stay plain, or it gets noisy.
-- **He is the sunrise** (`Modifier.sunrays`): flat rays behind him on home, on the ring screen and on "Still up?". Nowhere else.
-- **Loud type:** Archivo Black (OFL, same as the store graphics) for times, sums, keys and headings. Everything you read as a
-  sentence stays in the phone's own font. The file is cut to English letters; after changing it, keep the size budget.
+- **Night and maroon:** background `Night` #36101A, sun rays `Ray` #441624, cards `Maroon`, keys `MaroonLight`, quiet text `Soft`.
+  Gold is for the one thing to tap. `ThemeContrastTest` checks that every pair can be read.
+- **Clean shapes:** 24 dp corners, pill buttons, no outlines, no shadows, never a box inside a box. (The hand-cut "marker" cards
+  of Dec 22 looked cheap on a phone and are gone.)
+- **He stands on things:** on the first card, on the ring panel. He never floats in a corner.
+- **He is the sunrise** (`Modifier.sunrays` in `ui/Look.kt`): flat rays behind him on home, the ring screen and "Still up?".
+- **One line first, depth behind a tap** (`Fold`): each fold shows its current choice, and opens by itself only when something is wrong.
+- **Loud type:** Archivo Black (OFL) for times, sums, keys and headings. Sentences stay in the phone's own font.
 - Headings are sentence case. No all-caps labels.
-- **Motion only answers a tap:** a wrong answer shakes the box, a poke makes him giggle. The gentle bob is the only thing that moves by
-  itself, and "Remove animations" stops all of it.
+- **Motion answers you:** a wrong answer shakes, a right one pops, a new mood makes him jump. Only his breathing moves by itself, and
+  "Remove animations" stops all of it.

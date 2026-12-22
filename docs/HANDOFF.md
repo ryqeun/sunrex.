@@ -20,7 +20,7 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-_Last updated 2026-12-22 by [code]. Part A of `docs/HANDOFF-opus.md` is done; only the owner's list below is left._
+_Last updated 2026-12-23 by [code]. Overnight pass: new look, missions, mornings, naps. The owner now wants features: the list is `docs/FEATURES.md`._
 
 - **Main:** PRs #28, #31, #32, #33, #34 (small-phone fixes, CI security, store graphics, docs). Every app PR passed the full e2e (API 26/34/37) on its tip; #34: 51071619345, the same files as main `759fd49`.
 - **Release APK:** 2,022,395 bytes, budget 2,031,402: ~9 KB free. English-only library strings, no kotlin-reflect metadata.
@@ -31,7 +31,10 @@ _Last updated 2026-12-22 by [code]. Part A of `docs/HANDOFF-opus.md` is done; on
   RELIABILITY 79); an impossible time from a damaged restore no longer crashes the app or stops the other alarms (80).
 - **Release rehearsal (A13), 2026-12-22, main `759fd49`:** Android build #246 (51079197648) green and "latest" refreshed; Play bundle
   #35 (51079197669) green and `sunrex-play.aab` refreshed on "play-bundle" (versionCode 35); safety (51079197611) green.
-- **The marker look (`ui/marker-look`):** hand-cut cards and keys, sun rays, Archivo Black. Rules in `docs/BRAND.md`, "The look of the app".
+- **The look (Dec 23):** flat night and maroon, clean shapes, Sunrex standing on things, folds. The Dec 22 marker look is gone. Rules in `docs/BRAND.md`.
+- **New (Dec 23):** shake and memory missions, difficulty, sums as a way out, naps, undo delete, duplicate, snooze status, "Your mornings",
+  "Still up?" per alarm, voice and icon shortcuts. Second batch: typing, "Surprise me", practice, "Going away?", quiet start, vibration switch,
+  milestones. Database is version 5. Not yet seen on a real phone.
 - **New today:** "Type the time instead" in the alarm editor; brand guide brought up to date; Samsung button opens
   "Never auto sleeping apps" (checked on a real S24); Honor's own shortcut.
 - **Small phones (#34):** on a 569dp tall phone the last keypad row was off screen while ringing; now every key shows. Warnings no

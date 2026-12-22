@@ -194,6 +194,51 @@ class RingServiceEffectsTest {
     }
 
     @Test
+    fun aSoundThatDiesMidRingStartsAgain() {
+        val c = start(ring(70, 7_000_000L))
+        val first = player(c.get())!!
+        idle(11_000)
+        assertTrue("left alone while it plays", first === player(c.get()))
+        first.stop() // what a crash of Android's media service leaves behind
+        idle(10_500)
+        assertEquals(ShadowMediaPlayer.State.STARTED, shadowOf(player(c.get())!!).state)
+        assertTrue(first !== player(c.get()))
+        eventually("logged") { count("the sound stopped by itself") == 1 }
+        c.destroy()
+    }
+
+    private fun options(id: Long, vibrate: Boolean = true, gentle: Boolean = false) =
+        MissionPick.save(ApplicationProvider.getApplicationContext(), com.runes.sunrex.data.Alarm(id, 7, 0, vibrate = vibrate, gentle = gentle))
+
+    @Test
+    fun aQuietStartTakesAMinuteAndASoundThatComesBackIsLoud() {
+        options(71, gentle = true)
+        ShadowMediaPlayer.setMediaInfoProvider { _: DataSource -> ShadowMediaPlayer.MediaInfo(600_000, 0) } // a short loop floods the queue
+        val c = start(ring(71, 7_100_000L))
+        assertEquals(0.1f, c.get().volume, 0.001f)
+        idle(10_500)
+        assertTrue("${c.get().volume}", c.get().volume < 0.4f)
+        idle(51_000)
+        assertEquals(1f, c.get().volume, 0.001f)
+        player(c.get())!!.stop()
+        idle(10_500)
+        assertTrue("${c.get().volume}", c.get().volume >= 0.5f)
+        c.destroy()
+    }
+
+    @Test
+    fun vibrationCanBeOffButNeverWhenTheSoundCantBeHeard() {
+        options(72, vibrate = false)
+        val c = start(ring(72, 7_200_000L))
+        assertTrue(!shadowOf(vibrator).isVibrating)
+        c.destroy()
+        ShadowMediaPlayer.setMediaInfoProvider { _: DataSource -> ShadowMediaPlayer.MediaInfo(0, 0) }
+        val d = start(ring(72, 7_300_000L))
+        assertTrue(shadowOf(vibrator).isVibrating)
+        d.destroy()
+    }
+
+    @Test
     fun noPlayableSoundBeepsEverySecond() {
         ShadowMediaPlayer.setMediaInfoProvider { _: DataSource -> ShadowMediaPlayer.MediaInfo(0, 0) }
         val c = start(ring(104, 60_000))

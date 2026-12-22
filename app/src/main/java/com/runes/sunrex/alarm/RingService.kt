@@ -163,6 +163,7 @@ class RingService : Service() {
         cycleStart = LongRing.origin(WallClock.now(), countFrom, restarted)
         cycleStartElapsed = android.os.SystemClock.elapsedRealtime() - (WallClock.now() - cycleStart)
         paused = false
+        gentleDone = restarted
         if (!restarted) RingStats.rang(this, id, at, WallClock.now() - at)
         RingTrace.note(if (restarted) RingTrace.Kind.RESUMED else RingTrace.Kind.RANG, id, at, Snooze.from(intent))
         RingLog.markStarted(this, id, at)
@@ -266,7 +267,7 @@ class RingService : Service() {
                 mp.setDataSource(this, android.net.Uri.parse(id))
             }
             mp.isLooping = true
-            mp.setVolume(RAMP_START, RAMP_START)
+            rampStart.let { mp.setVolume(it, it) }
             mp.prepare()
             // A file with no audio "plays" silently: treat it as a failure.
             check(mp.duration > 0) { "no audio in $id" }
@@ -341,7 +342,10 @@ class RingService : Service() {
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        startVibration(attrs) // first: whatever the sound does, the phone already shakes
+        val pick = MissionPick.forRing(this, RingState.alarmId, RingState.snooze)
+        startVibration(attrs, pick.vibrate) // first: whatever the sound does, the phone already shakes
+        quietStart = pick.gentle && !gentleDone
+        gentleDone = true // a sound that comes back later (watchdog, long ring) is loud
         requestFocus(attrs)
         // Chosen sound first; anything that fails (gone, unreadable, storage locked) falls back to built-in beeps.
         val plan = Sounds.plan(sound, DeviceStorage.isUnlocked(this))
@@ -369,6 +373,8 @@ class RingService : Service() {
             this,
             (if (player != null) "sound playing: $playing" else "sound FAILED, using beeps") + ", alarm volume $vol, ${took}ms after service start"
         )
+        // Vibration is off for this alarm, but the sound can't be heard: shaking is all that is left.
+        startVibration(attrs, !pick.vibrate && RingConditions.unheard(this, player))
         if (player == null) {
             // No usable ringtone on this phone: fall back to a built-in beep.
             tone = try {
@@ -380,7 +386,7 @@ class RingService : Service() {
         } else {
             quietForCall = false
             rampStep = 0
-            setVolume(RAMP_START)
+            setVolume(rampStart)
             handler.postDelayed(ramp, RAMP_INTERVAL_MS)
         }
         RingConditions.logOutputs(this, audio)
@@ -388,7 +394,8 @@ class RingService : Service() {
         callWatch.run() // a call already going on makes it quiet at once
     }
 
-    private fun startVibration(attrs: AudioAttributes) {
+    private fun startVibration(attrs: AudioAttributes, wanted: Boolean) {
+        if (!wanted) return
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSystemService(VibratorManager::class.java).defaultVibrator
         } else {
@@ -422,6 +429,7 @@ class RingService : Service() {
             ringIntent?.let { RingGuard.arm(this@RingService, it) } // still alive: push the guard back
             VolumeGuard.hold(this@RingService, ringVolume) // H1: backup to the volume broadcast
             if (!cycle()) return
+            keepSounding()
             if (RingState.dismissing) {
                 // Mission just solved: nothing to bring back, but keep watching (a queued alarm rings next).
             } else if (RingState.screenVisible) {
@@ -435,6 +443,15 @@ class RingService : Service() {
                 bringBack(if (gone % 60 < WATCHDOG_MS / 1000) "ring screen gone for ${gone}s" else null)
             }
             handler.postDelayed(this, WATCHDOG_MS)
+        }
+
+        /** Android's media service can die under a playing sound (or a phone's own sound app stop it): start it again. */
+        private fun keepSounding() {
+            val p = player ?: return // beeping, or no sound at all: nothing that can stop by itself
+            if (paused || RingState.dismissing || runCatching { p.isPlaying }.getOrDefault(false)) return
+            EventLog.add(this@RingService, "the sound stopped by itself: starting it again")
+            stopSound()
+            startSound()
         }
 
         /** O1: pause / re-ring / end an unsolved ring. False = the ring was ended. */
@@ -583,8 +600,9 @@ class RingService : Service() {
         override fun run() {
             if (quietForCall) return // the call watch restarts the ramp when the call ends
             rampStep++
-            setVolume((RAMP_START + (1f - RAMP_START) * rampStep / RAMP_STEPS).coerceAtMost(1f))
-            if (rampStep < RAMP_STEPS) handler.postDelayed(this, RAMP_INTERVAL_MS)
+            val steps = if (quietStart) GENTLE_STEPS else RAMP_STEPS
+            setVolume((rampStart + (1f - rampStart) * rampStep / steps).coerceAtMost(1f))
+            if (rampStep < steps) handler.postDelayed(this, RAMP_INTERVAL_MS)
         }
     }
 
@@ -592,6 +610,11 @@ class RingService : Service() {
     internal var volume = RAMP_START
         private set
     private var quietForCall = false
+
+    /** "Start quietly" for the ring going on; used once per ring. */
+    private var quietStart = false
+    private var gentleDone = false
+    private val rampStart get() = if (quietStart) GENTLE_START else RAMP_START
 
     private fun setVolume(v: Float) {
         volume = v
@@ -621,6 +644,7 @@ class RingService : Service() {
             EventLog.add(this@RingService, "in a call: alarm plays quietly with vibration until the call ends")
         } else if (!call && quietForCall) {
             quietForCall = false
+            quietStart = false
             rampStep = 0
             setVolume(RAMP_START)
             handler.postDelayed(ramp, RAMP_INTERVAL_MS)
@@ -711,6 +735,8 @@ class RingService : Service() {
         private const val WATCHDOG_MS = 10_000L
         private const val RAMP_START = 0.5f
         private const val RAMP_STEPS = 10
+        private const val GENTLE_START = 0.1f
+        private const val GENTLE_STEPS = 60 // one minute
         private const val RAMP_INTERVAL_MS = 1000L // half volume at once, full after ~10 s
 
         fun stop(context: Context) {

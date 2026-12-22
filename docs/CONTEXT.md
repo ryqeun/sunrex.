@@ -27,7 +27,7 @@ Latest status and open requests: the "Current state" section of `docs/HANDOFF.md
 ## What the app does today
 
 - Alarms with time (dial or typed), repeat days, label, sound (3 built in or a phone ringtone), snooze per alarm, skip next.
-- Rings over the lock screen with a rising volume until three sums are solved. Back doesn't leave the mission. "Still up?"
+- Rings over the lock screen with a rising volume until the mission is done (sums, shake, memory, typing or a surprise; easy, normal or hard). Back doesn't leave the mission. "Still up?"
   checks a few minutes later and rings again without an answer.
 - Survives reboot, time and zone changes, app updates, the app being killed mid-ring (solved sums included), a full disk
   and a broken database. Every case is a row in `RELIABILITY.md` with its test.

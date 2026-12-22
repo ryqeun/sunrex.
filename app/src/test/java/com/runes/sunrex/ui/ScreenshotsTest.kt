@@ -14,7 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
+import com.runes.sunrex.alarm.MissionPick
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
 import java.io.File
@@ -182,15 +184,39 @@ class ScreenshotsTest {
             }
         }) { AlarmListScreen(AlarmViewModel(app), onOpenSettings = {}) }
         shoot(size, "editor") { AlarmEditor(samples[1], onDismiss = {}, onSave = {}, onDelete = {}) }
+        shoot(size, "editor-mission", settle = {
+            pump()
+            compose.onNodeWithText(
+                app.getString(com.runes.sunrex.R.string.mission)
+            ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            compose.onNode(androidx.compose.ui.test.hasScrollAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) {
+                it(0f, 1500f)
+            }
+        }) { AlarmEditor(samples[1], onDismiss = {}, onSave = {}, onDelete = {}) }
         shoot(size, "editor-new") { AlarmEditor(Alarm(hour = 7, minute = 0), onDismiss = {}, onSave = {}, onDelete = null) }
         shoot(size, "editor-typed", settle = {
             pump()
             compose.onNodeWithText(app.getString(com.runes.sunrex.R.string.time_type)).performClick()
         }) { AlarmEditor(Alarm(hour = 7, minute = 0), onDismiss = {}, onSave = {}, onDelete = null) }
         shoot(size, "settings") { SettingsScreen(onBack = {}) }
+        shoot(size, "settings-away", settle = {
+            pump()
+            compose.onNodeWithText(
+                app.getString(com.runes.sunrex.R.string.holiday_title)
+            ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            compose.onNode(androidx.compose.ui.test.hasScrollAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) {
+                it(0f, 600f)
+            }
+        }) { SettingsScreen(onBack = {}, samples.map { it.copy(pauseUntil = com.runes.sunrex.alarm.Holiday.until(7)) }) }
         shoot(size, "firstrun") { FirstRun(onTest = {}, onFinish = {}) }
-        shoot(size, "ring") {
-            Mission("Gym", com.runes.sunrex.alarm.Snooze(alarmId = 1, max = 2, minutes = 5, used = 0), ringKey = "shot", onSnooze = {}, onSolved = {})
+        MissionPick.Kind.entries.forEach { k ->
+            shoot(size, if (k == MissionPick.Kind.MATH) "ring" else "ring-${k.key}") {
+                Mission("Gym", com.runes.sunrex.alarm.Snooze(1, max = 2, minutes = 5, used = 0), "shot", MissionPick(k), onSnooze = {}, onSolved = {})
+            }
         }
+        // a few weeks of mornings
+        val now = System.currentTimeMillis()
+        (30 downTo 0).filter { it % 7 != 3 || it < 5 }.forEach { Wins.record(app, now - it * 86_400_000L, 40_000L + it * 900) }
+        shoot(size, "mornings") { MorningsScreen(onBack = {}) }
     }
 }

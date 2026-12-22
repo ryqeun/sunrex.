@@ -96,27 +96,24 @@ fun SetupGuide(doneLabel: String = stringResource(R.string.guide_done_rang), onD
             it[PermissionState.Item.MAKER_LOCK] == PermissionState.Status.MISSING ||
             it[PermissionState.Item.MAKER_POPUPS] == PermissionState.Status.MISSING
     }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.guide_title, brandName()), Modifier.semantics { heading() }, fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.guide_body), style = MaterialTheme.typography.bodyMedium)
-            // One step per card, its shortcut right under it: no remembering step 3 while you're in Android's settings.
-            steps.forEachIndexed { i, step ->
-                StepCard(i + 1, stringResource(step.text)) {
-                    if (blocked && step.screen) {
-                        Text(stringResource(R.string.guide_blocked_here), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                    }
-                    if (step.open != null) {
-                        OutlinedButton(onClick = {
-                            step.open.invoke(context)
-                        }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(step.action ?: R.string.open)) }
-                    }
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Text(stringResource(R.string.guide_body), style = MaterialTheme.typography.bodyMedium, color = Soft)
+        // One step at a time, its shortcut right under it: no remembering step 3 while you're in Android's settings.
+        steps.forEachIndexed { i, step ->
+            StepCard(i + 1, stringResource(step.text)) {
+                if (blocked && step.screen) {
+                    Text(stringResource(R.string.guide_blocked_here), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+                if (step.open != null) {
+                    OutlinedButton(onClick = {
+                        step.open.invoke(context)
+                    }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(step.action ?: R.string.open)) }
                 }
             }
-            // The last step is the proof, and "done" is the user's word after a real ring: nothing here ticks itself.
-            StepCard(steps.size + 1, stringResource(R.string.guide_test_step)) {
-                Button(onClick = onDone, Modifier.heightIn(min = 48.dp)) { Text(doneLabel) }
-            }
+        }
+        // The last step is the proof, and "done" is the user's word after a real ring: nothing here ticks itself.
+        StepCard(steps.size + 1, stringResource(R.string.guide_test_step)) {
+            Button(onClick = onDone, Modifier.heightIn(min = 48.dp)) { Text(doneLabel) }
         }
     }
 }
@@ -124,21 +121,19 @@ fun SetupGuide(doneLabel: String = stringResource(R.string.guide_done_rang), onD
 /** A numbered step: the number in a gold disc, the instruction, then whatever acts on it. */
 @Composable
 private fun StepCard(n: Int, text: String, actions: @Composable () -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = MaroonDeep) {
-        Row(Modifier.padding(12.dp)) {
-            Box(
-                Modifier.sizeIn(minWidth = 28.dp, minHeight = 28.dp).background(Gold, CircleShape).clearAndSetSemantics {
-                },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("$n", color = MaroonDeep, fontWeight = FontWeight.Black)
-            }
-            Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // TalkBack hears "Step 2: ..." since the disc itself is silent.
-                val said = stepSaid(n, text)
-                Text(text, Modifier.semantics { contentDescription = said })
-                actions()
-            }
+    Row(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier.sizeIn(minWidth = 28.dp, minHeight = 28.dp).background(Gold, CircleShape).clearAndSetSemantics {
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("$n", color = MaroonDeep, fontWeight = FontWeight.Black)
+        }
+        Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // TalkBack hears "Step 2: ..." since the disc itself is silent.
+            val said = stepSaid(n, text)
+            Text(text, Modifier.semantics { contentDescription = said })
+            actions()
         }
     }
 }
