@@ -31,7 +31,7 @@ on:
     paths-ignore: ["docs/**", "**.md"] # Z1
 
 permissions:
-  contents: write # CORE-26: the "play-bundle" release with the AAB for the first upload by hand
+  contents: read # only `attach` may write: the bundle job runs Gradle next to the upload key
   actions: read # I2: find the last uploaded commit for the release notes
 
 jobs:
@@ -67,6 +67,8 @@ jobs:
     if: github.event_name == 'push' || inputs.action == 'bundle'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      code: ${{ steps.v.outputs.code }} # empty: nothing was built
     # Each secret is given only to the steps that use it, never to the whole job (third-party code runs here too).
     steps:
       - id: s
@@ -81,7 +83,7 @@ jobs:
           else echo "::notice::No PLAY_SA_JSON: no Play upload or validation."; echo "play=0" >> "$GITHUB_OUTPUT"; fi
       - if: steps.s.outputs.ok == '1'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 0 } # commit subjects for the tester notes
+        with: { persist-credentials: false, fetch-depth: 0 } # commit subjects for the tester notes
       - if: steps.s.outputs.ok == '1'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
@@ -121,14 +123,6 @@ jobs:
             sunrex-play.aab
             sunrex-play-mapping.txt
           retention-days: 30
-      - if: steps.s.outputs.ok == '1' && github.ref == 'refs/heads/main'
-        name: Attach the AAB to the "play-bundle" release (for the one upload by hand in Play Console)
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          gh release delete play-bundle --yes --cleanup-tag || true
-          gh release create play-bundle sunrex-play.aab sunrex-play-mapping.txt --target "$GITHUB_SHA" --prerelease \
-            --title "Sunrex Play bundle (versionCode ${{ steps.v.outputs.code }})" \
-            --notes "Built from $GITHUB_SHA, signed with the upload key. First time only: upload sunrex-play.aab in Play Console (Internal testing, Create new release). After that CI uploads by itself."
       - if: steps.s.outputs.play == '1'
         name: Release notes (docs/RELEASE_NOTES.txt, else commit subjects since the last upload)
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -149,6 +143,25 @@ jobs:
           flag=(); [ "$VALIDATE" = true ] && flag=(--validate-only)
           python3 .github/play_upload.py internal sunrex-play.aab notes.txt "${flag[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # CORE-26: the only job that may write to the repo; it has no signing key and runs no build code.
+  attach:
+    needs: bundle
+    if: needs.bundle.outputs.code != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: sunrex-play-aab }
+      - name: Attach the AAB to the "play-bundle" release (for the one upload by hand in Play Console)
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", CODE: "${{ needs.bundle.outputs.code }}" }
+        run: |
+          gh release delete play-bundle --yes --cleanup-tag || true
+          gh release create play-bundle sunrex-play.aab sunrex-play-mapping.txt --target "$GITHUB_SHA" --prerelease \
+            --title "Sunrex Play bundle (versionCode $CODE)" \
+            --notes "Built from $GITHUB_SHA, signed with the upload key. First time only: upload sunrex-play.aab in Play Console (Internal testing, Create new release). After that CI uploads by itself."
+
   promote:
     if: github.event_name == 'workflow_dispatch' && inputs.action == 'promote'
     runs-on: ubuntu-latest
@@ -163,6 +176,7 @@ jobs:
           else echo "::notice::No PLAY_SA_JSON secret yet: promote skipped."; echo "ok=0" >> "$GITHUB_OUTPUT"; fi
       - if: steps.s.outputs.ok == '1'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - if: steps.s.outputs.ok == '1'
         name: Python packages (exact versions and checksums, no secrets in this step)
         run: pip install --quiet --require-hashes "--only-binary=:all:" -r .github/requirements-play.txt

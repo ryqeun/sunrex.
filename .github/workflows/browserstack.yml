@@ -30,8 +30,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
-      BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
       DEVICES: ${{ inputs.devices }}
       TESTS: ${{ inputs.tests }}
       APP: app/build/outputs/apk/debug/app-debug.apk
@@ -39,11 +37,13 @@ jobs:
     steps:
       - id: s
         name: Secrets present?
+        env: { BROWSERSTACK_USERNAME: "${{ secrets.BROWSERSTACK_USERNAME }}", BROWSERSTACK_ACCESS_KEY: "${{ secrets.BROWSERSTACK_ACCESS_KEY }}" }
         run: |
           if [ -n "$BROWSERSTACK_USERNAME" ] && [ -n "$BROWSERSTACK_ACCESS_KEY" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
           else echo "::notice::BROWSERSTACK_USERNAME / BROWSERSTACK_ACCESS_KEY not set: nothing run."; echo "ok=0" >> "$GITHUB_OUTPUT"; fi
       - if: steps.s.outputs.ok == '1'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - if: steps.s.outputs.ok == '1'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
@@ -53,13 +53,17 @@ jobs:
         run: ./gradlew assembleDebug assembleDebugAndroidTest
       - if: steps.s.outputs.ok == '1' && inputs.espresso
         name: Espresso on real phones
+        env: { BROWSERSTACK_USERNAME: "${{ secrets.BROWSERSTACK_USERNAME }}", BROWSERSTACK_ACCESS_KEY: "${{ secrets.BROWSERSTACK_ACCESS_KEY }}" }
         run: python3 .github/browserstack/espresso.py
       - if: steps.s.outputs.ok == '1' && inputs.appium && (success() || failure())
+        name: Appium client (no secrets in this step)
+        run: pip install --quiet "--only-binary=:all:" Appium-Python-Client==5.3.1 # 4.5.1 is sdist-only and fails to build (CORE-25)
+      - if: steps.s.outputs.ok == '1' && inputs.appium && (success() || failure())
         name: Force-stop mid-ring (Appium)
+        env: { BROWSERSTACK_USERNAME: "${{ secrets.BROWSERSTACK_USERNAME }}", BROWSERSTACK_ACCESS_KEY: "${{ secrets.BROWSERSTACK_ACCESS_KEY }}" }
         run: |
           # A limit hit in the Espresso step (exit 3) leaves a marker file: start nothing more.
           if [ -f browserstack-limit-hit ]; then echo "BROWSERSTACK LIMIT HIT earlier: force-stop not started"; exit 1; fi
-          pip install --quiet --only-binary=:all: Appium-Python-Client==5.3.1 # 4.5.1 is sdist-only and fails to build (CORE-25)
           python3 .github/browserstack/espresso.py --appium-prep | grep -E '^(DEVICE|APP_URL)=' > prep.env
           set -a; . ./prep.env; set +a
           python3 .github/browserstack/forcestop.py
