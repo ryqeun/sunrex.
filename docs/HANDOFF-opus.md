@@ -107,9 +107,13 @@ squash message and skips main's CI); docs-only pushes already skip the Android b
 Do these in order. Each has an **Done when** line; don't tick an item until it's true.
 
 ### A1. Merge Dependabot #28
+> ✅ done 2026-12-22, PR #28. Main CI green.
+
 Re-check its checks; if green, squash-merge. **Done when:** merged and main's next CI is green.
 
 ### A2. Take Dependabot #29 (compileSdk 37.1)
+> ✅ done 2026-12-22, PR #31; #29 closed. Every bump taken. Full e2e 51031878834 green. APK 2,020,534 bytes there: the 224 KB growth was won back from unused library languages and metadata.
+
 On your own branch: move to `compileSdk` 37.1 (AGP's minor API level; local CI's `gradle/local-sdk.gradle` sets
 `compileSdkMinor = 0` for local runs, so update it and the `sdkmanager` platform in `local-ci.sh setup` together),
 keep `targetSdk` 37 unless a change is required. Then apply #29's bumps. Watch the APK budget closely: a two-year
@@ -118,6 +122,8 @@ BOM where it fits, and explain on #29 (then close it). **Done when:** build, uni
 green on the merged commit; #29 merged or closed with a clear comment.
 
 ### A3. The low-RAM e2e failure ("progress kept after process death", API 28, 1024 MB)
+> ✅ done 2026-12-22, PR #32. Real app bug, not infra: RELIABILITY 78 with a regression test. Shard green 3 times in a row (51033871044, 51033874742, 51033878914).
+
 Cheap phones are exactly who Sunrex is for, so treat this as a possible real bug first. Read the run's log, find the
 `flow two` step, and re-run that shard (API 28, release, `ram` 1024M, scenarios `flow two`) a few times on main.
 If it reproduces, find the cause (mission progress must survive a process death), fix it with a regression test and a
@@ -125,11 +131,15 @@ If it reproduces, find the cause (mission progress must survive a process death)
 evidence. **Done when:** cause known and written down, and the shard passes 3 runs in a row.
 
 ### A4. Stop Maven 429s turning main red
+> ✅ done 2026-12-22, PR #32. Google's mirror first in `settings.gradle.kts`, for Robolectric and for the lint jars. FLAKES infra row added.
+
 The lifecycle shards resolve straight from Maven Central. Use the same Google mirror the local CI uses (or the
 existing warm-up with retries) for every job that resolves dependencies. **Done when:** the CI change is merged,
 `.github/local-ci.sh ci` passes, and a FLAKES infra row points to the fix.
 
 ### A5. Close what's provably done in issues
+> ✅ done 2026-12-22. #9 closed, #10 updated. #8 stays open for A6.
+
 - #9: post a short summary (fix `a6af324`, e2e `queue` green on 26/34/37, lifecycle property test, RELIABILITY 76)
   and close it.
 - #10: update with current API 38 results; keep it open until a real Android 18 phone is tested.
@@ -137,6 +147,8 @@ existing warm-up with retries) for every job that resolves dependencies. **Done 
 **Done when:** #9 closed, #10 updated.
 
 ### A6. Make the owner's two missing values a 5-minute job
+> ✅ page and steps done 2026-12-22 (`docs/privacy/index.html`, `RELEASE_CHECKLIST.md` section 2). The steps use a small separate public repo: free Pages stops if this repo goes private. ⏳ The constants and #8 wait for the owner's URL and email.
+
 - Prepare a ready-to-host privacy page from `docs/PRIVACY.md` (e.g. `docs/privacy/index.html`, plain HTML, no
   scripts, no trackers) with a clear `SUPPORT_EMAIL_HERE` marker, and write in `docs/RELEASE_CHECKLIST.md` the exact
   steps he'd take on his phone to host it (GitHub Pages from this repo's `docs/` folder is free). **Don't switch on
@@ -147,6 +159,8 @@ existing warm-up with retries) for every job that resolves dependencies. **Done 
 **Done when:** the page and steps are merged; the constants are filled only once he gave the values.
 
 ### A7. Make issue #7 (StandbyService) an easy decision
+> ✅ done 2026-12-22. Both options, evidence and a recommendation are on #7. With standby off, a Galaxy S24 and a OnePlus 13R rang on time (BrowserStack has no Vivo, Xiaomi or Oppo). Two-night Vivo test at the end of `VIVO-TEST.md`.
+
 Don't change the shipped default (`STANDBY_SERVICE=on`). Prepare both outcomes so either takes one small PR:
 1. **Drop it:** what code and docs change (manifest, `StandbyService`, `PLAY_POLICY.md`, permissions list), the APK
    saving, and the risk (it was added because Vivo killed the app; emulator A/B in run 48751508565 showed no
@@ -157,30 +171,40 @@ record the result. Write the summary on #7 with a recommendation. **Done when:**
 and a recommendation; `docs/VIVO-TEST.md` steps the owner runs are short and numbered.
 
 ### A8. Typed time input, within budget
+> ✅ done 2026-12-22, PR #33. APK 2,015,402 bytes. JVM shots at 200 % and 320dp, S24 walk-through, full e2e E2E33 green.
+
 Users with big fonts or shaky hands need to type a time. First win back size (unused resources, R8 rules,
 mood PNGs as lossless WebP if smaller, dead code), then add a small typed-time entry of your own (not M3
 `TimeInput`): two number fields + AM/PM that follows the 12/24 h setting, with TalkBack labels. **Done when:** under
 budget, JVM shots at 200 % font and 320dp look right, e2e `flow a11y` green, full e2e green, merged.
 
 ### A9. Store graphics, ready to upload
+> ✅ done 2026-12-22. `docs/store/`, re-made with `docs/store/make.py`.
+
 In `docs/store/` produce: 512×512 icon (from `docs/brand/app-icon/`), 1024×500 feature graphic (crop rule in
 `docs/STORE_LISTING.md`), and 6 phone screenshots at 1080×2400 from the JVM screenshot test (the list in
 `STORE_LISTING.md`), each with one short caption in the brand voice. No "battery optimisation" banner in any shot.
 **Done when:** files exist at Play's exact sizes and `STORE_LISTING.md` points to each one.
 
 ### A10. Battery-killer help: re-check the brand steps
+> ✅ done 2026-12-22, PR #33. Samsung shortcut checked on a real S24; the other brands only against their help pages, no phone to try.
+
 The setup guide covers Vivo, Xiaomi, Samsung, Oppo/Realme/OnePlus, Tecno/Infinix/itel, Huawei/Honor. Check each
 brand's steps and shortcuts against current OS versions (HyperOS, OriginOS, ColorOS 15/16, One UI 8, etc.; sources
 like dontkillmyapp.com and the makers' own help pages). Fix wrong menu names or dead shortcut intents. **Done when:**
 each brand's text is current, each shortcut has a fallback to the app's settings page, unit tests cover the intents.
 
 ### A11. Docs refresh
+> ✅ done 2026-12-22. `CONTEXT.md` rewritten, "Current state" and `RELEASE_CHECKLIST.md` current.
+
 Rewrite `docs/CONTEXT.md` so it's true today (milestones, accounts, what's left). Trim `docs/HANDOFF.md`
 "Current state" to what's current. Tick what's done in `docs/RELEASE_CHECKLIST.md`. If you have Graphify, note that
 older Sunrex notes were filed under `ryqeun/shorts-render`; file new ones under `ryqeun/sunrex.`. **Done when:**
 a new Claude could start from `CONTEXT.md` + "Current state" alone.
 
 ### A12. Branch list for the owner
+> ✅ done 2026-12-22. Deleting is refused from cloud sessions (403), so the list with reasons is in "Current state". 11 unit tests recovered from `claude/perms`.
+
 Earlier sessions couldn't delete branches. List every branch except `main`, and for each say: merged (by PR #), or
 holds commits not on main (checked 2026-12-22: `ccr-d4f62ec0-14psw9` 1 ahead, `claude/deps-check` 2 ahead,
 `claude/perms` 17 ahead; the rest are merged or fully behind). Look at those three: if anything in them is still
@@ -189,6 +213,8 @@ useful, bring it in through a PR; otherwise say why not. Try deleting merged bra
 **Done when:** every branch is either deleted or on that list with a reason.
 
 ### A13. Release rehearsal
+> REHEARSAL
+
 Last step: full e2e green on main, `play.yml` produced a fresh `sunrex-play.aab` after your last merge,
 `docs/RELEASE_NOTES.txt` says what's new in one or two plain lines, and `bash .github/play-check.sh` passes.
 **Done when:** all four are true and written in "Current state".
