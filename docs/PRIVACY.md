@@ -11,8 +11,8 @@ it stores stays on your phone.**
 - **Alarm upkeep data**: the next ring times, which rings already happened, and a ring in progress, so an alarm can
   still ring after a reboot or before you unlock the phone.
 - **A reliability log** (Settings → "Copy log"): when alarms were set and rang, how late they were, whether the alarm
-  screen appeared, the phone model and Android version, battery level and phone mode at ring time, and which
-  permissions are on. It holds no contacts, location, messages, photos or anything you type, apart from alarm labels.
+  screen appeared, the phone model and Android version, battery level and phone mode at ring time, the sound that
+  played, and which permissions are on. It holds no contacts, location, messages, photos or anything you type, apart from alarm labels.
 - **Reliability counters**: for the last 30 days, how many alarms were due, rang on time, rang late, were missed,
   and whether the alarm screen showed.
 
@@ -28,8 +28,8 @@ it stores stays on your phone.**
 ## Permissions and why
 
 Exact alarms, notifications, full-screen alerts and "display over other apps" let the alarm ring on time and show
-the mission over the lock screen. Start at boot re-arms alarms after a restart. Battery optimisation exemption keeps
-phones from freezing Sunrex. None of them is used for anything else.
+the mission over the lock screen. Start at boot re-arms alarms after a restart. Turning battery optimisation off (your choice, in
+Android's settings) keeps phones from freezing Sunrex. None of them is used for anything else.
 
 ## Deleting your data
 

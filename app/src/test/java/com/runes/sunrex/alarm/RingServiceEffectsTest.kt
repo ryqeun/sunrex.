@@ -176,6 +176,23 @@ class RingServiceEffectsTest {
         c.withIntent(stop()).startCommand(0, 2).destroy()
     }
 
+    /** Security audit 2026-12-22: the app behind a chosen sound never answers. The ring must not wait for it. */
+    @Test
+    fun aSoundThatHangsGivesWayToTheBuiltInOne() {
+        val hang = DataSource.toDataSource(context, android.net.Uri.parse("content://hang/1"))
+        ShadowMediaPlayer.setMediaInfoProvider { d: DataSource ->
+            if (d == hang) Thread.sleep(20_000)
+            ShadowMediaPlayer.MediaInfo(1000, 0)
+        }
+        val t0 = System.nanoTime()
+        val c = start(ring(109, 60_000, sound = "content://hang/1"))
+        assertTrue("took too long", System.nanoTime() - t0 < 6_000_000_000L)
+        assertEquals(1, count("sound 'content://hang/1' failed"))
+        assertEquals(1, count("sound playing: ${Sounds.DEFAULT.id}"))
+        assertEquals(ShadowMediaPlayer.State.STARTED, shadowOf(player(c.get())!!).state)
+        c.withIntent(stop()).startCommand(0, 2).destroy()
+    }
+
     @Test
     fun noPlayableSoundBeepsEverySecond() {
         ShadowMediaPlayer.setMediaInfoProvider { _: DataSource -> ShadowMediaPlayer.MediaInfo(0, 0) }

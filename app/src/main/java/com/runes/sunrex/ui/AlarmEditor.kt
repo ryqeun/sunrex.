@@ -79,6 +79,7 @@ import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.Sounds
 import com.runes.sunrex.alarm.clockText
+import com.runes.sunrex.alarm.safeTime
 import com.runes.sunrex.data.Alarm
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -86,7 +87,12 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, onDelete: (() -> Unit)?) {
-    val time = rememberTimePickerState(initial.hour, initial.minute, is24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current))
+    val time =
+        rememberTimePickerState(
+            safeTime(initial.hour, initial.minute).hour,
+            safeTime(initial.hour, initial.minute).minute,
+            is24Hour = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+        )
     var days by remember { mutableIntStateOf(initial.days) }
     var label by remember { mutableStateOf(initial.label) }
     var sound by remember { mutableStateOf(initial.sound) }
@@ -153,7 +159,8 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                 Button(onClick = { save() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.save)) }
             }
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = EDGE),
+                // top: a tap meant for AM must not land on Save, right above it
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (typing) TypedTime(time) { badTime = it } else ClockPicker(time, compactScreen)

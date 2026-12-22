@@ -18,82 +18,48 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
-> **2026-12-22 [chat]:** everything still left on Sunrex is in `docs/HANDOFF-opus.md` (Part A = code does it, Part B = owner only). Start there.
+_Last updated 2026-12-22 by [code]. Part A of `docs/HANDOFF-opus.md` is done; only the owner's list below is left._
 
-_Last updated 2026-12-19 by [code] (UI audit pass, PR #27)_
+- **Main:** PRs #28, #31, #32, #33, #34 (small-phone fixes, CI security, store graphics, docs). Every app PR passed the full e2e (API 26/34/37) on its tip.
+- **Release APK:** 2,015,402 bytes, budget 2,031,402: ~16 KB free. English-only library strings, no kotlin-reflect metadata.
+- **Toolchain:** Compose BOM 2026.12, core-ktx 1.20, Kotlin 2.5, KSP 2.3.16, Gradle 9.9.4, `compileSdk` 37.1, `targetSdk` 37.
+- **Fixed today:** solved sums were lost when a phone killed the app mid-mission (RELIABILITY 78, found by the weekly
+  1 GB emulator run). That shard then passed 3 runs in a row (51033871044, 51033874742, 51033878914).
+- **New today:** "Type the time instead" in the alarm editor; brand guide brought up to date; Samsung button opens
+  "Never auto sleeping apps" (checked on a real S24); Honor's own shortcut.
+- **Small phones (#34):** on a 569dp tall phone the last keypad row was off screen while ringing; now every key shows. Warnings no
+  longer hide under the + button. `ui-shots` also renders a small phone with 200 % font.
+- **CI security:** build jobs can't write to the repo and secrets reach only the steps that use them (zizmor: 8 high findings, now 0; it runs in
+  `local-ci.sh ci`). `SECURITY.md` added.
+- **CI:** every job asks Google's Maven Central mirror first (`settings.gradle.kts`), so 429s shouldn't turn it red.
+- **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`. Lint-vital runs here too now, and sizes match CI's.
+- **Real phones that rang:** S24, Pixel 9, OnePlus 13R, S20, Huawei Nova 11 SE, Galaxy M32. Today S24 and OnePlus 13R also rang
+  with the standby service off.
+- **Never tested on a real phone:** reboot, Doze, several mornings in a row, Xiaomi, Oppo, Android 18 (BrowserStack lists a
+  Pixel 9 on the 18 beta but refuses to start it), and Vivo except the owner's.
+- **Can't be done from a cloud session:** deleting branches (GitHub API answers 403).
 
-- **2026-12-19 UI audit pass (owner sent ChatGPT's "Sunrex Complete UI/UX Audit", treated as proposals, PR #27):**
-  Home: empty card has a full-width "Add alarm" button (FAB's editor; FAB kept, only it has the "Add alarm"
-  description), Test is a text button until an alarm exists; all banners stay but as rows of one card, ordered by
-  `byUrgency` (display only; PermissionState order unchanged), button beside/under by real width (`Fit.kt`
-  SideOrBelow; ems converted to px first because of non-linear font scaling); the hero's live region only for poke
-  lines (the countdown no longer re-reads the card). Editor: dial drawn at 80% on screens < 640dp tall (M3 `TimeInput`
-  was tried: +~25 KB, over budget), picker font capped at 130% and shrunk on phones narrower than it, day cells 48dp (row bleeds into the
-  margins; 4+3 rows below 336dp), label under Repeat, "Next ring:" now names the time (AM/PM in words). Settings:
-  guide = one card per step with its shortcut, test step last; failing check = status, optional, why, fix; log
-  buttons outlined in a FitRow. Mission: progress line always shown, a state line under the answer (type / check /
-  wrong / right; only wrong/right are live), ✓ disabled until typed, reactions end at the next key.
-  First full e2e (50455588665) on API 37: monkey crashed the release app ("LayoutNode should be attached to an
-  owner", during a SubcomposeLayout placement) and the a11y reader found no clickable Submit. Both came with focus
-  changes: a really disabled ✓ (drops focus while focused) and the Test button switching composable when the first
-  alarm is saved. Now ✓ only looks dim (still enabled, no-op when empty) and Test is one Button in every state:
-  monkey green on 34/37 release + debug (50457294483), then the full e2e again.
-  Merged as 609b12e (APK 2,021,760 bytes). Real phones, published APK: Galaxy S24 (Android 14) empty card ->
-  Add alarm -> editor with days + label on screen one -> save -> Android's notification ask -> setup step cards ->
-  test ring 08:14 (heads-up while unlocked, opened from "Mission's not done") -> wrong answer kept 1/3 -> 3 sums ->
-  home; Settings checklist right. Pixel 9 (Android 17): home card and editor right.
-  Checked, unchanged: dino poke already labelled; outline (3.9:1 on cards) is not used for text on MaroonLight
-  cards (off alarms sit on MaroonDeep, 6.0:1); bottom padding 120dp clears both FAB sizes.
+### Waiting for the owner
 
-- **2026-12-18 lifecycle seed 4610442 (main run 50338328419):** a zone change woke the dead app mid-ring; the ring was
-  too late to resume, so the alarm waiting in line was saved to resume next, then a force-stop erased that resume. At
-  the next app start it was over 3 h late and dropped with no missed notice. Now a ring saved from the line (flag
-  `handed_over`) that can't resume gets its notice once. Regression case + `UnsolvedRingLineTest`.
+1. Privacy page: 5 steps in `docs/RELEASE_CHECKLIST.md` section 2. Then give chat the address and the support email (closes #8).
+2. Standby test, two nights on the Vivo: end of `docs/VIVO-TEST.md` (decides #7; options and a recommendation are on the issue).
+3. VIVO-TEST steps 9 to 11.
+4. The rest of Part B in `docs/HANDOFF-opus.md`: Drive key copy, Play Console account, first upload, testers, maroon hex.
+5. GitHub switches only you can flip (repo → Settings). **Advanced Security:** turn on Private vulnerability reporting, Dependabot
+   alerts, Secret scanning and Push protection. **Rules → Rulesets → New branch ruleset** for `main`: Restrict deletions and Block force pushes.
+6. Delete old branches (GitHub in the browser → repo → Branches → bin icon). All can go except the first one:
 
-- **2026-12-18 UI polish (owner: "fix the UI/UX now, with the skills"):** bolder type scale (`SunrexType`, `BigTime` with
-  small AM/PM, capped at 130% font), home hero card with the test button inside, one-row permission cards, alarm cards
-  with day dots, full-screen alarm editor (Save top right, "Next ring" line, sections), Settings as one "What lets me
-  ring" checklist with the log hidden by default, clearer mission (pips, bordered answer). Light status bar icons on
-  maroon. APK kept under budget by dropping FlowRow and LinearProgressIndicator (2,020,680 bytes).
-- **2026-12-18 fast UI shots (PR #23):** `ui-shots.yml` + `ScreenshotsTest` render every main screen on the JVM at normal,
-  200% font and a 320dp phone in ~2.5 min (vs ~18 min emulator walk). Shots are in the artifact and as
-  `SHOTB64 name base64` lines in the job log (artifact downloads are blocked for chat). Review aid only: full e2e and a
-  real-phone check still gate every merge.
-
-- **2026-12-18 LITE (owner: "less permissions, users get into the actual stuff soon"):** manifest unchanged (already
-  minimal). No setup wall at launch; saving or testing an alarm asks for notifications with Android's dialog, then the
-  flow only for what this phone needs; overlay + battery are optional on stock phones (`strictPhone()`); both maker
-  switches share one page. Details and before/after counts: RELIABILITY.md "Lighter setup". e2e `perms` rewritten for it.
-
-- **2026-12-18 PR #20:** overnight lifecycle seed 4358822 (clock jump + queued catch-up + zone change with the
-  database failing + app death) lost an alarm's next ring; `scheduleNextLocked` now keeps a still-future armed time.
-- **2026-12-18 dino redesign (D6):** 16 moods cut from the sheets (`docs/brand/tools/cut_all.py`, see BRAND.md "Art in
-  the app"); home card with Sunrex (countdown, yawn at night, morning won + streak, setup sweat, force-close panic,
-  poke for a line); visible ⋮ menu on each alarm; mission reactions; Settings header. Release APK 2,002,952 bytes
-  (budget 2,031,402: only ~28 KB left). Full emulator e2e green on the branch. BrowserStack CI secrets are still unset.
-  Merged as PR #21 (main 042090e). Real Galaxy S24 (Android 14, published APK): onboarding, home card, add alarm,
-  test ring (roar, wrong-answer glare, running on the last sum), solve back to home, Settings header all right.
-- **CI lesson:** a `[skip ci]` commit inside a PR branch lands in the squash message and skips main's CI. Keep doc
-  commits in PR branches without it (or dispatch android/safety/play on main by hand, as done for 042090e).
-- **Next ideas:** more missions (shake, memory, typing) with a Room migration that defaults to maths; day dots on cards.
-
-- **Main = PRs #14 A3, #15 CI secret scope + pinned pip, #16 lost snooze, #17 e2e backup fix, #18 empty-list text**
-  (merged on the owner's "merge everything").
-- **Full sharded e2e on `e9f733e` (run 50108305122): all green** after one re-run of an emulator download error
-  (`two dnd rearm`@37). Build, play bundle and safety green; "latest" APK republished. PR #18's own full e2e
-  50116591071: 24/25 green first try, `upgrade`@34 "app not ready after 20 s" (FLAKES row 18 class) green on re-run.
-- **A3 on a real phone (BrowserStack, Galaxy S24):** alarm rang from the background, 3/3 sums stopped it, then the
-  alarm list opened. Same session showed the add button covering the end of the empty-list line (also Huawei): #18.
-- **PR #19 (e2e only, merged):** `open_app` starts the app again when the launcher stays in front; the upgrade list check needs
-  the list on screen; the resume scenario prints the event log when its app-start line is missing. Full e2e 50157803201 green.
-- **Real phones so far:** S24, Pixel 9, OnePlus 13R, S20, Huawei Nova 11 SE, Galaxy M32 (Android 11, 720p: rang on time locked). Not reachable: reboot, Doze, Xiaomi,
-  Vivo, Oppo.
-- **Local CI:** `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`. Robolectric tests must pin `@Config(sdk = ...)`.
-- **Untested:** reboot and Doze on a real phone; Xiaomi, Vivo, Oppo; CI real-phone jobs (secrets missing); VIVO-TEST
-  steps 9–11; standby service on a real phone (issue #7). API 38: beta 1 emulator only.
-- **Owner to do:** Drive upload key copy; Play App Signing; privacy URL and support email; Play Console under the Spry
-  Gmail; 7 old branches; `PLAY_SA_JSON` secret; VIVO-TEST 9–11; issue #7 A/B; first AAB upload by hand; closed test
-  (12 testers, 14 days).
+| Branch | Why |
+|---|---|
+| `tmp/standby-ab-apks` | **Keep until the Vivo standby test is done**, then delete. Test APK only |
+| `ccr-b7b6c8f2-x52ey3`, `ccr-cbd1dcb2-cfbr56`, `claude/audit-fixes`, `claude/core-long`, `claude/core-night`, `claude/overnight-run-core-sgb91k`, `core-agp9` | Every commit is on main |
+| `claude/after-ring-list` #14, `claude/ci-secret-scope` #15, `claude/snooze-slot` #16, `claude/e2e-solve-diag` #17, `claude/empty-text-fab` #18, `claude/e2e-open-retry` #19 | Merged |
+| `claude/title-line-height` #12, `claude/store-docs` #13, `fix/zone-queue-missed` #20, `design/dino-home` #21, `perms/lighter-setup` #22, `ci/fast-shots` #23, `design/polish` #24, `ui/editor-insets` #25, `fix/line-after-forcestop` #26, `ui/audit-pass` #27, `docs/handoff-opus` #30 | Merged (squashed) |
+| `deps/compose-2026-12` #31, `fix/progress-after-death` #32, `ui/typed-time` #33, `docs/part-a-done`, `sec/ci-hardening`, `ui/small-phones` #34 | Merged today (squashed) |
+| `dependabot/github_actions/actions-0f0a31946f` #5, `actions-92883c449b` #1, `dependabot/gradle/gradle-deps-e9b55f42c6` #29 | Merged, or their bumps are on main another way |
+| `ccr-d4f62ec0-14psw9` (1 commit) | Action version bumps, long on main |
+| `claude/deps-check` (2 commits) | Dependency bumps, main is newer |
+| `claude/perms` (17 commits) | Its 12 missing alarm unit tests came in with this PR. Main has its own `perf`, `dnd` and `faults` e2e scenarios since. Two fault cases exist only here: another app holding audio focus, and the database locked at ring time (main covers both with unit tests) |
 
 ## Requests to Claude Code (from chat)
 
@@ -963,6 +929,13 @@ emulator walk (`scenarios=screens`, never part of "all") only to check the real 
   upload by hand; closed test (12 testers, 14 days).
 
 _Open:_
+
+- 2026-12-22 [code] **Part A of `docs/HANDOFF-opus.md`, A1 to A13.** Details per item are ticked in that file.
+  - The Compose jump cost 224 KB and was paid for by dropping ~90 languages of library strings from an English-only app.
+    Side effect found on a real S24: Material now draws button borders with `outlineVariant`, so they vanished; fixed in #32.
+  - Local size readings were 33 KB too high because the container's zlib-ng compresses worse; `local-ci.sh` uses the system zlib.
+  - Recovered from `claude/perms`: `SchedulerIntentsTest`, `PermissionEdgesTest`, one sum-text and one sound test (12 tests).
+  - Blocked: branch deletion (403), Android 18 on a real phone, #8 (needs the owner's two values), #7 (his decision).
 
 - 2026-12-17 [code] **Real-phone check on BrowserStack, three text fixes, store docs.**
   - **Phones** (release APK of 2026-12-12, alarm set 2 min ahead, screen off, locked): Galaxy S24 / Android 16, Pixel 9 /

@@ -5,10 +5,12 @@ updates:
   - package-ecosystem: gradle
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 } # a hijacked release is usually pulled within days; security fixes skip the wait
     groups:
       gradle-deps: { patterns: ["*"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 } # a hijacked release is usually pulled within days; security fixes skip the wait
     groups:
       actions: { patterns: ["*"] }

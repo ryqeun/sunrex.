@@ -1,7 +1,7 @@
-# Google Play store listing (draft, Dec 17 2026)
+# Google Play store listing (updated Dec 22 2026)
 
 Text to paste into Play Console → Grow → Store presence → Main store listing. Every line is true for the code on
-`main` as of Dec 17, 2026 (math mission only, no billing, no INTERNET permission). Re-check before pasting if a
+`main` as of Dec 22, 2026 (math mission only, no billing, no INTERNET permission). Re-check before pasting if a
 mission, a paid unlock or a network library has been added since.
 
 ## App name (30 max)
@@ -63,16 +63,23 @@ Sunrex, the tiny-armed T-rex, can't reach the snooze button either. He's not sor
 | Tags | Alarm clock, Productivity |
 | Contact email | The public Spry studio Gmail (owner sets it; same address as `ReportProblem.SUPPORT_EMAIL`) |
 | Website | Optional; leave empty until there is one |
-| Privacy policy | The hosted copy of `docs/PRIVACY.md` (same URL as `PrivacyPolicy.URL`) |
+| Privacy policy | The hosted copy of `docs/privacy/index.html` (same URL as `PrivacyPolicy.URL`) |
 | Ads | No (see `docs/DATA_SAFETY.md`) |
 | Data safety / content rating / declarations | `docs/DATA_SAFETY.md` and `docs/PLAY_POLICY.md` |
 
 ## Graphics Play asks for
 
-| Asset | Size | Suggestion |
+All ready in `docs/store/` (made by `docs/store/make.py`; re-run it after a UI change). Upload the screenshots in this order:
+
+| Asset | Size | File |
 |---|---|---|
-| App icon | 512 x 512 PNG, 32-bit | From `docs/brand/app-icon/` |
-| Feature graphic | 1024 x 500 PNG/JPG | Crop of `docs/brand/12-header-x-1500x500.png` (wordmark + tagline + roaring Sunrex), keep text away from the edges |
-| Phone screenshots | 2 to 8, 9:16 or 16:9, 320 to 3840 px | 1. The mission over the lock screen ("Solve 3 to shut me up"). 2. "Nice try. Wrong." 3. Alarm list with "Rings in X h Y min". 4. Alarm editor (sound, snooze, days). 5. "Still up?" screen. 6. Setup guide for a phone brand. Take them on a real phone at 1080 x 2400; add one short caption each in the brand voice. |
+| App icon | 512 x 512 PNG, 32-bit | `docs/store/icon-512.png` |
+| Feature graphic | 1024 x 500 PNG | `docs/store/feature-graphic-1024x500.png` |
+| Screenshot 1: "No Stop button. You get maths." | 1080 x 2400 | `docs/store/phone-1-ring.png` |
+| Screenshot 2: "Wrong? Nice try. Have a fresh one." | 1080 x 2400 | `docs/store/phone-2-ring-wrong.png` |
+| Screenshot 3: "Loud alarms. Zero ads." | 1080 x 2400 | `docs/store/phone-3-home.png` |
+| Screenshot 4: "You pick the time. I pick the fight." | 1080 x 2400 | `docs/store/phone-4-editor.png` |
+| Screenshot 5: "Back in bed? I do check." | 1080 x 2400 | `docs/store/phone-5-still-up.png` |
+| Screenshot 6: "Teach your phone not to mute me." | 1080 x 2400 | `docs/store/phone-6-guide.png` |
 
 Don't use screenshots that show the "Battery optimization is still on" banner: reviewers read it as a bug.

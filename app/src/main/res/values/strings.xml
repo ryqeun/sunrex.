@@ -185,7 +185,7 @@
     <string name="loading">Loading…</string>
     <string name="copy_log">Copy log</string>
     <string name="privacy_title">Privacy policy</string>
-    <string name="privacy_body">Sunrex collects nothing and has no internet access. Your alarms and log stay on this phone.</string>
+    <string name="privacy_body">Sunrex collects nothing and has no internet access. Your log stays on this phone. So do your alarms, unless Android backs them up to your own Google account.</string>
     <string name="privacy_open">Read the privacy policy</string>
     <string name="why_title">Why Sunrex asks for each permission</string>
     <string-array name="why_permissions">
@@ -230,7 +230,7 @@
     <string name="touch_obscured">Another app is covering the alarm, so taps are blocked. Turn off any screen filter or floating bubble, then solve the mission.</string>
     <string name="report_problem">Report a problem</string>
     <string name="report_subject">Sunrex problem report (%1$s)</string>
-    <string name="report_intro">What happened (and when)? Write it here. Sunrex\'s log is below; it holds alarm times and phone settings, nothing else.</string>
+    <string name="report_intro">What happened (and when)? Write it here. Sunrex\'s log is below; it holds alarm times, sounds and labels, and phone settings.</string>
     <!-- D6: Sunrex on the home screen -->
     <string name="dino_name">Sunrex</string>
     <string name="dino_poke">Poke Sunrex</string>

@@ -47,18 +47,26 @@ jobs:
       runs: ${{ steps.m.outputs.runs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - id: m # matrix: nightly = release APK on the newest API; weekly = release on all three + debug (leaks) on 34
         # + a low-end phone (Android 9, 1 GB RAM)
+        env: # inputs as variables, never pasted into the script
+          EVENT: "${{ github.event_name }}"
+          CRON: "${{ github.event.schedule }}"
+          APIS: "${{ inputs.apis }}"
+          VARIANT: "${{ inputs.variant }}"
+          SCENARIOS: "${{ inputs.scenarios || 'all' }}"
+          SPLIT: "${{ inputs.split || 'true' }}"
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            runs=$(python3 -c 'import json,sys; a=json.loads(sys.argv[1]); v=sys.argv[2]; vs=["release","debug"] if v=="both" else [v]; print(json.dumps([{"api":x,"variant":y} for y in vs for x in a]))' '${{ inputs.apis }}' '${{ inputs.variant }}')
-          elif [ "${{ github.event.schedule }}" = "23 21 * * 0" ]; then
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            runs=$(python3 -c 'import json,sys; a=json.loads(sys.argv[1]); v=sys.argv[2]; vs=["release","debug"] if v=="both" else [v]; print(json.dumps([{"api":x,"variant":y} for y in vs for x in a]))' "$APIS" "$VARIANT")
+          elif [ "$CRON" = "23 21 * * 0" ]; then
             runs='[{"api":26,"variant":"release"},{"api":34,"variant":"release"},{"api":"37.0","variant":"release"},{"api":34,"variant":"debug","scenarios":"flow extras"},{"api":28,"variant":"release","ram":"1024M","scenarios":"flow two monkey"},{"api":34,"variant":"release","scenarios":"chaos"},{"api":26,"variant":"release","scenarios":"restrict"},{"api":34,"variant":"release","scenarios":"restrict"},{"api":"38.0-beta1","variant":"release","scenarios":"memlimit resume flow"},{"api":34,"variant":"release","scenarios":"perf"}]'
           elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 93600 ]; then
             runs='[]' # nightly, but nothing new on main in 26 h: nothing new to test
           else runs='[{"api":"37.0","variant":"release","scenarios":"upgrade perms flow overlay two doze screenoff escape fuzz backup restrict"}]'; fi
           # Speed: each entry becomes ~10-min shards, one fresh emulator each, all in parallel (same checks, nothing dropped).
-          [ "$runs" != '[]' ] && runs=$(python3 .github/e2e/shard.py "$runs" '${{ inputs.scenarios || 'all' }}' '${{ inputs.split || 'true' }}')
+          [ "$runs" != '[]' ] && runs=$(python3 .github/e2e/shard.py "$runs" "$SCENARIOS" "$SPLIT")
           echo "runs=$runs" >> "$GITHUB_OUTPUT"
           python3 -c 'import json,sys; [print(r["api"], r["variant"], r["shard"], "->", r["scenarios"]) for r in json.loads(sys.argv[1])]' "$runs" >> "$GITHUB_STEP_SUMMARY" || true
       - if: steps.m.outputs.runs != '[]'
@@ -90,7 +98,7 @@ jobs:
           if gh run download 47487267316 -n sunrex-apk -D old38 && [ -f old38/sunrex-release.apk ]; then
             cp old38/sunrex-release.apk apks/old38.apk; echo "old38: published artifact" >> "$GITHUB_STEP_SUMMARY"
           else
-            git fetch -q --depth=1 origin 38dd6f8c1c8d50a0cd6d4952a842498a84db2a14 && git worktree add -q ../old38 FETCH_HEAD &&
+            git fetch -q --depth=1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" 38dd6f8c1c8d50a0cd6d4952a842498a84db2a14 && git worktree add -q ../old38 FETCH_HEAD &&
               (cd ../old38 && VERSION_CODE=1 ./gradlew -q assembleRelease) &&
               cp ../old38/app/build/outputs/apk/release/app-release.apk apks/old38.apk &&
               echo "old38: rebuilt from 38dd6f8" >> "$GITHUB_STEP_SUMMARY" || echo "old38: not available" >> "$GITHUB_STEP_SUMMARY"
@@ -110,6 +118,7 @@ jobs:
         include: ${{ fromJSON(needs.build.outputs.runs) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: e2e-apk }
       - name: Enable KVM

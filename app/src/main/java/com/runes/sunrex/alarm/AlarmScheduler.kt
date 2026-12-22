@@ -400,11 +400,12 @@ class AlarmScheduler(private val context: Context) {
 
         /** Next time strictly after [now] that matches hour:minute and the day mask (0 = any day). */
         fun nextTrigger(hour: Int, minute: Int, days: Int, now: ZonedDateTime = WallClock.zoned()): Long {
+            val repeat = days and ALL_DAYS // only Monday to Sunday
             for (offset in 0..7L) {
                 val date = now.toLocalDate().plusDays(offset)
-                val candidate = date.atTime(hour, minute).atZone(now.zone)
+                val candidate = date.atTime(safeTime(hour, minute)).atZone(now.zone)
                 val dayBit = 1 shl (date.dayOfWeek.value - 1)
-                if (candidate.isAfter(now) && (days == 0 || days and dayBit != 0)) {
+                if (candidate.isAfter(now) && (repeat == 0 || repeat and dayBit != 0)) {
                     return candidate.toInstant().toEpochMilli()
                 }
             }

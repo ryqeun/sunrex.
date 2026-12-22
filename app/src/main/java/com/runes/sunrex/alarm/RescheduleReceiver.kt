@@ -22,6 +22,7 @@ class RescheduleReceiver : BroadcastReceiver() {
             EXACT_ALARM_GRANTED,
             Intent.ACTION_LOCALE_CHANGED
         )
+        private const val MAX_ACTION = 80 // another app picks this text: one short line in the log, no more
         const val EXACT_ALARM_GRANTED = "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
     }
 
@@ -40,7 +41,10 @@ class RescheduleReceiver : BroadcastReceiver() {
 
     internal suspend fun handle(context: Context, intent: Intent) {
         // Exported only so the system can deliver these; anything else (e.g. another app poking us) is ignored.
-        if (intent.action !in SYSTEM_ACTIONS) return EventLog.add(context, "ignored unexpected broadcast: ${intent.action}")
+        if (intent.action !in SYSTEM_ACTIONS) {
+            val said = intent.action?.filter { it >= ' ' }?.take(MAX_ACTION)
+            return EventLog.add(context, "ignored unexpected broadcast: $said")
+        }
         if (intent.action == Intent.ACTION_LOCALE_CHANGED) {
             // Notification texts and channel names are localized: show them in the new language.
             EventLog.add(context, "language changed: refreshing notifications")
