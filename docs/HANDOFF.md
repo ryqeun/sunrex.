@@ -18,6 +18,8 @@ sessions) can pass work to each other without the owner copying messages back an
 
 ## Current state (overwrite this section, don't append)
 
+> **2026-12-22 [chat]:** everything still left on Sunrex is in `docs/HANDOFF-opus.md` (Part A = code does it, Part B = owner only). Start there.
+
 _Last updated 2026-12-19 by [code] (UI audit pass, PR #27)_
 
 - **2026-12-19 UI audit pass (owner sent ChatGPT's "Sunrex Complete UI/UX Audit", treated as proposals, PR #27):**
