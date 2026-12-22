@@ -13,7 +13,7 @@ Package `com.runes.sunrex`. Everything that rings lives in `alarm/`, storage in 
 | Scheduler | `alarm/AlarmScheduler.kt` | Computes the next ring (`nextTrigger`, `nextRing`), arms it with `AlarmManager.setAlarmClock` plus a backup 60 s later, keeps a snapshot in device-protected storage, detects force-stops and missed alarms. |
 | Receivers | `alarm/AlarmReceiver.kt`, `alarm/RescheduleReceiver.kt` | Alarm fired → start ringing. Boot / locked boot / time / time zone / app update → re-arm everything. Both do their work off the main thread (`goAsync`). |
 | Ringing | `alarm/RingService.kt` | Foreground service (`mediaPlayback`): sound with volume ramp, vibration, wake lock, audio focus, watchdog, queue. |
-| Ring screen | `ui/RingActivity.kt`, `ui/Mission.kt` | Full-screen activity over the lock screen. Math mission (3 sums), snooze (1 sum), "Still up?" check. |
+| Ring screen | `ui/RingActivity.kt`, `ui/Mission.kt` | Full-screen activity over the lock screen. Missions (sums, shake, memory), snooze (1 sum), "Still up?" check. |
 | Standby | `alarm/StandbyService.kt` | Quiet "Next alarm" notification (`systemExempted`) while any alarm is armed. |
 | Direct boot | `alarm/DeviceStorage.kt` | Device-protected storage for everything the ring path needs before the first unlock. |
 | Diagnostics | `alarm/EventLog.kt`, `alarm/RotatingLog.kt` | On-device event log (Settings → Copy log), rotated at 64 KB. |
@@ -79,6 +79,10 @@ While ringing, `RingState` (a process-wide object) holds: `ringing`, `label`, `a
 `MathMission.next()` = two-digit `a ± b` (10..89, subtraction never negative); `PROBLEMS = 3`;
 `isCorrect(problem, typed)`. `Mission` keeps progress in `rememberSaveable`, so rotation, theme changes and
 background process death don't lose it. Snoozing needs one sum, stopping needs all three.
+
+`alarm/MissionPick.kt` keeps each alarm's mission and level in device-protected storage, so it is known before the first unlock;
+anything missing or unknown means the normal sums. `alarm/MovesMissions.kt` holds shake and memory. Every mission offers sums as a way out.
+`ui/AskedAlarm.kt` reads "set an alarm" requests from other apps: they only fill in the editor, the user saves.
 
 ## Build and test
 
