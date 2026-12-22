@@ -1,8 +1,8 @@
 #!/bin/bash
 # ktlint + detekt on every push. Tool JARs are pinned by version and SHA-256.
 set -euo pipefail
-# MAVEN_MIRROR: local cloud sessions get 429 from repo1; the SHA-256 check keeps any mirror honest.
-M="${MAVEN_MIRROR:-https://repo1.maven.org/maven2}"
+# Google's mirror of Maven Central (repo1 answers 429 to busy runners); the SHA-256 check keeps any mirror honest.
+M=https://maven-central.storage-download.googleapis.com/maven2
 mkdir -p .lint-tools && cd .lint-tools
 get() { [ -f "$1" ] || curl -sSfL -o "$1" "$2"; echo "$3  $1" | sha256sum -c --quiet; }
 get ktlint.jar $M/com/pinterest/ktlint/ktlint-cli/1.8.0/ktlint-cli-1.8.0-all.jar 369ad2b789f95a011f807e1fcb690ccef80bd7cd014fd139e73ae82dcc0baeab

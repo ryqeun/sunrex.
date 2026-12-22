@@ -113,6 +113,8 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.timeout.set(Duration.ofMinutes(10)) // a hung test fails fast instead of eating CI minutes
+            // Robolectric fetches its Android jars itself, outside Gradle's repositories: same mirror (settings.gradle.kts).
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
             // L1: ring lifecycle property test size and first seed (CI sets 20 000 sequences).
             System.getenv("LIFECYCLE_SEQUENCES")?.let { v -> it.systemProperty("lifecycle.sequences", v) }
             System.getenv("LIFECYCLE_SEED")?.let { v -> it.systemProperty("lifecycle.seed", v) }

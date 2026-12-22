@@ -4,14 +4,11 @@
 #   bash .github/local-ci.sh         # lint, safety checks, unit tests, release APK, APK + Play checks
 #   bash .github/local-ci.sh test    # unit tests only
 #   bash .github/local-ci.sh ci      # actionlint + shellcheck + pytest of the CI scripts (no SDK needed)
-# Maven Central answers 429 to cloud sessions, so Gradle and the lint jars go through Google's official
-# Maven Central mirror (gradle/local-mirror.gradle; the lint jars stay SHA-256 pinned).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SDK="${ANDROID_HOME:-$HOME/android-sdk}"
 export ANDROID_HOME="$SDK"
-MIRROR=https://maven-central.storage-download.googleapis.com/maven2
-G=(./gradlew --init-script gradle/local-mirror.gradle -q)
+G=(./gradlew -q)
 # CI's Java brings its own zlib. Some containers put zlib-ng in /usr/local/lib, which compresses the same dex ~25 KB
 # worse and fails the size budget for nothing (2026-12-22): use the system zlib.
 [ -e /lib/x86_64-linux-gnu/libz.so.1 ] && export LD_LIBRARY_PATH=/lib/x86_64-linux-gnu
@@ -40,7 +37,7 @@ case "${1:-all}" in
   test) "${G[@]}" testDebugUnitTest ;;
   ci) bash .github/ci-lint.sh ;; # workflows + scripts only (no Android SDK needed)
   all)
-    MAVEN_MIRROR=$MIRROR bash .github/lint.sh
+    bash .github/lint.sh
     bash .github/checks.sh
     bash .github/ci-lint.sh
     "${G[@]}" testDebugUnitTest assembleRelease

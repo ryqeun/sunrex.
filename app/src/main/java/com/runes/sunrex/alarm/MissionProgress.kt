@@ -14,5 +14,14 @@ object MissionProgress {
 
     fun load(c: Context, key: String): Int = prefs(c).takeIf { it.getString("key", null) == key }?.getInt("solved", 0) ?: 0
 
-    fun save(c: Context, key: String, solved: Int) = prefs(c).edit().putString("key", key).putInt("solved", solved).apply()
+    /** What [key] gives in a fresh process before its ring service is back: no ring at all. */
+    private val NO_RING = key(0, 0)
+
+    /**
+     * After the app is killed mid-ring, Android can bring the ring screen back seconds before the ring itself (weekly
+     * e2e 50701399028). That screen belongs to no ring yet, and saving its zero wiped the sums already solved.
+     */
+    fun save(c: Context, key: String, solved: Int) {
+        if (key != NO_RING) prefs(c).edit().putString("key", key).putInt("solved", solved).apply()
+    }
 }
