@@ -28,7 +28,7 @@ Also waiting for you (not phone steps): the two UI decisions (a: landscape keypa
 
 Does the quiet "Next alarm" notification keep Sunrex alive on this Vivo, or is it not needed?
 
-1. On the phone, open the `sunrex.` repo, switch to the branch `tmp/standby-ab-apks`, tap `sunrex-standby-off.apk`, then **Download**. Install it over
+1. First install the newest `sunrex.apk` from "latest". Then open the `sunrex.` repo, switch to the branch `tmp/standby-ab-apks`, tap `sunrex-standby-off.apk`, then **Download**. Install it over
    Sunrex (your alarms stay).
 2. Check the notification shade: there is **no** "Next alarm" notification. That is the test.
 3. Set your normal morning alarm. Leave Sunrex closed and use the phone as usual. Don't change any battery setting.

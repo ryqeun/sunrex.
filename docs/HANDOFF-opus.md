@@ -171,7 +171,7 @@ record the result. Write the summary on #7 with a recommendation. **Done when:**
 and a recommendation; `docs/VIVO-TEST.md` steps the owner runs are short and numbered.
 
 ### A8. Typed time input, within budget
-> ✅ done 2026-12-22, PR #33. APK 2,015,402 bytes. JVM shots at 200 % and 320dp, S24 walk-through, full e2e E2E33 green.
+> ✅ done 2026-12-22, PR #33. APK 2,015,402 bytes. JVM shots at 200 % and 320dp, S24 walk-through, full e2e 51051948685 green. An independent review caught two ways it could flip AM/PM; both fixed with tests before the merge.
 
 Users with big fonts or shaky hands need to type a time. First win back size (unused resources, R8 rules,
 mood PNGs as lossless WebP if smaller, dead code), then add a small typed-time entry of your own (not M3
@@ -213,7 +213,7 @@ useful, bring it in through a PR; otherwise say why not. Try deleting merged bra
 **Done when:** every branch is either deleted or on that list with a reason.
 
 ### A13. Release rehearsal
-> REHEARSAL
+> ✅ see "Current state" in `docs/HANDOFF.md` for the final runs.
 
 Last step: full e2e green on main, `play.yml` produced a fresh `sunrex-play.aab` after your last merge,
 `docs/RELEASE_NOTES.txt` says what's new in one or two plain lines, and `bash .github/play-check.sh` passes.
