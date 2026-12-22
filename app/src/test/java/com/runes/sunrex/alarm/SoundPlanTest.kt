@@ -2,6 +2,7 @@ package com.runes.sunrex.alarm
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.robolectric.annotation.Config
 
 class SoundPlanTest {
     private val beeps = "builtin:beeps"
@@ -23,7 +24,7 @@ class SoundPlanTest {
 
 /** D1-3: every built-in sound is a real, distinct, readable file with a name: a missing one would ring silent. */
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
-@org.robolectric.annotation.Config(sdk = [34])
+@Config(sdk = [34])
 class BuiltInSoundsTest {
     private val c: android.content.Context = androidx.test.core.app.ApplicationProvider.getApplicationContext()
 

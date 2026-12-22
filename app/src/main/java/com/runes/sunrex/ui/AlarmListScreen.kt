@@ -135,6 +135,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
     Box(Modifier.fillMaxSize()) {
         // Under the editor: hidden from TalkBack, so it reads only the editor on top.
         Box(if (editing != null) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+            val problems = byUrgency(banners(perms))
             Scaffold(
                 topBar = {
                     TopAppBar(
@@ -150,19 +151,19 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
                         onClick = { editing = Alarm(hour = 7, minute = 0) },
                         containerColor = Gold,
                         contentColor = MaroonDeep,
-                        // Narrow phones: a 96dp button would sit on top of half a card.
-                        modifier = if (LocalConfiguration.current.screenWidthDp < 360) Modifier.size(64.dp) else Modifier
+                        // Narrow phones: a 96dp button would sit on top of half a card. With warnings up it shrinks too.
+                        modifier = if (problems.isNotEmpty() || LocalConfiguration.current.screenWidthDp < 360) Modifier.size(64.dp) else Modifier
                     ) { Icon(Icons.Filled.Add, stringResource(R.string.add_alarm), Modifier.padding(4.dp)) }
                 },
                 snackbarHost = { SnackbarHost(snackbar) }
             ) { padding ->
                 LazyColumn(
-                    Modifier.fillMaxSize().padding(padding),
-                    contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 120.dp),
+                    // Warnings end above the + button: it used to cover their "Allow".
+                    Modifier.fillMaxSize().padding(padding).padding(bottom = if (problems.isEmpty()) 0.dp else 88.dp),
+                    contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, if (problems.isEmpty()) 120.dp else 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     val openNew = { editing = Alarm(hour = 7, minute = 0) }
-                    val problems = byUrgency(banners(perms))
                     item(key = "hero") {
                         HomeHero(alarms, problems, onAdd = openNew) {
                             val at = vm.scheduleTest()

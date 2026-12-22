@@ -2,6 +2,7 @@ package com.runes.sunrex.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -89,8 +90,43 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val roomForArt = maxHeight > ART_SMALL_MIN_HEIGHT && LocalDensity.current.fontScale <= ART_MAX_FONT_SCALE
             val artSize = if (maxHeight > ART_MIN_HEIGHT) 96.dp else 64.dp // small phones get a smaller dino, not none
+            // A short phone: every key on screen without scrolling while the alarm rings. Snooze waits below the keypad.
+            val tight = maxHeight < ART_SMALL_MIN_HEIGHT
+            val snoozeControls: @Composable () -> Unit = {
+                if (snooze.max > 0 && !snoozing) {
+                    if (snooze.left > 0) {
+                        OutlinedButton(onClick = {
+                            snoozing = true
+                            solved = 0
+                            typed = ""
+                            wrong = false
+                            right = false
+                            problem = MathMission.next()
+                        }) {
+                            Text(
+                                if (snooze.isLast) {
+                                    stringResource(R.string.mission_snooze_last, snooze.minutes)
+                                } else {
+                                    stringResource(R.string.mission_snooze_left, snooze.minutes, snooze.left)
+                                }
+                            )
+                        }
+                    } else {
+                        Text(stringResource(R.string.mission_no_snoozes), color = Gold)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                } else if (snoozing) {
+                    TextButton(onClick = {
+                        snoozing = false
+                        solved = 0
+                        typed = ""
+                        wrong = false
+                        right = false
+                    }) { Text(stringResource(R.string.mission_never_mind)) }
+                }
+            }
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(if (tight) 12.dp else 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -120,6 +156,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                         Box(
                             Modifier.size(width = 28.dp, height = 8.dp)
                                 .background(if (i < solved) Gold else MaroonLight, MaterialTheme.shapes.extraSmall)
+                                .border(1.dp, if (i < solved) Gold else MaterialTheme.colorScheme.outline, MaterialTheme.shapes.extraSmall)
                         )
                     }
                 }
@@ -184,37 +221,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(16.dp))
-                if (snooze.max > 0 && !snoozing) {
-                    if (snooze.left > 0) {
-                        OutlinedButton(onClick = {
-                            snoozing = true
-                            solved = 0
-                            typed = ""
-                            wrong = false
-                            right = false
-                            problem = MathMission.next()
-                        }) {
-                            Text(
-                                if (snooze.isLast) {
-                                    stringResource(R.string.mission_snooze_last, snooze.minutes)
-                                } else {
-                                    stringResource(R.string.mission_snooze_left, snooze.minutes, snooze.left)
-                                }
-                            )
-                        }
-                    } else {
-                        Text(stringResource(R.string.mission_no_snoozes), color = Gold)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                } else if (snoozing) {
-                    TextButton(onClick = {
-                        snoozing = false
-                        solved = 0
-                        typed = ""
-                        wrong = false
-                        right = false
-                    }) { Text(stringResource(R.string.mission_never_mind)) }
-                }
+                if (!tight) snoozeControls()
                 val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "✓"))
                 rows.forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -237,7 +244,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                                         right = false
                                     }
                                 },
-                                modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = if (tight) 52.dp else 64.dp),
                                 shape = MaterialTheme.shapes.medium,
                                 // ✓ looks unavailable until there is something to check. Only looks: a real disabled
                                 // button drops focus while focused, and the focus move that follows could still be
@@ -257,6 +264,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                     }
                     Spacer(Modifier.height(8.dp))
                 }
+                if (tight) snoozeControls()
             }
         }
     }

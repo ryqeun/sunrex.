@@ -116,7 +116,7 @@ fun FirstRun(firstRun: Boolean = true, onTest: () -> Unit, onFinish: () -> Unit)
                         PermissionState.markBrandGuideDone(context)
                         refresh()
                     }
-                    TextButton(onClick = { skip(current) }) { Text(stringResource(R.string.later)) }
+                    TextButton(onClick = { skip(current) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.later)) }
                 }
 
                 else -> {

@@ -153,7 +153,8 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                 Button(onClick = { save() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.save)) }
             }
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = EDGE),
+                // top: a tap meant for AM must not land on Save, right above it
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (typing) TypedTime(time) { badTime = it } else ClockPicker(time, compactScreen)

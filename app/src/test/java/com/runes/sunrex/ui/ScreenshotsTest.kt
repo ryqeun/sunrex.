@@ -133,6 +133,11 @@ class ScreenshotsTest {
         File(out, "$name.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
     }
 
+    /** The hardest case: a small phone with 200% font. */
+    @Test
+    @Config(qualifiers = "w320dp-h569dp-xhdpi")
+    fun smallBigFont() = screens("smallbig", 2f)
+
     private fun screens(size: String, font: Float) {
         out!!.mkdirs()
         AppDatabase.reset() // a fresh database file per test: each size starts with an empty list
