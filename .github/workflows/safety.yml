@@ -87,8 +87,15 @@ jobs:
           wc -l osv-in/gradle.lockfile osv-in/requirements.txt
       - name: OSV-Scanner + gate (HIGH/CRITICAL with a fix fails)
         run: |
+          # --no-resolve: both pip lists already name every package. Resolving them again fails for hours after any of
+          # them has a release deps.dev hasn't indexed yet (pygments 2.21.1, run 51094743059).
+          # Canary: with the same flags, a version with a known critical hole must be found, or this scan proves nothing.
+          echo 'pyyaml==5.3' > osv-in/canary.txt
           set +e
-          ./osv-scanner scan source -L gradle.lockfile:osv-in/gradle.lockfile -L requirements.txt:osv-in/requirements.txt -L requirements.txt:.github/requirements-play.txt \
+          ./osv-scanner scan source --no-resolve -L requirements.txt:osv-in/canary.txt > osv-in/canary.log 2>&1
+          rc=$?
+          if [ "$rc" -ne 1 ]; then cat osv-in/canary.log; echo "::error::the canary was not found ($rc)"; exit 1; fi
+          ./osv-scanner scan source --no-resolve -L gradle.lockfile:osv-in/gradle.lockfile -L requirements.txt:osv-in/requirements.txt -L requirements.txt:.github/requirements-play.txt \
             --format json --output-file osv-in/osv.json
           rc=$?
           set -e

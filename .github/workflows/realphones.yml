@@ -7,7 +7,8 @@ name: Real phones (one button)
 #   3. BrowserStack: Vivo screen-off ring -> force-stop mid-ring on that Vivo -> Samsung, then Xiaomi, each only if
 #      plan.json says >= 5 minutes are left (.github/browserstack/sequence.sh). "BROWSERSTACK LIMIT HIT" stops the
 #      BrowserStack steps only.
-#   4. report: docs/REALPHONE.md + a dated [ci] note in docs/HANDOFF.md, committed with [skip ci]. Chat reads the repo.
+#   4. report: on the run page, plus docs/REALPHONE.md + a dated [ci] note in docs/HANDOFF.md as the artifact
+#      "realphone-report". main only takes PRs (ruleset, 2026-12-22): Claude puts the two files in with sx.py ship.
 # A step whose secrets are missing skips green. dry_run=true rehearses all of it against a fake BrowserStack
 # (.github/tests/fake_browserstack.py) and a saved Test Lab result: no secret used, nothing committed.
 on:
@@ -22,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: realphones # one at a time: two runs would race for trial minutes and for the report commit
+  group: realphones # one at a time: two runs would race for trial minutes
   cancel-in-progress: false
 
 jobs:
@@ -122,24 +123,19 @@ jobs:
     if: ${{ always() && !inputs.dry_run && needs.doctor.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: write # commits docs/REALPHONE.md + the HANDOFF note
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: realphone-rows-*, path: rows, merge-multiple: true }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: secrets-doctor, path: doctor }
-      - name: Write docs/REALPHONE.md + HANDOFF note, commit with [skip ci]
+      - name: Write docs/REALPHONE.md + HANDOFF note
         run: |
           mkdir -p rows
           python3 .github/realphone_report.py rows doctor/secrets-doctor.json >> "$GITHUB_STEP_SUMMARY"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/REALPHONE.md docs/HANDOFF.md
-          git commit -qm "docs: real-phone results, run $GITHUB_RUN_ID [skip ci]"
-          for i in 1 2 3 4; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i * 5)); done
-          echo "::error::could not push the report"; exit 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: realphone-report, path: "docs/REALPHONE.md\ndocs/HANDOFF.md", if-no-files-found: error }
 
   dry:
     if: ${{ inputs.dry_run }}

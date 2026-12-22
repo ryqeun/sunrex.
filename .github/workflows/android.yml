@@ -1,11 +1,14 @@
 name: Android build
 
-# Z1: builds on push to main only (docs skipped), and by hand on any branch:
+# Builds on every PR (release APK, tests, size budget, 20 000 lifecycle sequences; nothing published) and on push to main; docs are
+# skipped. main was red 3 times in December for things a PR run would have caught. By hand on any branch:
 #   gh workflow run android.yml --ref BRANCH            (lean, ~5 min)
 #   gh workflow run android.yml --ref BRANCH -f full=true   (+ debug, androidTest, e2e APKs and the coverage floor)
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  pull_request:
     paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
     inputs:
@@ -49,11 +52,11 @@ jobs:
         run: bash .github/checks.sh
       # Owner decision (Dec 3): branch dispatches build the debug APK (no R8, faster); main and full=true build the
       # R8 release APK that is published as sunrex.apk.
-      - name: Unit tests + APK (release on main or full, debug on branches)
+      - name: Unit tests + APK (release on main, PRs or full, debug on branches)
         id: b
         env: { FULL: "${{ inputs.full }}" }
         run: |
-          if [ "$GITHUB_REF" = refs/heads/main ] || [ "$FULL" = true ]; then
+          if [ "$GITHUB_REF" = refs/heads/main ] || [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$FULL" = true ]; then
             ./gradlew testDebugUnitTest assembleRelease --stacktrace
             cp app/build/outputs/apk/release/app-release.apk sunrex-release.apk
             cp app/build/outputs/mapping/release/mapping.txt sunrex-mapping.txt # CORE-40: decodes R8 crash stacks
@@ -108,8 +111,9 @@ jobs:
           if-no-files-found: warn
 
   # The only job that may write to the repo. It runs no build code: it takes the finished APK and makes the release.
+  # It waits for the lifecycle test too: on 2026-12-18 that test found a missed alarm while the APK was already out.
   publish:
-    needs: build
+    needs: [build, lifecycle]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

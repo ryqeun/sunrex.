@@ -42,3 +42,4 @@ None of these was fixed by re-running: each cause was found in the logs and fixe
 | mutation group 2 + lifecycle shard 2: Maven Central 429 | 48939162330, 48959117856 | the warm-up now fails instead of passing silently (`2eb38e5`); mutation jobs start after the lifecycle shards, 6 tries with 1–7 min back-off, and still run if a shard failed (L3) |
 | e2e oldapk 37: SDK download "Premature EOF" | 48860263297 | system image download cut off before any check ran |
 | lifecycle shard 5 on main: Maven Central 429 | 50462661048 | fixed for every job: `settings.gradle.kts` asks Google's Maven Central mirror first (Central is the fallback), same for Robolectric's jars and the lint jars (2026-12-22) |
+| safety `deps`: osv-scanner 127 | 51094743059 | the scanner re-resolved the already complete pip list and pygments 2.21.1, hours old, wasn't in deps.dev yet: `--no-resolve`, plus a canary that must be found |
