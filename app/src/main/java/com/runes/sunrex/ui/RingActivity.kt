@@ -268,7 +268,7 @@ class RingActivity : ComponentActivity() {
     private fun WakeCheck() {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             // D5: centred when it fits, scrolls at 200% font; the art steps aside on a small screen or big font.
-            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            BoxWithConstraints(Modifier.fillMaxSize().sunrays(MaroonLight.copy(alpha = 0.45f), 0.5f, 0.36f).safeDrawingPadding()) {
                 val roomForArt = maxHeight > WAKE_ART_MIN_HEIGHT && LocalDensity.current.fontScale <= WAKE_ART_MAX_FONT_SCALE
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(32.dp),
@@ -276,7 +276,7 @@ class RingActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.Center
                 ) {
                     if (roomForArt) SunrexArt(R.drawable.sunrex_mug, 160.dp)
-                    Text(stringResource(R.string.still_up_title), fontSize = 48.sp, lineHeight = 56.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.still_up_title), fontSize = 48.sp, lineHeight = 56.sp, fontFamily = Loud, fontWeight = FontWeight.Black)
                     Text(stringResource(R.string.still_up_body), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(48.dp))
                     Button(
@@ -284,8 +284,10 @@ class RingActivity : ComponentActivity() {
                             RingActions.confirmedAwake(this@RingActivity)
                             finish()
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
-                    ) { Text(stringResource(R.string.still_up_confirm), fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
+                        shape = BigButtonShape,
+                        border = Marker
+                    ) { Text(stringResource(R.string.still_up_confirm), fontSize = 24.sp, fontFamily = Loud, fontWeight = FontWeight.Black) }
                 }
             }
         }

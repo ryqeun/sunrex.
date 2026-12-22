@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -125,13 +126,15 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onAdd: (
     }
     Card(
         Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = HeroShape,
+        border = Marker,
         colors = CardDefaults.cardColors(containerColor = MaroonDeep)
     ) {
-        Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp)) {
+        Column(Modifier.sunrays(MaroonLight.copy(alpha = 0.55f), 0.82f, 0.45f).padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                    Text(title, style = MaterialTheme.typography.headlineSmall, color = Cream)
+                    val big = MaterialTheme.typography.headlineSmall
+                    Text(title, style = big.copy(fontSize = big.fontSize.capped(), lineHeight = big.lineHeight.capped()), color = Cream)
                     AnimatedContent(showing, label = "line") { s ->
                         Text(
                             if (s >= 0) lines[s] else hint,
@@ -144,7 +147,7 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onAdd: (
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                Dino(if (showing >= 0) Mood.GIGGLE else mood, HERO_ART) {
+                Dino(if (showing >= 0) Mood.GIGGLE else mood, if (LocalDensity.current.fontScale > 1.3f) HERO_ART_SMALL else HERO_ART) {
                     showing = pokes % lines.size
                     pokes++
                 }
@@ -158,6 +161,8 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onAdd: (
                 Button(
                     onClick = onAdd,
                     modifier = Modifier.fillMaxWidth().padding(end = 8.dp).heightIn(min = 56.dp),
+                    shape = BigButtonShape,
+                    border = Marker,
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(24.dp))
@@ -183,7 +188,9 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onAdd: (
     }
 }
 
-private val HERO_ART = 104.dp
+private val HERO_ART = 112.dp
+private val HERO_ART_SMALL = 72.dp // big fonts: the words need the width
+private val HeroShape = InkShape(30.dp)
 
 /** "Today", "Tomorrow" or the weekday, in the phone's language. */
 @Composable

@@ -157,7 +157,9 @@ private fun Ask(title: String, reason: String, action: String, onSkip: () -> Uni
     Text(title, style = MaterialTheme.typography.headlineMedium)
     Text(reason, style = MaterialTheme.typography.bodyLarge)
     Spacer(Modifier.height(16.dp))
-    Button(onClick = onAction, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(action) }
+    Button(onClick = onAction, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = BigButtonShape, border = Marker) {
+        Text(action, style = MaterialTheme.typography.titleMedium)
+    }
     TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.skip)) }
 }
 
