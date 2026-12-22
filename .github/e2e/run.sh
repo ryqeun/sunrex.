@@ -873,7 +873,9 @@ scenario_resume() { # H2: an unsolved ring cut off by force-stop, then by a rebo
   check "quiet after force-stop" quiet
   open_app
   check "rings again on app start" wait_for 30 ringing
-  check "log: resumed after app start" evlog_has "RESUMING unsolved ring .* after app start" ||
+  # Killed within 3 s of ringing, a slow phone may not have saved "it is ringing" yet: then the late-ring rescue brings it
+  # back instead (runs 50097253157, 51185186311). Either way it rang again, and the log says why.
+  check "log: resumed after app start" evlog_has "RESUMING unsolved ring .* after app start\|not ringing yet at a re-arm .*ringing it now" ||
     { log "  event log tail:"; evlog | tail -25 | sed 's/^/    /'; } # PR #14 run 50097253157 (API 34): rang again, other line
   reboot_dev; boot_wait
   check "rings again after reboot" wait_for 120 ringing
