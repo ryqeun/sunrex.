@@ -100,8 +100,14 @@ android {
     // The app's own text is English only; without this the APK carries ~90 languages of library strings (TalkBack words
     // of Material controls), which would mix a second language into an English screen. Add a language here with its strings.
     androidResources { localeFilters += "en" }
-    // Metadata for kotlin-reflect and the coroutine debugger: the app uses neither.
-    packaging { resources { excludes += setOf("kotlin/**", "DebugProbesKt.bin") } }
+    // Not used at run time: metadata for kotlin-reflect and the coroutine debugger, and one version stamp per library
+    // (Play reads those from the bundle's dependency list). The Apache licence came four times: annotation's copy stays.
+    packaging {
+        resources {
+            excludes += setOf("kotlin/**", "DebugProbesKt.bin", "META-INF/*.version")
+            excludes += setOf("META-INF/androidx/collection/**/LICENSE.txt", "META-INF/androidx/room/**/LICENSE.txt")
+        }
+    }
     // CORE-40: AGP puts an encrypted dependency list (random key) into the APK signing block, so two builds of the same
     // commit differed only there (.github/repro.sh). Play reads it from the bundle, which keeps it; the APK doesn't need it.
     dependenciesInfo {
