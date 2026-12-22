@@ -16,7 +16,7 @@ allprojects { afterEvaluate { p -> if (p.name == 'app') p.tasks.register('printT
   new File(System.getenv('CP_OUT')).text = p.tasks.getByName('testDebugUnitTest').classpath.files.join(':') } } } }
 G
 # CORE-29: also runs in CI (android.yml, mutation=true), where the runner's SDK and Maven Central need no local tricks.
-INIT=(--init-script gradle/local-mirror.gradle --init-script gradle/local-sdk.gradle); [ -n "${CI:-}" ] && INIT=()
+INIT=(--init-script gradle/local-mirror.gradle); [ -n "${CI:-}" ] && INIT=()
 CP_OUT=$PWD/$R/cp.txt ./gradlew -q --no-configuration-cache "${INIT[@]}" \
   --init-script $R/cp.gradle :app:compileDebugUnitTestKotlin :app:bundleDebugClassesToRuntimeJar :app:printTestCp
 rm -rf $R/main && mkdir $R/main && (cd $R/main && unzip -q "$(tr ':' '\n' < ../cp.txt | grep bundleDebugClassesToRuntimeJar)")

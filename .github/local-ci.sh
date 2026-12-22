@@ -11,7 +11,10 @@ cd "$(dirname "$0")/.."
 SDK="${ANDROID_HOME:-$HOME/android-sdk}"
 export ANDROID_HOME="$SDK"
 MIRROR=https://maven-central.storage-download.googleapis.com/maven2
-G=(./gradlew --init-script gradle/local-mirror.gradle --init-script gradle/local-sdk.gradle -q)
+G=(./gradlew --init-script gradle/local-mirror.gradle -q)
+# CI's Java brings its own zlib. Some containers put zlib-ng in /usr/local/lib, which compresses the same dex ~25 KB
+# worse and fails the size budget for nothing (2026-12-22): use the system zlib.
+[ -e /lib/x86_64-linux-gnu/libz.so.1 ] && export LD_LIBRARY_PATH=/lib/x86_64-linux-gnu
 
 setup() {
   if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
@@ -21,10 +24,7 @@ setup() {
     cd - >/dev/null
   fi
   yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-  "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;35.0.0" >/dev/null
-  # AGP 8.11 asks for target "android-37" but the SDK names it "android-37.0": gradle/local-sdk.gradle
-  # sets compileSdkMinor = 0 for local runs (an older copy-to-android-37 trick stopped working).
-  rm -rf "$SDK/platforms/android-37"
+  "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;35.0.0" >/dev/null
   # CORE-25: CI lint tools (actionlint, shellcheck) and the rehearsal's Python deps, from PyPI (reachable from sessions)
   # actionlint-py on its own: it has no wheel for every Python (3.13 container, 2026-12-05), and one missing wheel
   # made the whole --only-binary install fail silently (actionlint, shellcheck, pytest deps all absent).
@@ -43,10 +43,7 @@ case "${1:-all}" in
     MAVEN_MIRROR=$MIRROR bash .github/lint.sh
     bash .github/checks.sh
     bash .github/ci-lint.sh
-    # lint-vital is skipped locally: with platform android-37.0 it reports a false "MainActivity must extend
-    # android.app.Activity" here (CI's android-37 platform doesn't). CI runs it on every build.
-    "${G[@]}" testDebugUnitTest assembleRelease -x lintVitalRelease
-    echo "note: lint-vital skipped locally (CI runs it)"
+    "${G[@]}" testDebugUnitTest assembleRelease
     apk=app/build/outputs/apk/release/app-release.apk
     PATH="$PATH:$SDK/build-tools/35.0.0" bash .github/check-apk.sh "$apk" >/dev/null
     PATH="$PATH:$SDK/build-tools/35.0.0" bash .github/play-check.sh "$apk" | tail -1

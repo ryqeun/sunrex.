@@ -1077,8 +1077,8 @@ scenario_perms() {
   check "PERMS: settings opens (overlay off)" tap_desc "Settings"; sleep 2
   # The row may be below the fold. Slow drags of ~30% (no fling): a 300 ms swipe flung past it on API 26 and 34.
   opt_seen() {
-    local w h i; read -r w h < <(adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
-    for i in 1 2 3 4 5 6 7 8; do
+    local w h; read -r w h < <(adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
+    for _ in 1 2 3 4 5 6 7 8; do
       has_text "Optional on this phone" && return 0
       adb shell input swipe $((${w:-1080} / 2)) $((${h:-2000} * 7 / 10)) $((${w:-1080} / 2)) $((${h:-2000} * 4 / 10)) 1500; sleep 1
     done

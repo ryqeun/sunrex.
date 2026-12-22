@@ -10,7 +10,8 @@ plugins {
 
 android {
     namespace = "com.runes.sunrex"
-    compileSdk = 37
+    // 37.1: Compose 1.13 (BOM 2026.12) is built against it. targetSdk stays 37: no behaviour change for users.
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         // O2: final Play id (owner, 2026-12-03); code stays in package com.runes.sunrex (namespace).
@@ -96,6 +97,11 @@ android {
         compose = true
         buildConfig = true // A5: STANDBY_SERVICE
     }
+    // The app's own text is English only; without this the APK carries ~90 languages of library strings (TalkBack words
+    // of Material controls), which would mix a second language into an English screen. Add a language here with its strings.
+    androidResources { localeFilters += "en" }
+    // Metadata for kotlin-reflect and the coroutine debugger: the app uses neither.
+    packaging { resources { excludes += setOf("kotlin/**", "DebugProbesKt.bin") } }
     // CORE-40: AGP puts an encrypted dependency list (random key) into the APK signing block, so two builds of the same
     // commit differed only there (.github/repro.sh). Play reads it from the bundle, which keeps it; the APK doesn't need it.
     dependenciesInfo {

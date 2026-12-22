@@ -166,7 +166,7 @@ jobs:
           bash .github/browserstack/sequence.sh
           cp .github/tests/fixtures/testlab-oriole-37.xml res/tokay-37-en_US-portrait/test_result_1.xml
           python3 .github/testlab_results.py res gs://dry-run/realphones || true # the fixture holds one failing case on purpose
-          mkdir -p /tmp/repo && cp -r docs /tmp/repo/
+          mkdir -p /tmp/repo && cp -R docs /tmp/repo/
           python3 .github/realphone_report.py rows doctor/secrets-doctor.json --repo /tmp/repo >> "$GITHUB_STEP_SUMMARY"
           echo "Dry run: nothing committed. HANDOFF note that would be added:" >> "$GITHUB_STEP_SUMMARY"
           git diff --no-index docs/HANDOFF.md /tmp/repo/docs/HANDOFF.md | grep '^+-' >> "$GITHUB_STEP_SUMMARY" || true
