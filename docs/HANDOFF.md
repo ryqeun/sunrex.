@@ -49,8 +49,8 @@ _Last updated 2026-12-22 by [code]. Part A of `docs/HANDOFF-opus.md` is done; on
 2. Standby test, two nights on the Vivo: end of `docs/VIVO-TEST.md` (decides #7; options and a recommendation are on the issue).
 3. VIVO-TEST steps 9 to 11.
 4. The rest of Part B in `docs/HANDOFF-opus.md`: Drive key copy, Play Console account, first upload, testers, maroon hex.
-5. GitHub switches only you can flip (repo → Settings). **Advanced Security:** turn on Private vulnerability reporting, Dependabot
-   alerts, Secret scanning and Push protection. **Rules → Rulesets → New branch ruleset** for `main`: Restrict deletions and Block force pushes.
+5. GitHub switches: the `main` ruleset is on (no deletion, no force push, changes only through a PR). Still off on 2026-12-22 (checked by API):
+   **Settings → Advanced Security:** Private vulnerability reporting, Secret scanning, Push protection. Check Dependabot alerts there too.
 6. Delete old branches (GitHub in the browser → repo → Branches → bin icon). All can go except the first one:
 
 | Branch | Why |
@@ -59,7 +59,7 @@ _Last updated 2026-12-22 by [code]. Part A of `docs/HANDOFF-opus.md` is done; on
 | `ccr-b7b6c8f2-x52ey3`, `ccr-cbd1dcb2-cfbr56`, `claude/audit-fixes`, `claude/core-long`, `claude/core-night`, `claude/overnight-run-core-sgb91k`, `core-agp9` | Every commit is on main |
 | `claude/after-ring-list` #14, `claude/ci-secret-scope` #15, `claude/snooze-slot` #16, `claude/e2e-solve-diag` #17, `claude/empty-text-fab` #18, `claude/e2e-open-retry` #19 | Merged |
 | `claude/title-line-height` #12, `claude/store-docs` #13, `fix/zone-queue-missed` #20, `design/dino-home` #21, `perms/lighter-setup` #22, `ci/fast-shots` #23, `design/polish` #24, `ui/editor-insets` #25, `fix/line-after-forcestop` #26, `ui/audit-pass` #27, `docs/handoff-opus` #30 | Merged (squashed) |
-| `deps/compose-2026-12` #31, `fix/progress-after-death` #32, `ui/typed-time` #33, `docs/part-a-done`, `sec/ci-hardening`, `ui/small-phones` #34, `docs/after-34` #35 | Merged today (squashed) |
+| `deps/compose-2026-12` #31, `fix/progress-after-death` #32, `ui/typed-time` #33, `docs/part-a-done`, `sec/ci-hardening`, `ui/small-phones` #34, `docs/after-34` #35, `docs/ruleset-on` | Merged today (squashed) |
 | `dependabot/github_actions/actions-0f0a31946f` #5, `actions-92883c449b` #1, `dependabot/gradle/gradle-deps-e9b55f42c6` #29 | Merged, or their bumps are on main another way |
 | `ccr-d4f62ec0-14psw9` (1 commit) | Action version bumps, long on main |
 | `claude/deps-check` (2 commits) | Dependency bumps, main is newer |
