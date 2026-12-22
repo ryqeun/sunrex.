@@ -221,7 +221,14 @@ class RingActivity : ComponentActivity() {
             WakeCheck()
         } else {
             // Keyed by the ring itself (not a per-process counter), so progress matches after the app is killed.
-            val ringKey = serial.let { MissionProgress.key(RingState.alarmId, RingState.dueAt) }
+            // Before the service is up (or if it can't start) the alarm that opened this screen says which ring it is.
+            val ringKey = serial.let {
+                if (RingState.dueAt == 0L) {
+                    MissionProgress.key(intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0), intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0))
+                } else {
+                    MissionProgress.key(RingState.alarmId, RingState.dueAt)
+                }
+            }
             androidx.compose.runtime.key(ringKey) {
                 Mission(label, RingState.snooze, ringKey, onSnooze = { onSnoozed(label) }) { onSolved() }
             }

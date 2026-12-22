@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,25 +59,36 @@ internal fun TypedTime(state: TimePickerState, onBad: (Boolean) -> Unit) {
     var m by remember { mutableStateOf("") }
     val toMinutes = remember { FocusRequester() }
     val focus = LocalFocusManager.current
-    val pm = state.hour >= 12
-    fun badHour() = h.isNotEmpty() && typedHour(h, state.is24hour, pm) == null
+    // AM or PM as last chosen, not as the half-typed hour has it: "0" on the way to "08" must not turn 9 PM into 8 AM.
+    var pm by remember { mutableStateOf(state.hour >= 12) }
+    // The time before the box being typed in was touched: what an empty box or a wrong number goes back to.
+    var hourBefore by remember { mutableIntStateOf(state.hour) }
+    var minuteBefore by remember { mutableIntStateOf(state.minute) }
+    fun waiting() = h.isEmpty() || (h == "0" && !state.is24hour) // nothing to go by yet
+    fun badHour() = !waiting() && typedHour(h, state.is24hour, pm) == null
     fun badMinute() = m.isNotEmpty() && typedMinute(m) == null
-    fun changed() {
-        typedHour(h, state.is24hour, pm)?.let { state.hour = it }
-        typedMinute(m)?.let { state.minute = it }
+    fun typeHour(text: String) {
+        h = text
+        state.hour = (if (waiting()) null else typedHour(h, state.is24hour, pm)) ?: hourBefore
+        onBad(badHour() || badMinute())
+    }
+    fun typeMinute(text: String) {
+        m = text
+        state.minute = typedMinute(m) ?: minuteBefore
         onBad(badHour() || badMinute())
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Digits(h, hourText(state.hour, state.is24hour), R.string.hour, badHour(), ImeAction.Next, Modifier.weight(1f)) {
-                h = it
-                changed()
+            Digits(h, hourText(state.hour, state.is24hour), R.string.hour, badHour(), ImeAction.Next, Modifier.weight(1f), { hourBefore = state.hour }) {
+                typeHour(it)
                 // Two digits, or one that can't start a longer hour: on to the minutes.
                 if (!badHour() && (it.length == 2 || it.take(1) > "2")) toMinutes.requestFocus()
             }
-            Digits(m, "%02d".format(state.minute), R.string.minute, badMinute(), ImeAction.Done, Modifier.weight(1f).focusRequester(toMinutes)) {
-                m = it
-                changed()
+            Digits(m, "%02d".format(state.minute), R.string.minute, badMinute(), ImeAction.Done, Modifier.weight(1f).focusRequester(toMinutes), {
+                minuteBefore =
+                    state.minute
+            }) {
+                typeMinute(it)
                 if (it.length == 2 && !badMinute()) focus.clearFocus() // done: the keyboard makes room for the rest
             }
         }
@@ -84,8 +96,12 @@ internal fun TypedTime(state: TimePickerState, onBad: (Boolean) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 listOf(false to R.string.am, true to R.string.pm).forEach { (isPm, name) ->
                     FilterChip(
-                        selected = pm == isPm,
-                        onClick = { state.hour = state.hour % 12 + (if (isPm) 12 else 0) },
+                        selected = (state.hour >= 12) == isPm,
+                        onClick = {
+                            pm = isPm
+                            hourBefore = state.hour % 12 + (if (isPm) 12 else 0)
+                            typeHour("") // the box now shows the hour as it is on this clock, not a typed "19" beside AM
+                        },
                         label = { Text(stringResource(name), style = MaterialTheme.typography.titleMedium) },
                         colors = chipColors(),
                         modifier = Modifier.heightIn(min = 48.dp)
@@ -98,7 +114,7 @@ internal fun TypedTime(state: TimePickerState, onBad: (Boolean) -> Unit) {
 
 /** One box of up to two digits. Its label is what TalkBack reads: "Hour", "Minute". */
 @Composable
-private fun Digits(text: String, now: String, label: Int, bad: Boolean, action: ImeAction, modifier: Modifier, onType: (String) -> Unit) {
+private fun Digits(text: String, now: String, label: Int, bad: Boolean, action: ImeAction, modifier: Modifier, onStart: () -> Unit, onType: (String) -> Unit) {
     val big = MaterialTheme.typography.displaySmall.copy(textAlign = TextAlign.Center)
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
@@ -114,7 +130,10 @@ private fun Digits(text: String, now: String, label: Int, bad: Boolean, action: 
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = action),
         keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
         modifier = modifier.onFocusChanged {
-            if (it.isFocused && !focused) onType("")
+            if (it.isFocused && !focused) {
+                if (!bad) onStart()
+                onType("")
+            }
             focused = it.isFocused
         }
     )

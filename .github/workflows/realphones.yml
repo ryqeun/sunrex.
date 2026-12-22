@@ -19,7 +19,7 @@ on:
         default: false
 
 permissions:
-  contents: write # the report job commits docs/REALPHONE.md + the HANDOFF note
+  contents: read
 
 concurrency:
   group: realphones # one at a time: two runs would race for trial minutes and for the report commit
@@ -29,7 +29,10 @@ jobs:
   doctor:
     if: ${{ !inputs.dry_run }}
     uses: ./.github/workflows/secrets-check.yml
-    secrets: inherit
+    secrets: # only what the check reads: never the upload key
+      FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SA_JSON }}
+      FIREBASE_PROJECT: ${{ secrets.FIREBASE_PROJECT }}
+      PLAY_SA_JSON: ${{ secrets.PLAY_SA_JSON }}
 
   apks:
     needs: doctor
@@ -38,6 +41,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
@@ -54,14 +58,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      SA: ${{ secrets.FIREBASE_SA_JSON }}
-      PROJECT: ${{ secrets.FIREBASE_PROJECT }}
       ROWS: ${{ github.workspace }}/rows/testlab.jsonl
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: realphone-apks, path: apks }
       - name: Sign in (key file never printed, deleted after)
+        env: { SA: "${{ secrets.FIREBASE_SA_JSON }}", PROJECT: "${{ secrets.FIREBASE_PROJECT }}" }
         run: |
           umask 077; printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet
@@ -102,10 +106,12 @@ jobs:
       ROWS: ${{ github.workspace }}/rows/browserstack.jsonl
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: realphone-apks, path: apks }
       - run: pip install --quiet "--only-binary=:all:" Appium-Python-Client==5.3.1
       - name: Vivo ring + force-stop, then Samsung / Xiaomi if minutes are left
+        env: { BROWSERSTACK_USERNAME: "${{ secrets.BROWSERSTACK_USERNAME }}", BROWSERSTACK_ACCESS_KEY: "${{ secrets.BROWSERSTACK_ACCESS_KEY }}" }
         run: mkdir -p rows && bash .github/browserstack/sequence.sh
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -116,6 +122,8 @@ jobs:
     if: ${{ always() && !inputs.dry_run && needs.doctor.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write # commits docs/REALPHONE.md + the HANDOFF note
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -151,6 +159,7 @@ jobs:
       FAKE_STATES: queued,running,passed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - run: pip install --quiet "--only-binary=:all:" Appium-Python-Client==5.3.1 "google-auth>=2.30,<3" "requests>=2.31,<3" pytest
       - name: Script rehearsal (pytest, fake BrowserStack)
         run: python3 -m pytest -q .github/tests

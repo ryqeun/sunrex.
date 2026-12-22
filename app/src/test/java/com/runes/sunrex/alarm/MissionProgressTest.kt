@@ -1,6 +1,7 @@
 package com.runes.sunrex.alarm
 
 import android.content.Context
+import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.runes.sunrex.ui.RingActivity
@@ -37,5 +38,19 @@ class MissionProgressTest {
         Robolectric.buildActivity(RingActivity::class.java).setup()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, MissionProgress.load(context, ring))
+    }
+
+    /** The service couldn't start: the notification rings and this screen alone knows the alarm, from its intent. */
+    @Test
+    fun fallbackRingKeepsItsProgressToo() {
+        val ring = MissionProgress.key(5, 9_000)
+        MissionProgress.save(context, MissionProgress.key(3, 1_000), 2) // an older ring's
+        RingState.ringing.value = false
+        RingState.alarmId = 0
+        RingState.dueAt = 0
+        val intent = Intent(context, RingActivity::class.java).putExtra(AlarmScheduler.EXTRA_ID, 5L).putExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 9_000L)
+        Robolectric.buildActivity(RingActivity::class.java, intent).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(ring, DeviceStorage.prefs(context, "mission").getString("key", null))
     }
 }

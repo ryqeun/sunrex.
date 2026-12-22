@@ -26,7 +26,7 @@ setup() {
   # actionlint-py on its own: it has no wheel for every Python (3.13 container, 2026-12-05), and one missing wheel
   # made the whole --only-binary install fail silently (actionlint, shellcheck, pytest deps all absent).
   pip install --quiet actionlint-py 2>&1 | grep -v "running pip as the 'root'" || true
-  pip install --quiet shellcheck-py pytest "--only-binary=:all:" Appium-Python-Client==5.3.1 \
+  pip install --quiet zizmor==1.33.1 shellcheck-py pytest "--only-binary=:all:" Appium-Python-Client==5.3.1 \
     "google-auth>=2.30,<3" "requests>=2.31,<3" 2>&1 | grep -v "running pip as the 'root'" || true
   echo "sdk.dir=$SDK" > local.properties
   echo "Android SDK ready in $SDK"
