@@ -125,4 +125,14 @@ class MissionPickTest {
         repeat(90) { Wins.record(c, t + (10 + it) * day, tookMs = 1_000) }
         assertEquals(60, Wins.read(c, t + 99 * day).days.size)
     }
+
+    @Test
+    fun aSurpriseIsARealMissionAndStaysTheSameForOneRing() {
+        val any = MissionPick(MissionPick.Kind.ANY, MissionPick.HARD)
+        val seen = (0 until 200).map { any.settled("7:$it") }
+        assertEquals(seen, (0 until 200).map { any.settled("7:$it") })
+        assertEquals(MissionPick.Kind.entries.toSet() - MissionPick.Kind.ANY, seen.map { it.kind }.toSet())
+        assertEquals(setOf(MissionPick.HARD), seen.map { it.level }.toSet())
+        assertEquals(MissionPick(MissionPick.Kind.SHAKE), MissionPick(MissionPick.Kind.SHAKE).settled("1:1"))
+    }
 }

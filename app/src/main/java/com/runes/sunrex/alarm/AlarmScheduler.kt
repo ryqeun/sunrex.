@@ -22,7 +22,7 @@ class AlarmScheduler(private val context: Context) {
         if (!alarm.enabled) return cancel(alarm.id)
         MissedCheck.keepDueTime(context, alarm.id) // L1: its armed time came due but hasn't rung yet: not replaced
         MissionPick.save(context, alarm)
-        val at = nextRing(alarm.hour, alarm.minute, alarm.days, alarm.skipAt)
+        val at = nextRing(alarm)
         scheduleAt(alarm.id, at, alarm.label, alarm.sound, Snooze(alarm.id, alarm.snoozeCount, alarm.snoozeMinutes, 0))
         // Enough to compute the next ring without the database (before first unlock).
         prefs.edit().putInt("$DAYS${alarm.id}", alarm.days).putInt("$HM${alarm.id}", alarm.hour * 60 + alarm.minute).apply()
@@ -366,6 +366,19 @@ class AlarmScheduler(private val context: Context) {
             val t = nextTrigger(hour, minute, days, now)
             if (days == 0 || t != skipAt) return t
             return nextTrigger(hour, minute, days, java.time.Instant.ofEpochMilli(t).atZone(now.zone))
+        }
+
+        /**
+         * When [a] rings next. A holiday counts for repeating alarms only, and never longer than [Holiday.MAX_DAYS]: a
+         * damaged value or a clock set back years must not keep an alarm quiet for good.
+         */
+        fun nextRing(a: Alarm, now: ZonedDateTime = WallClock.zoned()): Long {
+            val from = if (a.repeats && Holiday.isOn(a.pauseUntil, now.toInstant().toEpochMilli())) {
+                java.time.Instant.ofEpochMilli(a.pauseUntil - 1).atZone(now.zone) // an alarm at the very end still rings
+            } else {
+                now
+            }
+            return nextRing(a.hour, a.minute, a.days, a.skipAt, from)
         }
         const val WAKE_ID = -2L // the re-ring after a missed wake check
         private const val WAKE_CHECK_CODE = -1000

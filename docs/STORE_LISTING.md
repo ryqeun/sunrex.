@@ -1,7 +1,7 @@
 # Google Play store listing (updated Dec 23 2026)
 
 Text to paste into Play Console → Grow → Store presence → Main store listing. Every line is true for the code on
-`main` as of Dec 23, 2026 (sums, shake and memory missions, no billing, no INTERNET permission). Re-check before pasting if a
+`main` as of Dec 23, 2026 (sums, shake, memory and typing missions, no billing, no INTERNET permission). Re-check before pasting if a
 mission, a paid unlock or a network library has been added since.
 
 ## App name (30 max)
@@ -20,7 +20,7 @@ Spare: `Mission alarm clock: solve sums to stop it. No ads, no account, no inter
 Sunrex is an alarm clock with a grudge. When it rings, you don't get a Stop button. You get maths.
 
 SOLVE IT TO STOP IT
-• Three quick sums stand between you and silence. Or pick another fight: shake the phone, or remember which tiles lit up.
+• Three quick sums stand between you and silence. Or pick another fight: shake the phone, remember which tiles lit up, type a sentence, or let Sunrex surprise you.
 • Easy, normal or hard, for each alarm.
 • Wrong answer? "Nice try." You get a fresh sum, and your progress stays.
 • The Back button doesn't get you out.
@@ -43,7 +43,8 @@ BUILT TO ACTUALLY RING
 YOUR ALARMS
 • Repeat on any days, or once. Skip the next ring without turning the alarm off.
 • Three built-in sounds (beeps, siren, rising chimes) or any ringtone on your phone.
-• Volume that rises so it starts kind and ends loud.
+• Volume that rises so it starts kind and ends loud, in ten seconds or a whole minute.
+• Going away? Repeating alarms stay quiet and come back by themselves.
 • Quick naps: ring me in 10, 20, 30 or 60 minutes.
 • Your mornings: how many in a row, your best run, and how fast you get up.
 • Labels, so 6:00 knows it's for the gym.

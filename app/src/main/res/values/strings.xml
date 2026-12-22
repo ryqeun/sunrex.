@@ -228,7 +228,46 @@
     <string name="tile">Tile %1$d</string>
     <string name="tile_lit">Tile %1$d, lit</string>
 
+    <string name="mission_type_name">Typing</string>
+    <string name="mission_any_name">Surprise me</string>
+    <string name="mission_about_type">Copy my sentence, letter by letter. Capitals don\'t matter.</string>
+    <string name="mission_about_any">A different fight each time. You find out when it rings.</string>
+    <string name="mission_typing">Copy this: %1$d/%2$d</string>
+    <string name="mission_type_here">Type it here</string>
+    <string name="mission_type_hint">Capitals and dots don\'t matter.</string>
+    <string name="mission_typo">Typo. Fix it.</string>
+    <string-array name="type_sentences">
+        <item>My feet are on the floor.</item>
+        <item>I am awake and I am winning.</item>
+        <item>The bed is a trap.</item>
+        <item>Today I got up first.</item>
+        <item>Coffee is that way.</item>
+        <item>I will not go back to bed.</item>
+        <item>A tiny T-rex runs my life.</item>
+        <item>Good morning, I suppose.</item>
+        <item>My pillow is not my boss.</item>
+        <item>Curtains open, eyes open.</item>
+    </string-array>
+    <string name="mission_try">Try it now</string>
+    <string name="practice">Just practice</string>
+    <string name="practice_end">Stop practising</string>
+    <string name="gentle_title">Start quietly</string>
+    <string name="gentle_about">Takes a minute to get loud, instead of ten seconds.</string>
+    <string name="vibrate_title">Vibrate</string>
+    <string name="vibrate_about">If the sound can\'t be heard, I shake the phone anyway.</string>
+
+    <!-- Holiday -->
+    <string name="holiday_title">Going away?</string>
+    <string name="holiday_about">Repeating alarms stay quiet, then come back by themselves. One-time alarms still ring.</string>
+    <string name="holiday_until">Quiet until %1$s</string>
+    <string name="holiday_end">I\'m back, ring again</string>
+    <string name="paused_until">Quiet until %1$s</string>
+    <string name="home_away">Enjoy the lie-in.</string>
+    <string name="home_away_hint">I\'m back %1$s, %2$s.</string>
+
     <!-- Mornings -->
+    <string name="milestone_won">Done</string>
+    <string name="milestone_left">%1$d to go</string>
     <string name="mornings_title">Your mornings</string>
     <plurals name="mornings_link">
         <item quantity="one">%1$d morning won</item>

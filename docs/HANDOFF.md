@@ -33,7 +33,8 @@ _Last updated 2026-12-23 by [code]. Overnight pass: new look, missions, mornings
   #35 (51079197669) green and `sunrex-play.aab` refreshed on "play-bundle" (versionCode 35); safety (51079197611) green.
 - **The look (Dec 23):** flat night and maroon, clean shapes, Sunrex standing on things, folds. The Dec 22 marker look is gone. Rules in `docs/BRAND.md`.
 - **New (Dec 23):** shake and memory missions, difficulty, sums as a way out, naps, undo delete, duplicate, snooze status, "Your mornings",
-  "Still up?" per alarm, voice and icon shortcuts. Database is version 4. Not yet seen on a real phone.
+  "Still up?" per alarm, voice and icon shortcuts. Second batch: typing, "Surprise me", practice, "Going away?", quiet start, vibration switch,
+  milestones. Database is version 5. Not yet seen on a real phone.
 - **New today:** "Type the time instead" in the alarm editor; brand guide brought up to date; Samsung button opens
   "Never auto sleeping apps" (checked on a real S24); Honor's own shortcut.
 - **Small phones (#34):** on a 569dp tall phone the last keypad row was off screen while ringing; now every key shows. Warnings no

@@ -145,6 +145,24 @@ class MissionScreenTest {
     }
 
     @Test
+    fun typingTheSentenceSolvesItAndATypoSaysSo() {
+        show(MissionPick.Kind.TYPE, level = 0)
+        val all = app.resources.getStringArray(R.array.type_sentences)
+        val sentence = all.single { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        val box = compose.onNode(androidx.compose.ui.test.hasSetTextAction())
+        fun type(s: String) {
+            box.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString(s)) }
+            pump()
+        }
+        type("zz")
+        text(R.string.mission_typo).assertExists()
+        type(sentence.dropLast(4))
+        assertEquals(0, solved)
+        type(sentence.lowercase().replace(".", "").replace("'", "")) // capitals and dots don't count
+        assertEquals(1, solved)
+    }
+
+    @Test
     fun sumsAreTheWayOutAndNeverAShorterOne() {
         show(MissionPick.Kind.SHAKE, level = 0)
         press(text(R.string.mission_sums_instead))

@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,7 +69,8 @@ class MainActivity : ComponentActivity() {
                     )
                 } else if (settings) {
                     BackHandler { settings = false }
-                    SettingsScreen(onBack = { settings = false })
+                    val alarms by vm.alarms.collectAsState()
+                    SettingsScreen(onBack = { settings = false }, alarms, vm::pauseAll)
                 } else if (mornings) {
                     BackHandler { mornings = false }
                     MorningsScreen(onBack = { mornings = false })

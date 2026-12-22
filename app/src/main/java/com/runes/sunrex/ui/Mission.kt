@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -64,10 +65,12 @@ internal enum class Going { NONE, RIGHT, WRONG }
 /**
  * The ring screen. Top: the time and Sunrex, standing on the edge of the panel. Panel: one mission ([MissionPick]), and
  * below it the only other thing you may do, snooze. Snoozing always costs one normal sum, whatever the mission is.
+ * Without a [ringKey] it is only practice: nothing is remembered.
  */
 @Composable
-fun Mission(label: String, snooze: Snooze, ringKey: String, pick: MissionPick = MissionPick(), onSnooze: () -> Unit, onSolved: () -> Unit) {
+fun Mission(label: String, snooze: Snooze, ringKey: String?, chosen: MissionPick = MissionPick(), onSnooze: () -> Unit, onSolved: () -> Unit) {
     val context = LocalContext.current
+    val pick = remember(ringKey, chosen) { chosen.settled(ringKey ?: "${System.nanoTime()}") }
     // rememberSaveable: progress survives rotation, theme changes and the process being killed in the background.
     var snoozing by rememberSaveable { mutableStateOf(false) }
     // Shaking or memory can be impossible for someone, or on some phone: sums always are the way out, never a shorter one.
@@ -76,8 +79,8 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, pick: MissionPick = 
     val level = if (snoozing || (sumsInstead && pick.level < MissionPick.NORMAL)) MissionPick.NORMAL else pick.level
     val needed = if (snoozing) 1 else MissionKinds.needed(kind, level)
     // Also on disk per ring: after the app is killed the screen may come back without its saved state.
-    var solved by rememberSaveable { mutableIntStateOf(MissionProgress.load(context, ringKey)) }
-    LaunchedEffect(solved, snoozing) { if (!snoozing) MissionProgress.save(context, ringKey, solved) }
+    var solved by rememberSaveable { mutableIntStateOf(ringKey?.let { MissionProgress.load(context, it) } ?: 0) }
+    LaunchedEffect(solved, snoozing) { if (!snoozing && ringKey != null) MissionProgress.save(context, ringKey, solved) }
     var going by remember { mutableStateOf(Going.NONE) }
 
     fun step() {
@@ -87,7 +90,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, pick: MissionPick = 
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
             val bigFont = LocalDensity.current.fontScale > BIG_FONT
             val tight = maxHeight < TIGHT_BELOW
             // What is left above a full-size keypad goes to Sunrex; a short phone gets a small one, then none.
@@ -154,6 +157,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, pick: MissionPick = 
                                 MissionPick.Kind.MATH -> Sums(level, tight, going, { going = it }) { step() }
                                 MissionPick.Kind.SHAKE -> Shakes(solved, needed, tight) { step() }
                                 MissionPick.Kind.MEMORY -> Memory(level, tight, going, { going = it }) { step() }
+                                else -> Typing(tight, { going = it }) { step() }
                             }
                         }
                         if (kind != MissionPick.Kind.MATH) {
@@ -185,7 +189,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, pick: MissionPick = 
                             TextButton(onClick = {
                                 snoozing = false
                                 // Nothing was saved while snoozing: what was already solved is still there.
-                                solved = MissionProgress.load(context, ringKey)
+                                solved = ringKey?.let { MissionProgress.load(context, it) } ?: 0
                                 going = Going.NONE
                             }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.mission_never_mind)) }
                         }
@@ -217,6 +221,7 @@ internal object MissionKinds {
         MissionPick.Kind.MATH -> MathMission.PROBLEMS
         MissionPick.Kind.SHAKE -> SHAKES[level.coerceIn(SHAKES.indices)]
         MissionPick.Kind.MEMORY -> ROUNDS
+        else -> level.coerceIn(MissionPick.EASY, MissionPick.HARD) + 1 // sentences
     }
 
     @Composable
@@ -224,6 +229,7 @@ internal object MissionKinds {
         MissionPick.Kind.MATH -> stringResource(R.string.mission_progress, needed, solved + 1, needed)
         MissionPick.Kind.SHAKE -> stringResource(R.string.mission_shake)
         MissionPick.Kind.MEMORY -> stringResource(R.string.mission_memory, solved + 1, needed)
+        else -> stringResource(R.string.mission_typing, solved + 1, needed)
     }
 }
 

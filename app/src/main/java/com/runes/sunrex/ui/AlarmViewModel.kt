@@ -41,7 +41,7 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
         StandbyService.update(getApplication())
     }
 
-    fun setEnabled(alarm: Alarm, enabled: Boolean) = save(alarm.copy(enabled = enabled))
+    fun setEnabled(alarm: Alarm, enabled: Boolean) = save(alarm.copy(enabled = enabled, pauseUntil = 0)) // switched on by hand: it rings, holiday or not
 
     /** Skip only the next ring of a repeating alarm; returns the skipped ring time. */
     fun skipNext(alarm: Alarm): Long {
@@ -54,6 +54,17 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
     fun unskip(alarm: Alarm) {
         save(alarm.copy(skipAt = 0))
         EventLog.add(getApplication(), "un-skipped #${alarm.id}")
+    }
+
+    /** Holiday for every repeating alarm: quiet until [until], or back at once with 0. */
+    fun pauseAll(until: Long) = viewModelScope.launch(Dispatchers.IO) {
+        dao().getAll().filter { it.repeats && it.pauseUntil != until }.forEach {
+            val a = it.copy(pauseUntil = until)
+            dao().upsert(a)
+            scheduler.schedule(a)
+        }
+        EventLog.add(getApplication(), if (until == 0L) "holiday off" else "holiday until ${java.util.Date(until)}")
+        StandbyService.update(getApplication())
     }
 
     fun delete(alarm: Alarm) = viewModelScope.launch(Dispatchers.IO) {

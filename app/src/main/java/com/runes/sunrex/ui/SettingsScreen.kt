@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,18 +53,21 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.EventLog
+import com.runes.sunrex.alarm.Holiday
 import com.runes.sunrex.alarm.PermissionState
+import com.runes.sunrex.data.Alarm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, alarms: List<Alarm> = emptyList(), onHoliday: (Long) -> Unit = {}) {
     val context = LocalContext.current
     // Bumped on resume so statuses refresh after returning from system settings.
     var tick by remember { mutableIntStateOf(0) }
@@ -166,6 +170,28 @@ fun SettingsScreen(onBack: () -> Unit) {
                                     Permissions.openFor(context, item)
                                 }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.fix_it)) }
                             }
+                        }
+                    }
+
+                    if (alarms.any { it.enabled && it.repeats }) {
+                        val away = Holiday.current(alarms, System.currentTimeMillis())
+                        Fold(
+                            stringResource(R.string.holiday_title),
+                            if (away > 0) stringResource(R.string.holiday_until, dateText(away)) else stringResource(R.string.off),
+                            isOpen(4),
+                            { toggle(4) }
+                        ) {
+                            Text(stringResource(R.string.holiday_about), color = Soft)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Holiday.CHOICES.forEach { d ->
+                                    OutlinedButton(
+                                        { onHoliday(Holiday.until(d)) },
+                                        Modifier.weight(1f).heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(4.dp)
+                                    ) { Text(pluralStringResource(R.plurals.unit_days, d, d), textAlign = TextAlign.Center) }
+                                }
+                            }
+                            if (away > 0) Button({ onHoliday(0) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.holiday_end)) }
                         }
                     }
 

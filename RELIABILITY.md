@@ -91,6 +91,8 @@ Vivo V2453A (Android 16) via the event log.
 | 81 | **2026-12-23 (audit):** the alarm sound stops by itself mid-ring (Android's media service crashed) | Sunrex kept vibrating but stayed silent until solved | The 10 s watchdog sees that nothing is playing and starts the sound again | U `RingServiceEffectsTest.aSoundThatDiesMidRingStartsAgain` |
 | 82 | **2026-12-23 (audit):** "Skip next ring", then a look at the standby notice | The notice still named the skipped ring | It names the ring that will really come | U `StandbyServiceTest` |
 | 83 | **2026-12-23:** another app sends a broken "set an alarm" request | New way in, so checked from the start | The editor opens with clean values; nothing is saved until the user taps Save | U `AskedAlarmTest` |
+| 84 | **2026-12-23:** "Going away" with a damaged end date, or the clock set back years | New: an alarm could stay quiet for good | A pause longer than 31 days is ignored; it only ever counts for repeating alarms; switching an alarm on by hand ends it | U `HolidayTest` |
+| 85 | **2026-12-23:** vibration is off for an alarm and the sound can't be heard (no playable sound, or "total silence") | New: nothing at all would reach the sleeper | The phone vibrates anyway | U `RingServiceEffectsTest.vibrationCanBeOffButNeverWhenTheSoundCantBeHeard` |
 
 ## Permissions audit (PERMS-1, 2026-12-04)
 

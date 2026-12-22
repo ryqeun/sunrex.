@@ -207,6 +207,37 @@ class RingServiceEffectsTest {
         c.destroy()
     }
 
+    private fun options(id: Long, vibrate: Boolean = true, gentle: Boolean = false) =
+        MissionPick.save(ApplicationProvider.getApplicationContext(), com.runes.sunrex.data.Alarm(id, 7, 0, vibrate = vibrate, gentle = gentle))
+
+    @Test
+    fun aQuietStartTakesAMinuteAndASoundThatComesBackIsLoud() {
+        options(71, gentle = true)
+        ShadowMediaPlayer.setMediaInfoProvider { _: DataSource -> ShadowMediaPlayer.MediaInfo(600_000, 0) } // a short loop floods the queue
+        val c = start(ring(71, 7_100_000L))
+        assertEquals(0.1f, c.get().volume, 0.001f)
+        idle(10_500)
+        assertTrue("${c.get().volume}", c.get().volume < 0.4f)
+        idle(51_000)
+        assertEquals(1f, c.get().volume, 0.001f)
+        player(c.get())!!.stop()
+        idle(10_500)
+        assertTrue("${c.get().volume}", c.get().volume >= 0.5f)
+        c.destroy()
+    }
+
+    @Test
+    fun vibrationCanBeOffButNeverWhenTheSoundCantBeHeard() {
+        options(72, vibrate = false)
+        val c = start(ring(72, 7_200_000L))
+        assertTrue(!shadowOf(vibrator).isVibrating)
+        c.destroy()
+        ShadowMediaPlayer.setMediaInfoProvider { _: DataSource -> ShadowMediaPlayer.MediaInfo(0, 0) }
+        val d = start(ring(72, 7_300_000L))
+        assertTrue(shadowOf(vibrator).isVibrating)
+        d.destroy()
+    }
+
     @Test
     fun noPlayableSoundBeepsEverySecond() {
         ShadowMediaPlayer.setMediaInfoProvider { _: DataSource -> ShadowMediaPlayer.MediaInfo(0, 0) }

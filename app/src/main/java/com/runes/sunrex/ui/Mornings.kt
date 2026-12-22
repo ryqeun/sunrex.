@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -87,6 +88,26 @@ fun MorningsScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
                     }
                 }
             }
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                val next = MILESTONES.firstOrNull { it > wins.best }
+                MILESTONES.forEach { m ->
+                    val won = wins.best >= m
+                    Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(72.dp).background(if (won) Gold else Ray, CircleShape), contentAlignment = Alignment.Center) {
+                            BigTime("$m", 24.sp, if (won) MaroonDeep else Soft)
+                        }
+                        Text(
+                            when {
+                                won -> stringResource(R.string.milestone_won)
+                                else -> stringResource(R.string.milestone_left, m - wins.streak)
+                            },
+                            Modifier.padding(top = 6.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (m == next) Gold else Soft
+                        )
+                    }
+                }
+            }
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Fact(stringResource(R.string.mornings_total), "${wins.total}")
                 Fact(stringResource(R.string.mornings_best), "${wins.best}")
@@ -109,3 +130,4 @@ private fun Fact(name: String, value: String) {
 private fun secondsText(s: Int) = if (s < 60) stringResource(R.string.seconds, s) else stringResource(R.string.minutes_seconds, s / 60, s % 60)
 
 private const val WEEKS = 5
+private val MILESTONES = listOf(7, 30, 100)

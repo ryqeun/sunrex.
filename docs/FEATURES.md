@@ -15,10 +15,10 @@ make an alarm less likely to ring. No feature here needs the internet, an accoun
 | 5 | A way out: swap any mission for sums while it rings | Ring screen | Done |
 | 6 | "Still up?" check a few minutes later, can be off per alarm | Alarm, Mission | Done |
 | 7 | Snooze that costs a sum, off by default | Alarm, Snooze | Done |
-| 8 | Typing mission: copy one short sentence | Alarm, Mission | Next |
-| 9 | Try a mission before trusting it | Alarm, Mission | Next |
-| 10 | Surprise me: a different mission each morning | Alarm, Mission | Next |
-| 11 | How many rounds: 1 to 5 | Alarm, Mission | Next |
+| 8 | Typing mission: copy a short sentence | Alarm, Mission | Done |
+| 9 | Try a mission before trusting it | Alarm, Mission | Done |
+| 10 | Surprise me: a different mission each morning | Alarm, Mission | Done |
+| 11 | How many rounds: 1 to 5 (only if easy, normal and hard turn out not to be enough) | Alarm, Mission | Later |
 | 12 | Walk mission: 20 steps (needs a new permission: ask the owner) | Alarm, Mission | Later |
 | 13 | Scan mission: scan a barcode in the bathroom (needs the camera: ask the owner) | Alarm, Mission | Later |
 
@@ -35,7 +35,7 @@ make an alarm less likely to ring. No feature here needs the internet, an accoun
 | 21 | Labels | Alarm | Done |
 | 22 | "Set an alarm for 7" by voice opens it filled in, you save it | Outside the app | Done |
 | 23 | Hold the app icon: New alarm | Phone home screen | Done |
-| 24 | Pause everything until a date (holiday) | List menu | Next |
+| 24 | Going away: repeating alarms quiet for 3, 7 or 14 days, then back by themselves | Settings | Done |
 | 25 | A date for a one-time alarm | Alarm | Next |
 | 26 | Shift work: a pattern such as 4 days on, 4 off | Alarm, Repeat | Later |
 
@@ -47,8 +47,8 @@ make an alarm less likely to ring. No feature here needs the internet, an accoun
 | 29 | Hear a sound before choosing it | Alarm, Sound | Done |
 | 30 | Volume that rises | Ring | Done |
 | 31 | A sound that dies mid-ring starts again | Ring | Done |
-| 32 | Slow or fast rise | Alarm, Sound | Next |
-| 33 | Vibration on or off | Alarm, Sound | Next |
+| 32 | Start quietly: a minute to get loud | Alarm, Sound | Done |
+| 33 | Vibration on or off, but never off when the sound can't be heard | Alarm, Sound | Done |
 | 34 | Two more built-in sounds, if the size budget allows | Alarm, Sound | Later |
 
 ## Trust
@@ -70,7 +70,7 @@ make an alarm less likely to ring. No feature here needs the internet, an accoun
 | 44 | Mornings in a row | List | Done |
 | 45 | Five weeks of suns, best run, total, usual time to get up | Your mornings | Done |
 | 46 | Sunrex reacts to how you are doing | Everywhere | Done |
-| 47 | Milestones at 7, 30 and 100 mornings | Your mornings | Next |
+| 47 | Milestones at 7, 30 and 100 mornings | Your mornings | Done |
 | 48 | A morning picture you can share yourself | Your mornings | Later |
 | 49 | Home screen widget: next alarm and streak | Phone home screen | Later |
 | 50 | Save and load your alarms as a file | Settings | Later |

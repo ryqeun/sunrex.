@@ -25,7 +25,13 @@ data class Alarm(
     /** 0 easy, 1 normal, 2 hard. */
     val level: Int = 1,
     /** Ask "Still up?" a few minutes after the mission. */
-    val stillUp: Boolean = true
+    val stillUp: Boolean = true,
+    /** Shake the phone too while it rings. */
+    val vibrate: Boolean = true,
+    /** Start very quietly and take a minute to get loud. */
+    val gentle: Boolean = false,
+    /** Holiday: a repeating alarm stays quiet until this moment (epoch ms), then carries on by itself; 0 = none. */
+    val pauseUntil: Long = 0
 ) {
     val repeats: Boolean get() = days != 0
 }

@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmScheduler
+import com.runes.sunrex.alarm.Holiday
 import com.runes.sunrex.alarm.PermissionState
 import com.runes.sunrex.alarm.clockText
 import com.runes.sunrex.alarm.durationText
@@ -248,8 +249,13 @@ fun AlarmListScreen(
                                 }
                             },
                             onUnskip = { vm.unskip(alarm) },
-                            onCopy = { editing = alarm.copy(id = 0, skipAt = 0) }
+                            onCopy = { editing = alarm.copy(id = 0, skipAt = 0, pauseUntil = 0) }
                         )
+                    }
+                    if (Holiday.current(alarms, System.currentTimeMillis()) > 0) {
+                        item(key = "back") {
+                            TextButton({ vm.pauseAll(0) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.holiday_end)) }
+                        }
                     }
                     item(key = "test") {
                         // Proof on demand, quiet: it matters on the first day, not every day.
@@ -274,7 +280,7 @@ fun AlarmListScreen(
                     onSave = {
                         vm.save(it)
                         editing = null
-                        val inMs = AlarmScheduler.nextRing(it.hour, it.minute, it.days, it.skipAt) - System.currentTimeMillis()
+                        val inMs = AlarmScheduler.nextRing(it) - System.currentTimeMillis()
                         scope.launch { snackbar.showSnackbar(context.getString(R.string.rings_in, localizedDuration(context, inMs))) }
                         askJustInTime()
                     },
@@ -370,7 +376,13 @@ private fun AlarmRow(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (skipping) Text(stringResource(R.string.skipping_day, dayName(alarm.skipAt)), color = Gold, style = MaterialTheme.typography.bodyMedium)
+                    val back = alarm.pauseUntil.takeIf { alarm.enabled && alarm.repeats && Holiday.isOn(it, System.currentTimeMillis()) }
+                    if (back != null) Text(stringResource(R.string.paused_until, dateText(back)), color = Gold, style = MaterialTheme.typography.bodyMedium)
+                    if (skipping &&
+                        back == null
+                    ) {
+                        Text(stringResource(R.string.skipping_day, dayName(alarm.skipAt)), color = Gold, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
                 val switchDesc = stringResource(R.string.alarm_switch_desc, time)
                 Switch(
@@ -406,6 +418,10 @@ private fun AlarmRow(
 
 private val FAB_ZONE = 88.dp
 private val HERO_SUN = 220.dp // where Sunrex stands on the screen
+
+/** "Tue, 30 Dec", the phone's own way. */
+internal fun dateText(at: Long): String = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault())
+    .format(java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEdMMM")))
 
 private fun dayName(at: Long): String = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).dayOfWeek
     .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())

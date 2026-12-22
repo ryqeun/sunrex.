@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmScheduler
+import com.runes.sunrex.alarm.Holiday
 import com.runes.sunrex.alarm.PermissionState
 import com.runes.sunrex.data.Alarm
 import java.text.DateFormat
@@ -61,19 +62,29 @@ internal sealed interface HomeMood {
     data object AllOff : HomeMood
     data class Won(val at: Long, val streak: Int, val next: Long?) : HomeMood
     data class Snoozed(val at: Long) : HomeMood
+    data class Away(val until: Long, val next: Long) : HomeMood
     data class Next(val at: Long, val night: Boolean) : HomeMood
 }
 
 internal fun homeMood(alarms: List<Alarm>, warnings: List<PermissionState.Item>, wins: Wins.State, now: Long, snoozedTo: Long = 0): HomeMood {
-    val next = alarms.filter { it.enabled }.minOfOrNull { AlarmScheduler.nextRing(it.hour, it.minute, it.days, it.skipAt) }
+    val next = alarms.filter { it.enabled }.minOfOrNull { AlarmScheduler.nextRing(it) }
     val hour = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).hour
     return when {
         PermissionState.Item.NOT_KILLED in warnings -> HomeMood.Killed
+
         alarms.isEmpty() -> HomeMood.Empty
+
         snoozedTo > now -> HomeMood.Snoozed(snoozedTo)
+
         warnings.isNotEmpty() -> HomeMood.Fix
+
         wins.lastAt in (now - WON_FOR_MS)..now -> HomeMood.Won(wins.lastAt, wins.streak.coerceAtLeast(1), next)
+
         next == null -> HomeMood.AllOff
+
+        // Only while nothing rings before it ends: a one-time alarm tomorrow is what matters then.
+        Holiday.current(alarms, now).let { it in 1..next } -> HomeMood.Away(Holiday.current(alarms, now), next)
+
         else -> HomeMood.Next(next, hour >= NIGHT_FROM || hour < NIGHT_UNTIL)
     }
 }
@@ -123,6 +134,12 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onMornin
         )
 
         is HomeMood.Snoozed -> Triple(Mood.YAWN, stringResource(R.string.home_snoozed, time(state.at)), stringResource(R.string.home_snoozed_hint))
+
+        is HomeMood.Away -> Triple(
+            Mood.SLEEPING,
+            stringResource(R.string.home_away),
+            stringResource(R.string.home_away_hint, dayLabel(state.next, now), time(state.next))
+        )
 
         is HomeMood.Next -> Triple(
             if (state.night) Mood.YAWN else Mood.GRIN,

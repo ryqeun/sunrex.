@@ -50,6 +50,14 @@ class HomeMoodTest {
     }
 
     @Test
+    fun aHolidaySleepsUnlessAOneTimeAlarmRingsFirst() {
+        val until = com.runes.sunrex.alarm.Holiday.until(7)
+        val away = alarm.copy(pauseUntil = until)
+        assertEquals(until, (homeMood(listOf(away), emptyList(), none, noon) as HomeMood.Away).until)
+        assertTrue(homeMood(listOf(away, alarm.copy(id = 2, days = 0)), emptyList(), none, noon) is HomeMood.Next)
+    }
+
+    @Test
     fun nightCountdownYawns() {
         val day = homeMood(listOf(alarm), emptyList(), none, noon)
         val late = homeMood(listOf(alarm), emptyList(), none, night)

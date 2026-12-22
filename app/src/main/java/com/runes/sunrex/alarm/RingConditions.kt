@@ -11,6 +11,14 @@ import android.os.PowerManager
 
 /** The phone's state at ring start, logged so a silent or late morning can be explained. Read only, never changed. */
 object RingConditions {
+    /** Nothing plays, or Do Not Disturb's "total silence" mutes even alarms: only vibration and the screen are left. */
+    fun unheard(c: Context, playing: Any?): Boolean {
+        val silent =
+            playing == null || c.getSystemService(NotificationManager::class.java).currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE
+        if (silent) EventLog.add(c, "no sound to hear: vibrating although it is off for this alarm")
+        return silent
+    }
+
     /** Silent/vibrate don't mute alarm-usage sound; DND "total silence" does, and no app can override it. */
     fun logPhoneMode(c: Context) {
         val ringer = when (c.getSystemService(AudioManager::class.java).ringerMode) {

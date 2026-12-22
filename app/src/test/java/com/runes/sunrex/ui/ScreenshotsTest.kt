@@ -199,6 +199,15 @@ class ScreenshotsTest {
             compose.onNodeWithText(app.getString(com.runes.sunrex.R.string.time_type)).performClick()
         }) { AlarmEditor(Alarm(hour = 7, minute = 0), onDismiss = {}, onSave = {}, onDelete = null) }
         shoot(size, "settings") { SettingsScreen(onBack = {}) }
+        shoot(size, "settings-away", settle = {
+            pump()
+            compose.onNodeWithText(
+                app.getString(com.runes.sunrex.R.string.holiday_title)
+            ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            compose.onNode(androidx.compose.ui.test.hasScrollAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) {
+                it(0f, 600f)
+            }
+        }) { SettingsScreen(onBack = {}, samples.map { it.copy(pauseUntil = com.runes.sunrex.alarm.Holiday.until(7)) }) }
         shoot(size, "firstrun") { FirstRun(onTest = {}, onFinish = {}) }
         MissionPick.Kind.entries.forEach { k ->
             shoot(size, if (k == MissionPick.Kind.MATH) "ring" else "ring-${k.key}") {

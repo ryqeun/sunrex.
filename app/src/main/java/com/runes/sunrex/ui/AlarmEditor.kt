@@ -41,6 +41,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -81,6 +82,7 @@ import androidx.compose.ui.unit.sp
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.MissionPick
+import com.runes.sunrex.alarm.Snooze
 import com.runes.sunrex.alarm.Sounds
 import com.runes.sunrex.alarm.clockText
 import com.runes.sunrex.alarm.safeTime
@@ -105,6 +107,10 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
     var mission by remember { mutableStateOf(MissionPick.of(initial).kind) }
     var level by remember { mutableIntStateOf(MissionPick.of(initial).level) }
     var stillUp by remember { mutableStateOf(initial.stillUp) }
+    var vibrate by remember { mutableStateOf(initial.vibrate) }
+    var gentle by remember { mutableStateOf(initial.gentle) }
+    var trying by remember { mutableStateOf(false) } // the mission is played once, without an alarm
+    val scroll = rememberScrollState()
     var open by remember { mutableIntStateOf(-1) } // the one section that is unfolded
     val context = LocalContext.current
     val compactScreen = LocalConfiguration.current.screenHeightDp < COMPACT_HEIGHT_DP
@@ -148,10 +154,14 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                 mission = mission.key,
                 level = level,
                 stillUp = stillUp,
+                vibrate = vibrate,
+                gentle = gentle,
                 enabled = true
             )
         )
     }
+
+    if (trying) return Practice(MissionPick(mission, level)) { trying = false }
 
     // A full screen, not a dialog: the clock, days, sound and snooze each get room to breathe, and Save is always in
     // the same corner (it used to sit at the bottom of a scrolling dialog, under the label field).
@@ -171,7 +181,7 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
             }
             Column(
                 // top: a tap meant for AM must not land on Save, right above it
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(top = 8.dp),
+                Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = EDGE).padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (typing) TypedTime(time) { badTime = it } else ClockPicker(time, compactScreen)
@@ -244,7 +254,15 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                 )
-                MissionFold(mission, level, stillUp, open == 0, { open = if (open == 0) -1 else 0 }, { mission = it }, { level = it }, { stillUp = it })
+                MissionFold(mission, level, stillUp, open == 0, {
+                    open = if (open ==
+                        0
+                    ) {
+                        -1
+                    } else {
+                        0
+                    }
+                }, { mission = it }, { level = it }, { stillUp = it }) { trying = true }
                 Fold(
                     stringResource(R.string.sound),
                     Sounds.builtIn(sound)?.let { stringResource(it.nameRes) } ?: phoneSoundName(context, sound) ?: stringResource(R.string.phone_sound_chosen),
@@ -285,6 +303,8 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                             Modifier.padding(start = 12.dp)
                         )
                     }
+                    SwitchRow(R.string.gentle_title, R.string.gentle_about, gentle) { gentle = it }
+                    SwitchRow(R.string.vibrate_title, R.string.vibrate_about, vibrate) { vibrate = it }
                 }
                 Fold(
                     stringResource(R.string.snooze),
@@ -405,7 +425,8 @@ private fun MissionFold(
     onToggle: () -> Unit,
     onKind: (MissionPick.Kind) -> Unit,
     onLevel: (Int) -> Unit,
-    onStillUp: (Boolean) -> Unit
+    onStillUp: (Boolean) -> Unit,
+    onTry: () -> Unit
 ) {
     val levels = listOf(R.string.level_easy, R.string.level_normal, R.string.level_hard)
     Fold(
@@ -414,7 +435,7 @@ private fun MissionFold(
         open,
         onToggle
     ) {
-        ChipRows(MissionPick.Kind.entries) { k ->
+        ChipRows(MissionPick.Kind.entries, perLine = 3) { k ->
             FilterChip(k == kind, { onKind(k) }, { Text(stringResource(missionName(k))) }, Modifier.heightIn(min = 48.dp), colors = chipColors())
         }
         Text(
@@ -423,6 +444,8 @@ private fun MissionFold(
                     MissionPick.Kind.MATH -> R.string.mission_about_math
                     MissionPick.Kind.SHAKE -> R.string.mission_about_shake
                     MissionPick.Kind.MEMORY -> R.string.mission_about_memory
+                    MissionPick.Kind.TYPE -> R.string.mission_about_type
+                    MissionPick.Kind.ANY -> R.string.mission_about_any
                 }
             ),
             style = MaterialTheme.typography.bodyMedium,
@@ -431,16 +454,33 @@ private fun MissionFold(
         ChipRows(levels.indices.toList()) { l ->
             FilterChip(l == level, { onLevel(l) }, { Text(stringResource(levels[l])) }, Modifier.heightIn(min = 48.dp), colors = chipColors())
         }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = stillUp, role = Role.Switch, onValueChange = onStillUp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(stringResource(R.string.still_up_title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.still_up_about), style = MaterialTheme.typography.bodyMedium, color = Soft)
-            }
-            Switch(checked = stillUp, onCheckedChange = null)
+        OutlinedButton(onTry, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.mission_try)) }
+        SwitchRow(R.string.still_up_title, R.string.still_up_about, stillUp, onStillUp)
+    }
+}
+
+/** One choice with its reason; the whole row is the switch. */
+@Composable
+private fun SwitchRow(title: Int, about: Int, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = on, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(about), style = MaterialTheme.typography.bodyMedium, color = Soft)
         }
+        Switch(checked = on, onCheckedChange = null)
+    }
+}
+
+/** The real mission screen, silent and free to leave, so nobody meets a mission for the first time half asleep. */
+@Composable
+private fun Practice(pick: MissionPick, onDone: () -> Unit) {
+    BackHandler(onBack = onDone)
+    Box(Modifier.fillMaxSize()) {
+        Mission(stringResource(R.string.practice), Snooze(0, 0, 5, 0), null, pick, {}, onDone)
+        IconButton(onDone, Modifier.safeDrawingPadding().padding(4.dp)) { Icon(Icons.Filled.Close, stringResource(R.string.practice_end), tint = Cream) }
     }
 }
 
@@ -448,6 +488,8 @@ private fun missionName(k: MissionPick.Kind) = when (k) {
     MissionPick.Kind.MATH -> R.string.mission_math
     MissionPick.Kind.SHAKE -> R.string.mission_shake_name
     MissionPick.Kind.MEMORY -> R.string.mission_memory_name
+    MissionPick.Kind.TYPE -> R.string.mission_type_name
+    MissionPick.Kind.ANY -> R.string.mission_any_name
 }
 
 private fun phoneSoundName(context: Context, uri: String): String? = try {
@@ -458,8 +500,8 @@ private fun phoneSoundName(context: Context, uri: String): String? = try {
 
 /** Chips in rows: all on one line, or two per line at large font sizes. Plain Rows: FlowRow cost ~KBs of APK. */
 @Composable
-private fun <T> ChipRows(items: List<T>, chip: @Composable (T) -> Unit) {
-    val perRow = if (LocalDensity.current.fontScale > 1.3f) 2 else items.size
+private fun <T> ChipRows(items: List<T>, perLine: Int = items.size, chip: @Composable (T) -> Unit) {
+    val perRow = if (LocalDensity.current.fontScale > 1.3f) 2 else perLine
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.chunked(perRow).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { chip(it) } }
