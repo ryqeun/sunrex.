@@ -41,7 +41,10 @@ class RescheduleReceiver : BroadcastReceiver() {
 
     internal suspend fun handle(context: Context, intent: Intent) {
         // Exported only so the system can deliver these; anything else (e.g. another app poking us) is ignored.
-        if (intent.action !in SYSTEM_ACTIONS) return EventLog.add(context, "ignored unexpected broadcast: ${intent.action?.filter { it >= ' ' }?.take(MAX_ACTION)}")
+        if (intent.action !in SYSTEM_ACTIONS) {
+            val said = intent.action?.filter { it >= ' ' }?.take(MAX_ACTION)
+            return EventLog.add(context, "ignored unexpected broadcast: $said")
+        }
         if (intent.action == Intent.ACTION_LOCALE_CHANGED) {
             // Notification texts and channel names are localized: show them in the new language.
             EventLog.add(context, "language changed: refreshing notifications")

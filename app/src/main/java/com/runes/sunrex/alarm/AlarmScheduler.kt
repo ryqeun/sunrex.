@@ -219,15 +219,8 @@ class AlarmScheduler(private val context: Context) {
         val known = alarms.map { it.id }.toSet()
         prefs.all.keys.filter { it.startsWith(AT) }.mapNotNull { it.removePrefix(AT).toLongOrNull() }
             .filter { it > 0 && it !in known }.forEach { cancel(it) } // a deleted alarm's leftover entry
-        alarms.forEach { scheduleOrSkip(it) }
+        alarms.forEach { schedule(it) }
         StandbyService.update(context)
-    }
-
-    /** One damaged row (a bad restore) must not keep the other alarms from being armed. */
-    private fun scheduleOrSkip(alarm: Alarm) = try {
-        schedule(alarm)
-    } catch (e: Exception) {
-        EventLog.add(context, "alarm #${alarm.id} can't be armed: $e")
     }
 
     /** L1: a full disk or broken database must not stop the re-arm: the saved rings don't need it (null then). */
@@ -407,11 +400,12 @@ class AlarmScheduler(private val context: Context) {
 
         /** Next time strictly after [now] that matches hour:minute and the day mask (0 = any day). */
         fun nextTrigger(hour: Int, minute: Int, days: Int, now: ZonedDateTime = WallClock.zoned()): Long {
+            val repeat = days and ALL_DAYS // only Monday to Sunday
             for (offset in 0..7L) {
                 val date = now.toLocalDate().plusDays(offset)
-                val candidate = date.atTime(hour, minute).atZone(now.zone)
+                val candidate = date.atTime(safeTime(hour, minute)).atZone(now.zone)
                 val dayBit = 1 shl (date.dayOfWeek.value - 1)
-                if (candidate.isAfter(now) && (days == 0 || days and dayBit != 0)) {
+                if (candidate.isAfter(now) && (repeat == 0 || repeat and dayBit != 0)) {
                     return candidate.toInstant().toEpochMilli()
                 }
             }
