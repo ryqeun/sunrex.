@@ -213,7 +213,7 @@ useful, bring it in through a PR; otherwise say why not. Try deleting merged bra
 **Done when:** every branch is either deleted or on that list with a reason.
 
 ### A13. Release rehearsal
-> ✅ see "Current state" in `docs/HANDOFF.md` for the final runs.
+> ✅ done 2026-12-22 on main `759fd49`: build 51079197648, Play bundle 51079197669, safety 51079197611, all green. Details in `docs/HANDOFF.md` "Current state".
 
 Last step: full e2e green on main, `play.yml` produced a fresh `sunrex-play.aab` after your last merge,
 `docs/RELEASE_NOTES.txt` says what's new in one or two plain lines, and `bash .github/play-check.sh` passes.

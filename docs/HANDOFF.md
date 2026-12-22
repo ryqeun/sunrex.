@@ -20,11 +20,15 @@ sessions) can pass work to each other without the owner copying messages back an
 
 _Last updated 2026-12-22 by [code]. Part A of `docs/HANDOFF-opus.md` is done; only the owner's list below is left._
 
-- **Main:** PRs #28, #31, #32, #33, #34 (small-phone fixes, CI security, store graphics, docs). Every app PR passed the full e2e (API 26/34/37) on its tip.
-- **Release APK:** 2,015,402 bytes, budget 2,031,402: ~16 KB free. English-only library strings, no kotlin-reflect metadata.
+- **Main:** PRs #28, #31, #32, #33, #34 (small-phone fixes, CI security, store graphics, docs). Every app PR passed the full e2e (API 26/34/37) on its tip; #34: 51071619345, the same files as main `759fd49`.
+- **Release APK:** 2,015,482 bytes, budget 2,031,402: ~16 KB free. English-only library strings, no kotlin-reflect metadata.
 - **Toolchain:** Compose BOM 2026.12, core-ktx 1.20, Kotlin 2.5, KSP 2.3.16, Gradle 9.9.4, `compileSdk` 37.1, `targetSdk` 37.
 - **Fixed today:** solved sums were lost when a phone killed the app mid-mission (RELIABILITY 78, found by the weekly
   1 GB emulator run). That shard then passed 3 runs in a row (51033871044, 51033874742, 51033878914).
+- **Also fixed (#34):** a ringtone from another app that never answers can't hold the ring silent (vibrates at once, built-in sound after 3 s;
+  RELIABILITY 79); an impossible time from a damaged restore no longer crashes the app or stops the other alarms (80).
+- **Release rehearsal (A13), 2026-12-22, main `759fd49`:** Android build #246 (51079197648) green and "latest" refreshed; Play bundle
+  #35 (51079197669) green and `sunrex-play.aab` refreshed on "play-bundle" (versionCode 35); safety (51079197611) green.
 - **New today:** "Type the time instead" in the alarm editor; brand guide brought up to date; Samsung button opens
   "Never auto sleeping apps" (checked on a real S24); Honor's own shortcut.
 - **Small phones (#34):** on a 569dp tall phone the last keypad row was off screen while ringing; now every key shows. Warnings no
@@ -55,7 +59,7 @@ _Last updated 2026-12-22 by [code]. Part A of `docs/HANDOFF-opus.md` is done; on
 | `ccr-b7b6c8f2-x52ey3`, `ccr-cbd1dcb2-cfbr56`, `claude/audit-fixes`, `claude/core-long`, `claude/core-night`, `claude/overnight-run-core-sgb91k`, `core-agp9` | Every commit is on main |
 | `claude/after-ring-list` #14, `claude/ci-secret-scope` #15, `claude/snooze-slot` #16, `claude/e2e-solve-diag` #17, `claude/empty-text-fab` #18, `claude/e2e-open-retry` #19 | Merged |
 | `claude/title-line-height` #12, `claude/store-docs` #13, `fix/zone-queue-missed` #20, `design/dino-home` #21, `perms/lighter-setup` #22, `ci/fast-shots` #23, `design/polish` #24, `ui/editor-insets` #25, `fix/line-after-forcestop` #26, `ui/audit-pass` #27, `docs/handoff-opus` #30 | Merged (squashed) |
-| `deps/compose-2026-12` #31, `fix/progress-after-death` #32, `ui/typed-time` #33, `docs/part-a-done`, `sec/ci-hardening`, `ui/small-phones` #34 | Merged today (squashed) |
+| `deps/compose-2026-12` #31, `fix/progress-after-death` #32, `ui/typed-time` #33, `docs/part-a-done`, `sec/ci-hardening`, `ui/small-phones` #34, `docs/after-34` #35 | Merged today (squashed) |
 | `dependabot/github_actions/actions-0f0a31946f` #5, `actions-92883c449b` #1, `dependabot/gradle/gradle-deps-e9b55f42c6` #29 | Merged, or their bumps are on main another way |
 | `ccr-d4f62ec0-14psw9` (1 commit) | Action version bumps, long on main |
 | `claude/deps-check` (2 commits) | Dependency bumps, main is newer |
