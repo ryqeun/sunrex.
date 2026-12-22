@@ -2,7 +2,7 @@
 # CORE-20: mutation testing (pitest 1.20.2) of the ring/scheduling logic, local only, ~1 min. No Gradle plugin (none
 # supports AGP 9 Android modules): runs pitest's command line on the compiled unit tests. Robolectric tests work when run
 # from app/ (relative paths in the generated test config). Report: build/pitest/index.html, mutations.csv.
-#   bash .github/mutation.sh        (after: ./gradlew --init-script gradle/local-mirror.gradle ... testDebugUnitTest)
+#   bash .github/mutation.sh        (after: ./gradlew testDebugUnitTest)
 set -e
 cd "$(dirname "$0")/.."
 R=build/pitest; mkdir -p $R/lib; M=https://maven-central.storage-download.googleapis.com/maven2
@@ -15,9 +15,7 @@ cat > $R/cp.gradle <<'G'
 allprojects { afterEvaluate { p -> if (p.name == 'app') p.tasks.register('printTestCp') { doLast {
   new File(System.getenv('CP_OUT')).text = p.tasks.getByName('testDebugUnitTest').classpath.files.join(':') } } } }
 G
-# CORE-29: also runs in CI (android.yml, mutation=true), where the runner's SDK and Maven Central need no local tricks.
-INIT=(--init-script gradle/local-mirror.gradle); [ -n "${CI:-}" ] && INIT=()
-CP_OUT=$PWD/$R/cp.txt ./gradlew -q --no-configuration-cache "${INIT[@]}" \
+CP_OUT=$PWD/$R/cp.txt ./gradlew -q --no-configuration-cache \
   --init-script $R/cp.gradle :app:compileDebugUnitTestKotlin :app:bundleDebugClassesToRuntimeJar :app:printTestCp
 rm -rf $R/main && mkdir $R/main && (cd $R/main && unzip -q "$(tr ':' '\n' < ../cp.txt | grep bundleDebugClassesToRuntimeJar)")
 CP=$(tr ':' '\n' < $R/cp.txt | grep -v bundleDebugClassesToRuntimeJar | paste -sd,)
