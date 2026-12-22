@@ -64,6 +64,13 @@
 
     <!-- Alarm editor -->
     <string name="new_alarm">New alarm</string>
+    <string name="time_type">Type the time instead</string>
+    <string name="time_dial">Use the dial</string>
+    <string name="time_bad">That\'s not a time. Even I know that.</string>
+    <string name="hour">Hour</string>
+    <string name="minute">Minute</string>
+    <string name="am">AM</string>
+    <string name="pm">PM</string>
     <string name="editor_next">Next ring: %1$s %2$s, in %3$s</string>
     <string name="repeat">Repeat</string>
     <string name="delete_alarm">Delete this alarm</string>
@@ -132,19 +139,19 @@
     <string name="guide_test_step">Test it: tap \"Test alarm in 1 minute\", swipe Sunrex away, lock the phone. If it rings, you\'re set.</string>
     <string name="guide_done_rang">Done, it rang</string>
     <string name="guide_lock_recents">Open recent apps, press and hold Sunrex (or pull its card down) and tap Lock. Then \"clear all\" can\'t kill it.</string>
-    <string name="guide_vivo_power">Settings → Battery → Background power consumption management → Sunrex → Allow.</string>
+    <string name="guide_vivo_power">Settings → Battery → Background power consumption management → Sunrex → \"Don\'t restrict\" (or \"Allow\").</string>
     <string name="guide_vivo_autostart">App info → Autostart: on (if your phone shows it).</string>
-    <string name="guide_xiaomi_autostart">Autostart: on for Sunrex.</string>
-    <string name="guide_xiaomi_saver">App info → Battery saver → No restrictions.</string>
+    <string name="guide_xiaomi_autostart">\"Background autostart\" (older phones: \"Autostart\"): on for Sunrex.</string>
+    <string name="guide_xiaomi_saver">App info → Battery (or Battery saver) → \"No restrictions\".</string>
     <string name="guide_xiaomi_popups">In Other permissions, allow \"Show on Lock screen\" and \"Display pop-up windows while running in the background\".</string>
     <string name="guide_oppo_lockscreen">In Sunrex\'s permissions, allow \"Display on lock screen\" and \"Floating windows\" (names vary: look for lock screen and pop-up).</string>
     <string name="guide_samsung_battery">App info → Battery → Unrestricted.</string>
-    <string name="guide_samsung_sleeping">Settings → Battery → Background usage limits: Sunrex must not be in Sleeping or Deep sleeping apps. Add it to Never sleeping apps.</string>
-    <string name="guide_oppo_battery">App info → Battery → allow background activity and auto launch.</string>
-    <string name="guide_oppo_autolaunch">Auto launch / Startup manager: on for Sunrex.</string>
-    <string name="guide_tecno_autostart">Phone Master → App management → Auto-start → Sunrex on.</string>
+    <string name="guide_samsung_sleeping">Add Sunrex to \"Never auto sleeping apps\" (older phones: \"Never sleeping apps\"). It lives in Settings → Battery → Background usage limits.</string>
+    <string name="guide_oppo_battery">App info → Battery usage → allow background activity and auto launch. Newer phones: pick \"No restrictions\".</string>
+    <string name="guide_oppo_autolaunch">Auto launch: on for Sunrex. (Not on your phone? Newer ones dropped it: step 1 is enough.)</string>
+    <string name="guide_tecno_autostart">Auto-start management: on for Sunrex. It\'s in Phone Master, or in Settings → Apps.</string>
     <string name="guide_tecno_battery">App info → Battery → don\'t restrict background activity.</string>
-    <string name="guide_huawei_launch">Settings → Battery → App launch → Sunrex → Manage manually, turn all three on.</string>
+    <string name="guide_huawei_launch">Settings → search \"App launch\" → Sunrex → Manage manually, turn all three on.</string>
     <string name="guide_other_battery">App info → Battery → Unrestricted (or \"Don\'t optimize\").</string>
 
     <!-- Settings -->

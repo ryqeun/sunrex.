@@ -64,9 +64,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -113,18 +115,26 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
         if (uri != null) sound = uri.toString()
     }
 
-    fun save() = onSave(
-        initial.copy(
-            hour = time.hour,
-            minute = time.minute,
-            days = days,
-            label = label.trim(),
-            sound = sound,
-            snoozeCount = snoozeCount,
-            snoozeMinutes = snoozeMinutes,
-            enabled = true
+    var typing by remember { mutableStateOf(false) } // the time is typed instead of picked on the dial
+    var badTime by remember { mutableStateOf(false) }
+
+    // What was typed is no time: the line under the boxes says so, and nothing is saved.
+    fun save() = if (badTime) {
+        Unit
+    } else {
+        onSave(
+            initial.copy(
+                hour = time.hour,
+                minute = time.minute,
+                days = days,
+                label = label.trim(),
+                sound = sound,
+                snoozeCount = snoozeCount,
+                snoozeMinutes = snoozeMinutes,
+                enabled = true
+            )
         )
-    )
+    }
 
     // A full screen, not a dialog: the clock, days, sound and snooze each get room to breathe, and Save is always in
     // the same corner (it used to sit at the bottom of a scrolling dialog, under the label field).
@@ -146,22 +156,30 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = EDGE),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ClockPicker(time, compactScreen)
+                if (typing) TypedTime(time) { badTime = it } else ClockPicker(time, compactScreen)
+                TextButton(
+                    onClick = {
+                        typing = !typing
+                        badTime = false
+                    },
+                    modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
+                ) { Text(stringResource(if (typing) R.string.time_dial else R.string.time_type)) }
                 val at = AlarmScheduler.nextRing(time.hour, time.minute, days, 0L)
                 // Says the picked time in words too ("Tomorrow 7:00 AM"), so AM/PM is never a guess, also for TalkBack.
                 Text(
-                    stringResource(
-                        R.string.editor_next,
-                        dayLabel(at, System.currentTimeMillis()),
-                        clockText(time.hour, time.minute, time.is24hour),
-                        localizedDuration(
-                            context,
-                            at - System.currentTimeMillis()
+                    if (badTime) {
+                        stringResource(R.string.time_bad)
+                    } else {
+                        stringResource(
+                            R.string.editor_next,
+                            dayLabel(at, System.currentTimeMillis()),
+                            clockText(time.hour, time.minute, time.is24hour),
+                            localizedDuration(context, at - System.currentTimeMillis())
                         )
-                    ),
-                    Modifier.fillMaxWidth(),
+                    },
+                    Modifier.fillMaxWidth().then(if (badTime) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
                     style = MaterialTheme.typography.titleMedium,
-                    color = Gold,
+                    color = if (badTime) MaterialTheme.colorScheme.error else Gold,
                     textAlign = TextAlign.Center
                 )
                 Section(stringResource(R.string.repeat)) {
@@ -230,6 +248,7 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                             selected = snoozeCount == n,
                             onClick = { snoozeCount = n },
                             label = { Text(if (n == 0) stringResource(R.string.off) else stringResource(R.string.snooze_times, n)) },
+                            colors = chipColors(),
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
@@ -239,6 +258,7 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                                 selected = snoozeMinutes == m,
                                 onClick = { snoozeMinutes = m },
                                 label = { Text(stringResource(R.string.unit_minutes, m)) },
+                                colors = chipColors(),
                                 modifier = Modifier.heightIn(min = 48.dp)
                             )
                         }
@@ -302,8 +322,8 @@ private fun Modifier.bleed(by: Dp) = layout { m, c ->
 /**
  * The time dial. Its numbers are already huge, so past 130% font they stop growing (at 200% the hour box clipped its
  * own digits); on a phone narrower than the picker it is drawn a little smaller instead of being cut off at the sides,
- * and on a short screen a little smaller too, so Repeat is on the first screen. (M3's typed TimeInput would have been
- * the short-screen answer, but it costs ~25 KB of APK, more than the size budget has left.)
+ * and on a short screen a little smaller too, so Repeat is on the first screen. Typing the time instead: [TypedTime]
+ * (M3's own TimeInput costs ~25 KB of APK).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

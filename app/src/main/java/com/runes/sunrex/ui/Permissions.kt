@@ -70,8 +70,8 @@ object Permissions {
         if (!opened && !open(c, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) openAppInfo(c)
     }
 
-    // shortcut: known OEM autostart screens only, add more brands in the battery-help milestone.
-    private val AUTOSTART = listOf(
+    // Known makers' screens only; each may be missing or closed to other apps, so the next one is tried (checked 2026-12-22).
+    internal val AUTOSTART = listOf(
         // Vivo: "Background power consumption" — without "Allow", Vivo freezes the app and holds its alarms.
         "com.vivo.abe" to "com.vivo.applicationbehaviorengine.ui.ExcessivePowerManagerActivity",
         "com.iqoo.powersaving" to "com.iqoo.powersaving.PowerSavingManagerActivity",
@@ -83,13 +83,21 @@ object Permissions {
         "com.iqoo.secure" to "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager",
         "com.transsion.phonemaster" to "com.cyin.himgr.autostart.AutoStartActivity",
         "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+        "com.huawei.systemmanager" to "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity", // Android 8
+        // Honor left Huawei: since Magic UI its system manager has its own name.
+        "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+        "com.hihonor.systemmanager" to "com.hihonor.systemmanager.appcontrol.activity.StartupAppControlActivity",
         "com.letv.android.letvsafe" to "com.letv.android.letvsafe.AutobootManageActivity",
         "com.asus.mobilemanager" to "com.asus.mobilemanager.autostart.AutoStartActivity"
     )
 
-    /** Opens the phone's Autostart screen if it has one, else Sunrex's App info page. */
+    /** Samsung's documented link to "Never sleeping apps" (developer.samsung.com/mobile/app-management.html). */
+    internal fun neverSleeping() = Intent("com.samsung.android.sm.ACTION_OPEN_CHECKABLE_LISTACTIVITY").setPackage("com.samsung.android.lool")
+        .putExtra("activity_type", 2)
+
+    /** Opens the phone's Autostart screen (Samsung: "Never sleeping apps") if it has one, else Sunrex's App info page. */
     fun openAutostartSetting(c: Context) {
-        val opened = AUTOSTART.any { (pkg, cls) -> open(c, Intent().setClassName(pkg, cls)) }
+        val opened = AUTOSTART.any { (pkg, cls) -> open(c, Intent().setClassName(pkg, cls)) } || open(c, neverSleeping())
         if (!opened) open(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg(c)))
     }
 

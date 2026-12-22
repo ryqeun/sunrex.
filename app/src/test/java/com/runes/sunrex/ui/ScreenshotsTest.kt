@@ -12,6 +12,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
@@ -112,6 +114,10 @@ class ScreenshotsTest {
         }) { AlarmListScreen(AlarmViewModel(app), onOpenSettings = {}) }
         shoot(size, "editor") { AlarmEditor(samples[1], onDismiss = {}, onSave = {}, onDelete = {}) }
         shoot(size, "editor-new") { AlarmEditor(Alarm(hour = 7, minute = 0), onDismiss = {}, onSave = {}, onDelete = null) }
+        shoot(size, "editor-typed", settle = {
+            pump()
+            compose.onNodeWithText(app.getString(com.runes.sunrex.R.string.time_type)).performClick()
+        }) { AlarmEditor(Alarm(hour = 7, minute = 0), onDismiss = {}, onSave = {}, onDelete = null) }
         shoot(size, "settings") { SettingsScreen(onBack = {}) }
         shoot(size, "firstrun") { FirstRun(onTest = {}, onFinish = {}) }
         shoot(size, "ring") {
