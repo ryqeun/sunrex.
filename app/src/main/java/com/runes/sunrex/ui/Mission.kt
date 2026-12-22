@@ -91,7 +91,9 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
             val roomForArt = maxHeight > ART_SMALL_MIN_HEIGHT && LocalDensity.current.fontScale <= ART_MAX_FONT_SCALE
             val artSize = if (maxHeight > ART_MIN_HEIGHT) 96.dp else 64.dp // small phones get a smaller dino, not none
             // A short phone: every key on screen without scrolling while the alarm rings. Snooze waits below the keypad.
-            val tight = maxHeight < ART_SMALL_MIN_HEIGHT
+            val tight = maxHeight < ROOMY_HEIGHT
+            val tiny = maxHeight < TINY_HEIGHT // 320x569dp phones once the system bars took theirs
+            val sumSize = if (tiny) 34.sp else 48.sp
             val snoozeControls: @Composable () -> Unit = {
                 if (snooze.max > 0 && !snoozing) {
                     if (snooze.left > 0) {
@@ -145,7 +147,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                 val now = LocalTime.now()
                 BigTime(
                     clockText(now.hour, now.minute, android.text.format.DateFormat.is24HourFormat(LocalContext.current)),
-                    44.sp,
+                    if (tiny) 32.sp else 44.sp,
                     Cream
                 )
                 Text(label.ifBlank { stringResource(R.string.mission_default_label) }, style = MaterialTheme.typography.titleMedium)
@@ -178,7 +180,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                 val sumDesc = stringResource(if (problem.plus) R.string.mission_sum_plus else R.string.mission_sum_minus, problem.a, problem.b)
                 Text(
                     "${problem.text} =",
-                    fontSize = 48.sp,
+                    fontSize = sumSize,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics {
                         contentDescription = sumDesc
@@ -194,7 +196,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                 ) {
                     Text(
                         typed.ifEmpty { "?" },
-                        fontSize = 48.sp,
+                        fontSize = sumSize,
                         fontWeight = FontWeight.Black,
                         color = Gold,
                         textAlign = TextAlign.Center,
@@ -220,7 +222,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                     fontWeight = if (wrong || right) FontWeight.Bold else null,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(if (tiny) 8.dp else 16.dp))
                 if (!tight) snoozeControls()
                 val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "✓"))
                 rows.forEach { row ->
@@ -276,5 +278,7 @@ private val ProblemSaver = listSaver<MathMission.Problem, Int>(
 )
 
 private val ART_MIN_HEIGHT = 680.dp
-private val ART_SMALL_MIN_HEIGHT = 600.dp
+private val ART_SMALL_MIN_HEIGHT = 620.dp
+private val ROOMY_HEIGHT = 770.dp // the full-size keys, snooze and a dino need this much
+private val TINY_HEIGHT = 550.dp
 private const val ART_MAX_FONT_SCALE = 1.3f

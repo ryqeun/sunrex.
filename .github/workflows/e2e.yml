@@ -98,7 +98,7 @@ jobs:
           if gh run download 47487267316 -n sunrex-apk -D old38 && [ -f old38/sunrex-release.apk ]; then
             cp old38/sunrex-release.apk apks/old38.apk; echo "old38: published artifact" >> "$GITHUB_STEP_SUMMARY"
           else
-            git fetch -q --depth=1 origin 38dd6f8c1c8d50a0cd6d4952a842498a84db2a14 && git worktree add -q ../old38 FETCH_HEAD &&
+            git fetch -q --depth=1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" 38dd6f8c1c8d50a0cd6d4952a842498a84db2a14 && git worktree add -q ../old38 FETCH_HEAD &&
               (cd ../old38 && VERSION_CODE=1 ./gradlew -q assembleRelease) &&
               cp ../old38/app/build/outputs/apk/release/app-release.apk apks/old38.apk &&
               echo "old38: rebuilt from 38dd6f8" >> "$GITHUB_STEP_SUMMARY" || echo "old38: not available" >> "$GITHUB_STEP_SUMMARY"

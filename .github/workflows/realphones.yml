@@ -30,6 +30,8 @@ jobs:
     if: ${{ !inputs.dry_run }}
     uses: ./.github/workflows/secrets-check.yml
     secrets: # only what the check reads: never the upload key
+      BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+      BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
       FIREBASE_SA_JSON: ${{ secrets.FIREBASE_SA_JSON }}
       FIREBASE_PROJECT: ${{ secrets.FIREBASE_PROJECT }}
       PLAY_SA_JSON: ${{ secrets.PLAY_SA_JSON }}
@@ -98,8 +100,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
-      BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
       APP: apks/app.apk
       SUITE: apks/test.apk
       TESTS: RealPhoneRingTest#ringsWithTheScreenOff

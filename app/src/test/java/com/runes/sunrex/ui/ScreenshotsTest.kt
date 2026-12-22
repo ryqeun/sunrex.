@@ -138,6 +138,28 @@ class ScreenshotsTest {
     @Config(qualifiers = "w320dp-h569dp-xhdpi")
     fun smallBigFont() = screens("smallbig", 2f)
 
+    /** The ring screen at the heights where its layout changes: every key must be on screen. */
+    @Test
+    @Config(qualifiers = "w320dp-h497dp-xhdpi")
+    fun ring497() = ringOnly("h497")
+
+    @Test
+    @Config(qualifiers = "w360dp-h625dp-xhdpi")
+    fun ring625() = ringOnly("h625")
+
+    @Test
+    @Config(qualifiers = "w360dp-h720dp-xhdpi")
+    fun ring720() = ringOnly("h720")
+
+    private fun ringOnly(size: String) {
+        out!!.mkdirs()
+        compose.mainClock.autoAdvance = false
+        compose.setContent { SunrexTheme { screen?.let { s -> key(s) { s() } } } }
+        shoot(size, "ring") {
+            Mission("Gym", com.runes.sunrex.alarm.Snooze(alarmId = 1, max = 2, minutes = 5, used = 0), ringKey = "shot", onSnooze = {}, onSolved = {})
+        }
+    }
+
     private fun screens(size: String, font: Float) {
         out!!.mkdirs()
         AppDatabase.reset() // a fresh database file per test: each size starts with an empty list

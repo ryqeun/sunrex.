@@ -28,6 +28,9 @@ import androidx.core.content.ContextCompat
 import com.runes.sunrex.R
 import com.runes.sunrex.data.AppDatabase
 import com.runes.sunrex.ui.RingActivity
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -235,6 +238,22 @@ class RingService : Service() {
         }
     }
 
+    /**
+     * A phone sound comes from another app, which may never answer: it gets [SOUND_WAIT_S] seconds off the main thread,
+     * then the ring goes on with the built-in beeps. Built-in sounds are our own files and open directly.
+     */
+    private fun open(attrs: AudioAttributes, id: String): MediaPlayer? {
+        if (Sounds.builtIn(id) != null) return play(attrs, id)
+        val task = FutureTask { play(attrs, id) }
+        thread(isDaemon = true, name = "ring-sound") { task.run() }
+        return try {
+            task.get(SOUND_WAIT_S, TimeUnit.SECONDS)
+        } catch (_: Exception) {
+            thread(isDaemon = true, name = "ring-sound-late") { runCatching { task.get()?.release() } } // never on top of the beeps
+            null
+        }
+    }
+
     private fun play(attrs: AudioAttributes, id: String): MediaPlayer? {
         val mp = MediaPlayer()
         return try {
@@ -252,7 +271,6 @@ class RingService : Service() {
             // A file with no audio "plays" silently: treat it as a failure.
             check(mp.duration > 0) { "no audio in $id" }
             mp.start()
-            playing = id
             mp
         } catch (_: Exception) {
             mp.release()
@@ -323,6 +341,7 @@ class RingService : Service() {
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
+        startVibration(attrs) // first: whatever the sound does, the phone already shakes
         requestFocus(attrs)
         // Chosen sound first; anything that fails (gone, unreadable, storage locked) falls back to built-in beeps.
         val plan = Sounds.plan(sound, DeviceStorage.isUnlocked(this))
@@ -331,8 +350,11 @@ class RingService : Service() {
         }
         player = null
         for (candidate in plan) {
-            player = play(attrs, candidate)
-            if (player != null) break
+            player = open(attrs, candidate)
+            if (player != null) {
+                playing = candidate
+                break
+            }
             EventLog.add(this, "sound '$candidate' failed")
         }
         val vol = try {
@@ -364,7 +386,9 @@ class RingService : Service() {
         RingConditions.logOutputs(this, audio)
         handler.removeCallbacks(callWatch)
         callWatch.run() // a call already going on makes it quiet at once
+    }
 
+    private fun startVibration(attrs: AudioAttributes) {
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSystemService(VibratorManager::class.java).defaultVibrator
         } else {
@@ -683,6 +707,7 @@ class RingService : Service() {
 
         /** Off, buzz, pause (ms), repeated while ringing. */
         val VIBRATION_PATTERN = longArrayOf(0, 800, 600)
+        private const val SOUND_WAIT_S = 3L // well under Android's 5 s "not responding" limit
         private const val WATCHDOG_MS = 10_000L
         private const val RAMP_START = 0.5f
         private const val RAMP_STEPS = 10

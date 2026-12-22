@@ -146,7 +146,7 @@ jobs:
   # CORE-26: the only job that may write to the repo; it has no signing key and runs no build code.
   attach:
     needs: bundle
-    if: needs.bundle.outputs.code != '' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.bundle.outputs.code != '' && github.ref == 'refs/heads/main' }} # also when only the Play upload failed
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

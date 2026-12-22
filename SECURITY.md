@@ -1,6 +1,7 @@
 # Security
 
-Sunrex has no internet permission, no accounts and no analytics: your alarms and the log stay on your phone.
+Sunrex has no internet permission, no accounts and no analytics: it sends nothing anywhere. Android's own backup may copy
+your alarm list to your own Google account.
 
 **Found a problem?** Please don't post details in a public issue. Use the **Security** tab of this repository →
 **Report a vulnerability**. If that button isn't there, open an issue that only says you have a security report, without the

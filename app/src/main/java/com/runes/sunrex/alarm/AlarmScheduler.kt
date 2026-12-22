@@ -219,8 +219,15 @@ class AlarmScheduler(private val context: Context) {
         val known = alarms.map { it.id }.toSet()
         prefs.all.keys.filter { it.startsWith(AT) }.mapNotNull { it.removePrefix(AT).toLongOrNull() }
             .filter { it > 0 && it !in known }.forEach { cancel(it) } // a deleted alarm's leftover entry
-        alarms.forEach { schedule(it) }
+        alarms.forEach { scheduleOrSkip(it) }
         StandbyService.update(context)
+    }
+
+    /** One damaged row (a bad restore) must not keep the other alarms from being armed. */
+    private fun scheduleOrSkip(alarm: Alarm) = try {
+        schedule(alarm)
+    } catch (e: Exception) {
+        EventLog.add(context, "alarm #${alarm.id} can't be armed: $e")
     }
 
     /** L1: a full disk or broken database must not stop the re-arm: the saved rings don't need it (null then). */
