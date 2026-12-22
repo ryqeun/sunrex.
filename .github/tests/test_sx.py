@@ -57,9 +57,11 @@ def test_telling_lines_only():
         "2026-12-18T16:37:35.6561344Z RingLifecyclePropertyTest > rules FAILED",
         "2026-12-18T16:37:35.6562435Z     seed 4610442: ring 3 came due and neither rang nor was reported missed",
         "2026-12-18T16:37:35.6562435Z     seed 4610442: ring 3 came due and neither rang nor was reported missed",
+        "2026-12-22T15:26:01.1Z Error during extraction: failed resolution for requirements.txt",
         "2026-12-18T16:37:36.1Z > Task :app:compile UP-TO-DATE",
     ])
-    assert sx.telling(log) == ["RingLifecyclePropertyTest > rules FAILED", "seed 4610442: ring 3 came due and neither rang nor was reported missed"]
+    assert sx.telling(log) == ["RingLifecyclePropertyTest > rules FAILED", "seed 4610442: ring 3 came due and neither rang nor was reported missed",
+                               "Error during extraction: failed resolution for requirements.txt"]
 
 
 @pytest.mark.parametrize("text", ["", "x [skip ci]"])

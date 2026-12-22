@@ -19,7 +19,7 @@ OK = {"success", "skipped", "neutral"}
 RUNNING = 3
 SAFETY, BUILD, E2E = "Public repo safety", "Android build", "Emulator e2e"
 HANDOFF_MAX = 30_000  # every session reads this file: it once grew to 178 KB, about 45 000 tokens a time
-TELLING = re.compile(r"FAILED|AssertionError|::error|##\[error\]|^e: |\bseed \d|Exception:|\bFAIL\b|429 Too Many|over its budget")
+TELLING = re.compile(r"FAILED|AssertionError|::error|##\[error\]|^e: |\bseed \d|Exception:|\bFAIL\b|429 Too Many|^Error\b|failed resolution|no candidates|over its budget")
 NOISE = re.compile(r"echo |Task :.*(UP-TO-DATE|NO-SOURCE)|org\.gradle\.|\[36;1m")
 
 
