@@ -219,3 +219,17 @@ Re-run it after a sheet changes; never draw a new pose by hand. Where each mood 
 | phone sit | Poses (05b) | First run |
 | betrayed | Expressions B | Missed-alarm notice |
 | confused, really, run | Expressions A / Poses | Spare, for missions |
+
+## The look of the app (Dec 22, 2026)
+
+The app is drawn the way Sunrex is drawn. Everything comes from him:
+
+- **Marker edge** (`InkShape`, `Marker` in `ui/InkShape.kt`): cards, mission keys and the one big gold button per screen are cut by
+  hand and outlined in his brown `#3A1A12`. No two neighbours are the same cut. Small and quiet things (chips, "Allow", outlined
+  buttons, Settings cards) stay plain, or it gets noisy.
+- **He is the sunrise** (`Modifier.sunrays`): flat rays behind him on home, on the ring screen and on "Still up?". Nowhere else.
+- **Loud type:** Archivo Black (OFL, same as the store graphics) for times, sums, keys and headings. Everything you read as a
+  sentence stays in the phone's own font. The file is cut to English letters; after changing it, keep the size budget.
+- Headings are sentence case. No all-caps labels.
+- **Motion only answers a tap:** a wrong answer shakes the box, a poke makes him giggle. The gentle bob is the only thing that moves by
+  itself, and "Remove animations" stops all of it.

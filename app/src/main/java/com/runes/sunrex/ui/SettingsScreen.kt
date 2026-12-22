@@ -195,7 +195,7 @@ fun SettingsScreen(onBack: () -> Unit) {
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text.uppercase(), Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = Gold)
+    Text(text, Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
 }
 
 @Composable

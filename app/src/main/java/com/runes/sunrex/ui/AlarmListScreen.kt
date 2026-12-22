@@ -89,13 +89,15 @@ fun daysText(days: Int): String = when (days) {
     else -> (0..6).filter { days and (1 shl it) != 0 }.joinToString(" ") { dayName(it, java.time.format.TextStyle.SHORT) }
 }
 
-/** "7 h 12 min", with translatable units. */
+/** "7 h 12 min", with translatable units. A number never loses its unit to the next line. */
 fun localizedDuration(c: android.content.Context, millis: Long): String = durationText(
     millis,
-    days = { c.getString(R.string.unit_days, it.toInt()) },
-    hours = { c.getString(R.string.unit_hours, it.toInt()) },
-    minutes = { c.getString(R.string.unit_minutes, it.toInt()) }
+    days = { c.getString(R.string.unit_days, it.toInt()).glued() },
+    hours = { c.getString(R.string.unit_hours, it.toInt()).glued() },
+    minutes = { c.getString(R.string.unit_minutes, it.toInt()).glued() }
 )
+
+private fun String.glued() = replace(' ', '\u00A0')
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -139,7 +141,7 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
             Scaffold(
                 topBar = {
                     TopAppBar(
-                        title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
+                        title = { Text(stringResource(R.string.app_name)) },
                         actions = {
                             IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
                         },
@@ -149,11 +151,12 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
                 floatingActionButton = {
                     LargeFloatingActionButton(
                         onClick = { editing = Alarm(hour = 7, minute = 0) },
+                        shape = BigButtonShape,
                         containerColor = Gold,
                         contentColor = MaroonDeep,
                         // Narrow phones: a 96dp button would sit on top of half a card. With warnings up it shrinks too.
-                        modifier = if (problems.isNotEmpty() || LocalConfiguration.current.screenWidthDp < 360) Modifier.size(64.dp) else Modifier
-                    ) { Icon(Icons.Filled.Add, stringResource(R.string.add_alarm), Modifier.padding(4.dp)) }
+                        modifier = if (problems.isNotEmpty() || LocalConfiguration.current.screenWidthDp < 360) Modifier.size(64.dp) else Modifier.size(80.dp)
+                    ) { Icon(Icons.Filled.Add, stringResource(R.string.add_alarm), Modifier.size(36.dp)) }
                 },
                 snackbarHost = { SnackbarHost(snackbar) }
             ) { padding ->
@@ -254,9 +257,9 @@ fun AlarmListScreen(vm: AlarmViewModel, onOpenSettings: () -> Unit, onAskSetup: 
 private fun ProblemCard(items: List<PermissionState.Item>, onFix: (PermissionState.Item) -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = ProblemShape,
         colors = CardDefaults.cardColors(containerColor = MaroonDeep),
-        border = BorderStroke(1.5.dp, Gold)
+        border = BorderStroke(2.dp, Gold)
     ) {
         Column(Modifier.padding(vertical = 4.dp)) {
             items.forEachIndexed { i, item ->
@@ -293,7 +296,8 @@ private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> U
                 onClick = onClick,
                 onLongClick = { menu = true }
             ),
-            shape = MaterialTheme.shapes.medium,
+            shape = RowShapes[(alarm.id % RowShapes.size).toInt()],
+            border = Marker,
             // Off alarms sink into the background instead of greying out: the "on" ones are the ones to read.
             colors = CardDefaults.cardColors(containerColor = if (alarm.enabled) MaroonLight else MaroonDeep)
         ) {
@@ -342,6 +346,9 @@ private fun AlarmRow(alarm: Alarm, onClick: () -> Unit, onToggle: (Boolean) -> U
         }
     }
 }
+
+private val ProblemShape = InkShape(22.dp, 1)
+private val RowShapes = List(3) { InkShape(22.dp, it + 2) }
 
 private fun dayName(at: Long): String = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).dayOfWeek
     .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())

@@ -156,7 +156,7 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                     Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge
                 )
-                Button(onClick = { save() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.save)) }
+                Button(onClick = { save() }, modifier = Modifier.heightIn(min = 48.dp), shape = BigButtonShape) { Text(stringResource(R.string.save)) }
             }
             Column(
                 // top: a tap meant for AM must not land on Save, right above it
@@ -351,7 +351,7 @@ private const val MAX_PICKER_FONT_SCALE = 1.3f
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = Gold)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         content()
     }
 }

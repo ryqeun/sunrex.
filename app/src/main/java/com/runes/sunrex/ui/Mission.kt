@@ -69,6 +69,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
     LaunchedEffect(solved, snoozing) { if (!snoozing) MissionProgress.save(context, ringKey, solved) }
     var typed by rememberSaveable { mutableStateOf("") }
     var wrong by rememberSaveable { mutableStateOf(false) }
+    var misses by remember { mutableIntStateOf(0) } // each one shakes the answer box
     var right by rememberSaveable { mutableStateOf(false) } // a sum just solved, until the next key
 
     fun submit() {
@@ -79,6 +80,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
             if (solved >= needed) return if (snoozing) onSnooze() else onSolved()
         } else {
             wrong = true
+            misses++
             right = false
         }
         problem = MathMission.next()
@@ -87,7 +89,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         // Centred when it fits; scrolls when big fonts (e.g. 200%) make it taller than the screen.
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        BoxWithConstraints(Modifier.fillMaxSize().sunrays(MaroonLight.copy(alpha = 0.45f), 0.5f, 0.16f).safeDrawingPadding()) {
             val roomForArt = maxHeight > ART_SMALL_MIN_HEIGHT && LocalDensity.current.fontScale <= ART_MAX_FONT_SCALE
             val artSize = if (maxHeight > ART_MIN_HEIGHT) 96.dp else 64.dp // small phones get a smaller dino, not none
             // A short phone: every key on screen without scrolling while the alarm rings. Snooze waits below the keypad.
@@ -181,7 +183,8 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                 Text(
                     "${problem.text} =",
                     fontSize = sumSize,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = Loud,
+                    fontWeight = FontWeight.Black,
                     modifier = Modifier.semantics {
                         contentDescription = sumDesc
                         liveRegion = LiveRegionMode.Polite
@@ -189,14 +192,15 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                 )
                 val answerDesc = if (typed.isEmpty()) stringResource(R.string.mission_answer_empty) else stringResource(R.string.mission_answer, typed)
                 Surface(
-                    shape = MaterialTheme.shapes.medium,
+                    shape = AnswerShape,
                     color = MaroonDeep,
-                    border = BorderStroke(2.dp, if (wrong) MaterialTheme.colorScheme.error else Gold),
-                    modifier = Modifier.padding(top = 4.dp).widthIn(min = 140.dp)
+                    border = BorderStroke(3.dp, if (wrong) MaterialTheme.colorScheme.error else Gold),
+                    modifier = Modifier.padding(top = 4.dp).shakeNo(misses).widthIn(min = 140.dp)
                 ) {
                     Text(
                         typed.ifEmpty { "?" },
                         fontSize = sumSize,
+                        fontFamily = Loud,
                         fontWeight = FontWeight.Black,
                         color = Gold,
                         textAlign = TextAlign.Center,
@@ -247,7 +251,8 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                                     }
                                 },
                                 modifier = Modifier.weight(1f).heightIn(min = if (tight) 52.dp else 64.dp),
-                                shape = MaterialTheme.shapes.medium,
+                                shape = KeyShapes[key[0].code % KeyShapes.size],
+                                border = Marker,
                                 // ✓ looks unavailable until there is something to check. Only looks: a real disabled
                                 // button drops focus while focused, and the focus move that follows could still be
                                 // running when the solved screen goes away (monkey crash, e2e run 50455588665).
@@ -260,7 +265,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String, onSnooze: () -> Unit
                                 }
                             ) {
                                 // L7: on the text, so it merges into the button: the clickable node itself says "1"
-                                Text(key, Modifier.semantics { contentDescription = desc }, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                Text(key, Modifier.semantics { contentDescription = desc }, fontSize = 28.sp, fontFamily = Loud, fontWeight = FontWeight.Black)
                             }
                         }
                     }
@@ -277,6 +282,8 @@ private val ProblemSaver = listSaver<MathMission.Problem, Int>(
     restore = { MathMission.Problem(it[0], it[1], it[2] == 1) }
 )
 
+private val AnswerShape = InkShape(20.dp, 2)
+private val KeyShapes = List(5) { InkShape(20.dp, it) } // neighbours differ: 1 2 3 4 5
 private val ART_MIN_HEIGHT = 680.dp
 private val ART_SMALL_MIN_HEIGHT = 620.dp
 private val ROOMY_HEIGHT = 770.dp // the full-size keys, snooze and a dino need this much
