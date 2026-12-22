@@ -49,9 +49,9 @@ _Last updated 2026-12-22 by [code]. Part A of `docs/HANDOFF-opus.md` is done; on
 2. Standby test, two nights on the Vivo: end of `docs/VIVO-TEST.md` (decides #7; options and a recommendation are on the issue).
 3. VIVO-TEST steps 9 to 11.
 4. The rest of Part B in `docs/HANDOFF-opus.md`: Drive key copy, Play Console account, first upload, testers, maroon hex.
-5. GitHub switches: the `main` ruleset is on (no deletion, no force push, changes only through a PR). Still off on 2026-12-22 (checked by API):
-   **Settings → Advanced Security:** Private vulnerability reporting, Secret scanning, Push protection. Check Dependabot alerts there too.
-6. Delete old branches (GitHub in the browser → repo → Branches → bin icon). All can go except the first one:
+5. ✅ GitHub switches, all on (checked by API 2026-12-22): `main` ruleset, private vulnerability reporting, Dependabot alerts (0 open) and
+   security updates, secret scanning, push protection, auto-delete of merged branches.
+6. Optional: delete old branches (GitHub in the browser → repo → Branches → bin icon). All can go except the first one:
 
 | Branch | Why |
 |---|---|
