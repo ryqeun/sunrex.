@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -75,8 +77,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.runes.sunrex.R
 import com.runes.sunrex.alarm.AlarmScheduler
+import com.runes.sunrex.alarm.MissionPick
 import com.runes.sunrex.alarm.Sounds
 import com.runes.sunrex.alarm.clockText
 import com.runes.sunrex.alarm.safeTime
@@ -98,6 +102,10 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
     var sound by remember { mutableStateOf(initial.sound) }
     var snoozeCount by remember { mutableIntStateOf(initial.snoozeCount) }
     var snoozeMinutes by remember { mutableIntStateOf(initial.snoozeMinutes) }
+    var mission by remember { mutableStateOf(MissionPick.of(initial).kind) }
+    var level by remember { mutableIntStateOf(MissionPick.of(initial).level) }
+    var stillUp by remember { mutableStateOf(initial.stillUp) }
+    var open by remember { mutableIntStateOf(-1) } // the one section that is unfolded
     val context = LocalContext.current
     val compactScreen = LocalConfiguration.current.screenHeightDp < COMPACT_HEIGHT_DP
     val preview = remember { mutableStateOf<MediaPlayer?>(null) }
@@ -137,6 +145,9 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                 sound = sound,
                 snoozeCount = snoozeCount,
                 snoozeMinutes = snoozeMinutes,
+                mission = mission.key,
+                level = level,
+                stillUp = stillUp,
                 enabled = true
             )
         )
@@ -156,7 +167,7 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                     Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge
                 )
-                Button(onClick = { save() }, modifier = Modifier.heightIn(min = 48.dp), shape = BigButtonShape) { Text(stringResource(R.string.save)) }
+                Button(onClick = { save() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.save)) }
             }
             Column(
                 // top: a tap meant for AM must not land on Save, right above it
@@ -171,6 +182,25 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                     },
                     modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
                 ) { Text(stringResource(if (typing) R.string.time_dial else R.string.time_type)) }
+                if (initial.id == 0L && !typing) {
+                    // A nap needs no arithmetic: the dial jumps to so many minutes from now.
+                    Text(stringResource(R.string.nap_title), style = MaterialTheme.typography.titleMedium)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NAPS.forEach { m ->
+                            Button(
+                                onClick = {
+                                    val t = java.time.LocalTime.now().plusMinutes(m + 1L) // never less than asked for
+                                    time.hour = t.hour
+                                    time.minute = t.minute
+                                    days = 0
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(0.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Maroon, contentColor = Cream)
+                            ) { Text(stringResource(R.string.nap, m), textAlign = TextAlign.Center) }
+                        }
+                    }
+                }
                 val at = AlarmScheduler.nextRing(time.hour, time.minute, days, 0L)
                 // Says the picked time in words too ("Tomorrow 7:00 AM"), so AM/PM is never a guess, also for TalkBack.
                 Text(
@@ -189,7 +219,8 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                     color = if (badTime) MaterialTheme.colorScheme.error else Gold,
                     textAlign = TextAlign.Center
                 )
-                Section(stringResource(R.string.repeat)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.repeat), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                     // Each day is a full 48dp target: the row borrows the screen's side margins, and on a phone too
                     // narrow for seven 48dp cells it splits into two rows (Mon to Thu, Fri to Sun).
                     BoxWithConstraints(Modifier.bleed(EDGE - 4.dp)) {
@@ -213,7 +244,13 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                 )
-                Section(stringResource(R.string.sound)) {
+                MissionFold(mission, level, stillUp, open == 0, { open = if (open == 0) -1 else 0 }, { mission = it }, { level = it }, { stillUp = it })
+                Fold(
+                    stringResource(R.string.sound),
+                    Sounds.builtIn(sound)?.let { stringResource(it.nameRes) } ?: phoneSoundName(context, sound) ?: stringResource(R.string.phone_sound_chosen),
+                    open == 1,
+                    { open = if (open == 1) -1 else 1 }
+                ) {
                     Sounds.BUILT_IN.forEach { s ->
                         // D5: one 48dp target per row, read as a radio button.
                         Row(
@@ -249,7 +286,12 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                         )
                     }
                 }
-                Section(stringResource(R.string.snooze)) {
+                Fold(
+                    stringResource(R.string.snooze),
+                    if (snoozeCount == 0) stringResource(R.string.off) else stringResource(R.string.snooze_value, snoozeCount, snoozeMinutes),
+                    open == 2,
+                    { open = if (open == 2) -1 else 2 }
+                ) {
                     ChipRows(listOf(0, 1, 2, 3)) { n ->
                         FilterChip(
                             selected = snoozeCount == n,
@@ -340,20 +382,72 @@ private fun ClockPicker(state: androidx.compose.material3.TimePickerState, compa
         val need = if (state.is24hour) 216.dp else 280.dp
         val shrink = minOf(if (maxWidth < need) maxWidth / need else 1f, if (compact) COMPACT_SHRINK else 1f)
         val inner = Density(outer.density * shrink, minOf(outer.fontScale, MAX_PICKER_FONT_SCALE))
-        CompositionLocalProvider(LocalDensity provides inner) { TimePicker(state = state) }
+        CompositionLocalProvider(LocalDensity provides inner) {
+            // The dial's numbers in the loud face too: thin ones got lost next to the big time.
+            val type = MaterialTheme.typography
+            MaterialTheme(typography = type.copy(bodyLarge = type.bodyLarge.copy(fontFamily = Loud, fontSize = 18.sp))) { TimePicker(state = state) }
+        }
     }
 }
 
 private const val COMPACT_SHRINK = 0.8f
 private const val MAX_PICKER_FONT_SCALE = 1.3f
 
-/** A titled block of the editor. */
+private val NAPS = listOf(10, 20, 30, 60)
+
+/** What stops this alarm: the mission, how hard, and whether Sunrex checks on you after. */
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        content()
+private fun MissionFold(
+    kind: MissionPick.Kind,
+    level: Int,
+    stillUp: Boolean,
+    open: Boolean,
+    onToggle: () -> Unit,
+    onKind: (MissionPick.Kind) -> Unit,
+    onLevel: (Int) -> Unit,
+    onStillUp: (Boolean) -> Unit
+) {
+    val levels = listOf(R.string.level_easy, R.string.level_normal, R.string.level_hard)
+    Fold(
+        stringResource(R.string.mission),
+        stringResource(R.string.mission_value, stringResource(missionName(kind)), stringResource(levels[level])),
+        open,
+        onToggle
+    ) {
+        ChipRows(MissionPick.Kind.entries) { k ->
+            FilterChip(k == kind, { onKind(k) }, { Text(stringResource(missionName(k))) }, Modifier.heightIn(min = 48.dp), colors = chipColors())
+        }
+        Text(
+            stringResource(
+                when (kind) {
+                    MissionPick.Kind.MATH -> R.string.mission_about_math
+                    MissionPick.Kind.SHAKE -> R.string.mission_about_shake
+                    MissionPick.Kind.MEMORY -> R.string.mission_about_memory
+                }
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Soft
+        )
+        ChipRows(levels.indices.toList()) { l ->
+            FilterChip(l == level, { onLevel(l) }, { Text(stringResource(levels[l])) }, Modifier.heightIn(min = 48.dp), colors = chipColors())
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = stillUp, role = Role.Switch, onValueChange = onStillUp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(stringResource(R.string.still_up_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.still_up_about), style = MaterialTheme.typography.bodyMedium, color = Soft)
+            }
+            Switch(checked = stillUp, onCheckedChange = null)
+        }
     }
+}
+
+private fun missionName(k: MissionPick.Kind) = when (k) {
+    MissionPick.Kind.MATH -> R.string.mission_math
+    MissionPick.Kind.SHAKE -> R.string.mission_shake_name
+    MissionPick.Kind.MEMORY -> R.string.mission_memory_name
 }
 
 private fun phoneSoundName(context: Context, uri: String): String? = try {

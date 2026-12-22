@@ -12,7 +12,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun alarmDao(): AlarmDao
 
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
         private const val NAME = "sunrex.db"
 
         @Volatile private var instance: AppDatabase? = null
@@ -34,6 +34,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE alarms ADD COLUMN mission TEXT NOT NULL DEFAULT 'math'")
+                db.execSQL("ALTER TABLE alarms ADD COLUMN level INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE alarms ADD COLUMN stillUp INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
         /** Forget the open instance so the next [get] re-opens (and migrates) the file: after a restore, and in tests. */
         fun reset() {
             instance?.close()
@@ -44,7 +52,7 @@ abstract class AppDatabase : RoomDatabase() {
         fun get(context: Context): AppDatabase = failForTest?.let { throw it } ?: instance ?: synchronized(this) {
             instance ?: run {
                 val db = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .setJournalMode(JournalMode.TRUNCATE) // one self-contained file: safe to copy and back up
                     .build()
                 DbSafety.openSafely(context.getDatabasePath(NAME), VERSION, open = { db.openHelper.writableDatabase }, onFail = { db.close() })

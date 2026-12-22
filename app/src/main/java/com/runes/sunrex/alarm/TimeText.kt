@@ -16,11 +16,11 @@ fun safeTime(hour: Int, minute: Int): LocalTime = LocalTime.of(hour.coerceIn(0, 
 /** Clock text that follows the phone's 12/24-hour setting. */
 fun clockText(hour: Int, minute: Int, is24: Boolean): String = safeTime(hour, minute).format(DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm a"))
 
-/** "7 h 12 min" for [millis] from now (rounded up to the minute); units are passed in so they can be translated. */
+/** "7 h 12 min" or "3 d 1 h" for [millis] from now (rounded up to the minute; days away, minutes are noise); units are passed in so they can be translated. */
 fun durationText(millis: Long, days: (Long) -> String = { "$it d" }, hours: (Long) -> String = { "$it h" }, minutes: (Long) -> String = { "$it min" }): String {
     val totalMin = ((millis + MINUTE_MS - 1) / MINUTE_MS).coerceAtLeast(1) // round up to the minute
     val d = totalMin / (24 * 60)
     val h = totalMin / 60 % 24
     val m = totalMin % 60
-    return listOfNotNull(days(d).takeIf { d > 0 }, hours(h).takeIf { h > 0 }, minutes(m).takeIf { m > 0 }).joinToString(" ")
+    return listOfNotNull(days(d).takeIf { d > 0 }, hours(h).takeIf { h > 0 }, minutes(m).takeIf { m > 0 && d == 0L }).joinToString(" ")
 }

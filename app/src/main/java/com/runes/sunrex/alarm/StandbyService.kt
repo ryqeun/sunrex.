@@ -79,7 +79,8 @@ class StandbyService : Service() {
             }
             val next = (
                 all.filter { it.enabled }
-                    .map { AlarmScheduler.nextTrigger(it.hour, it.minute, it.days) } +
+                    // Not the ring the user chose to skip.
+                    .map { AlarmScheduler.nextRing(it.hour, it.minute, it.days, it.skipAt) } +
                     AlarmScheduler.pendingTest(c).takeIf { it > now }
                 )
                 .filterNotNull().minOrNull()

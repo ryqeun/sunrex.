@@ -422,6 +422,7 @@ class RingService : Service() {
             ringIntent?.let { RingGuard.arm(this@RingService, it) } // still alive: push the guard back
             VolumeGuard.hold(this@RingService, ringVolume) // H1: backup to the volume broadcast
             if (!cycle()) return
+            keepSounding()
             if (RingState.dismissing) {
                 // Mission just solved: nothing to bring back, but keep watching (a queued alarm rings next).
             } else if (RingState.screenVisible) {
@@ -435,6 +436,15 @@ class RingService : Service() {
                 bringBack(if (gone % 60 < WATCHDOG_MS / 1000) "ring screen gone for ${gone}s" else null)
             }
             handler.postDelayed(this, WATCHDOG_MS)
+        }
+
+        /** Android's media service can die under a playing sound (or a phone's own sound app stop it): start it again. */
+        private fun keepSounding() {
+            val p = player ?: return // beeping, or no sound at all: nothing that can stop by itself
+            if (paused || RingState.dismissing || runCatching { p.isPlaying }.getOrDefault(false)) return
+            EventLog.add(this@RingService, "the sound stopped by itself: starting it again")
+            stopSound()
+            startSound()
         }
 
         /** O1: pause / re-ring / end an unsolved ring. False = the ring was ended. */

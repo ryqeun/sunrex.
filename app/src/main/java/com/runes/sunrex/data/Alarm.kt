@@ -19,7 +19,13 @@ data class Alarm(
     /** Snooze length in minutes: 5 or 10. */
     val snoozeMinutes: Int = 5,
     /** Trigger time (epoch ms) of the one upcoming ring the user chose to skip; 0 = none. */
-    val skipAt: Long = 0
+    val skipAt: Long = 0,
+    /** How it is stopped: a [com.runes.sunrex.alarm.MissionPick.Kind] key. Anything unknown means sums. */
+    val mission: String = "math",
+    /** 0 easy, 1 normal, 2 hard. */
+    val level: Int = 1,
+    /** Ask "Still up?" a few minutes after the mission. */
+    val stillUp: Boolean = true
 ) {
     val repeats: Boolean get() = days != 0
 }

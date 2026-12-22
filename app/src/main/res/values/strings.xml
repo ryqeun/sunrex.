@@ -28,7 +28,7 @@
     <string name="days_weekends">Weekends</string>
     <string name="banner_killed">Your phone force-closed Sunrex and erased your alarms. Lock Sunrex in recent apps and allow it in the background.</string>
     <string name="banner_setup">Set up Sunrex for your %1$s so the alarm can\'t be killed. Takes a minute.</string>
-    <string name="banner_notifications">Sunrex needs notifications to ring and show the Stop screen.</string>
+    <string name="banner_notifications">Sunrex needs notifications to ring and show the mission.</string>
     <string name="banner_dnd">Do Not Disturb is muting all alarms. Sunrex will ring without sound. Allow alarms in Do Not Disturb.</string>
     <string name="banner_restricted">Your phone put Sunrex in \"Restricted\" battery mode. Alarms may not ring. Set battery to \"Unrestricted\".</string>
     <string name="banner_screen_blocked">Your phone hid the alarm screen: the alarm rang, but you couldn\'t see the mission. Fix it in 2 taps.</string>
@@ -48,7 +48,7 @@
     <string name="optional_here">Optional on this phone: extra safety only.</string>
     <string name="banner_fsi">Let Sunrex show the alarm over your lock screen.</string>
     <string name="test_alarm_at">Test alarm at %1$s. Lock your phone now: Sunrex checks that the alarm screen shows up.</string>
-    <string name="empty_list">No alarms. Bold of you to trust your body clock.</string>
+    <string name="empty_list">No alarms. Bold of you.</string>
     <string name="skipping_snack">Skipping %1$s. Enjoy the lie-in.</string>
     <string name="skipping_day">Skipping %1$s</string>
     <string name="edit_alarm">Edit alarm</string>
@@ -58,7 +58,10 @@
     <string name="skip_next">Skip next ring</string>
     <string name="skip_only_repeating">Skip is for repeating alarms. This one only rings once.</string>
     <string name="rings_in">Rings in %1$s.</string>
-    <string name="unit_days">%1$d d</string>
+    <plurals name="unit_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="unit_hours">%1$d h</string>
     <string name="unit_minutes">%1$d min</string>
 
@@ -71,7 +74,7 @@
     <string name="minute">Minute</string>
     <string name="am">AM</string>
     <string name="pm">PM</string>
-    <string name="editor_next">Next ring: %1$s %2$s, in %3$s</string>
+    <string name="editor_next">%1$s %2$s, in %3$s</string>
     <string name="repeat">Repeat</string>
     <string name="delete_alarm">Delete this alarm</string>
     <string name="sound">Sound</string>
@@ -91,7 +94,7 @@
     <string name="mission_default_label">Up. Now. Please.</string>
     <string name="mission_wrong">Nice try. Wrong. Here\'s a fresh one.</string>
     <string name="mission_snoozing">One sum buys you %1$d more minutes.</string>
-    <string name="mission_progress">Solve %1$d to shut me up · %2$d/%3$d</string>
+    <string name="mission_progress">Solve %1$d to shut me up: %2$d/%3$d</string>
     <string name="mission_type">Type the answer, then tap ✓.</string>
     <string name="mission_check">Tap ✓ to check it.</string>
     <string name="mission_right">Correct. Fine. Next one.</string>
@@ -164,7 +167,7 @@
     <string name="allowed">allowed</string>
     <string name="not_allowed">not allowed</string>
     <string name="check_notifications">Notifications</string>
-    <string name="check_notifications_why">Needed to ring and show the Stop screen.</string>
+    <string name="check_notifications_why">Needed to ring and show the mission.</string>
     <string name="check_maker_lock">Display on lock screen</string>
     <string name="check_maker_popups">Background pop-ups</string>
     <string name="check_maker_lock_why">Your phone\'s own switch: without it the alarm rings but its screen stays hidden.</string>
@@ -175,7 +178,7 @@
     <string name="check_dnd">Do Not Disturb lets alarms through</string>
     <string name="check_dnd_why">Total silence mutes every alarm, Sunrex too. Allow alarms in Do Not Disturb.</string>
     <string name="checks_title">What lets me ring</string>
-    <string name="help_title">Help and privacy</string>
+    <string name="help_title">Something wrong?</string>
     <string name="state_on">on</string>
     <string name="state_off">off</string>
     <string name="log_show">Show the log</string>
@@ -190,15 +193,74 @@
     <string name="why_title">Why Sunrex asks for each permission</string>
     <string-array name="why_permissions">
         <item>Alarms and reminders: ring at the exact minute you set.</item>
-        <item>Notifications: show the ringing alarm and its Stop button.</item>
+        <item>Notifications: show the ringing alarm and its mission.</item>
         <item>Full-screen alerts: show the alarm over your lock screen.</item>
         <item>Run at startup: set your alarms again after the phone restarts.</item>
-        <item>Foreground service: keep the sound playing until you press Stop.</item>
+        <item>Foreground service: keep the sound playing until the mission is done.</item>
         <item>Standby notification: show your next alarm and stop the phone freezing Sunrex.</item>
         <item>Vibration: shake the phone while the alarm rings.</item>
         <item>Keep awake: stop the phone sleeping mid-alarm.</item>
         <item>Display over other apps: open the alarm screen when your phone blocks full-screen alarms.</item>
     </string-array>
+
+    <!-- Missions -->
+    <string name="mission">Mission</string>
+    <string name="mission_value">%1$s, %2$s</string>
+    <string name="mission_math">Sums</string>
+    <string name="mission_shake_name">Shake</string>
+    <string name="mission_memory_name">Memory</string>
+    <string name="mission_about_math">Three sums. Your brain has to show up too.</string>
+    <string name="mission_about_shake">Shake the phone until I\'m satisfied. Hold on tight.</string>
+    <string name="mission_about_memory">Tiles light up. Tap the same ones. Three times.</string>
+    <string name="level_easy">Easy</string>
+    <string name="level_normal">Normal</string>
+    <string name="level_hard">Hard</string>
+    <string name="still_up_about">I check on you 3 minutes later. No answer, and I ring again.</string>
+    <string name="mission_shake">Shake it like you mean it.</string>
+    <string name="mission_shakes_left">shakes to go</string>
+    <string name="mission_no_sensor">This phone can\'t feel shaking. Do the sums.</string>
+    <string name="mission_memory">Memory: %1$d/%2$d</string>
+    <string name="mission_memory_look">Look. Remember.</string>
+    <string name="mission_memory_tap">Now tap the ones that lit up.</string>
+    <string name="mission_memory_wrong">Nope. New tiles. Look closer.</string>
+    <string name="mission_sums_instead">I can\'t do this one, give me sums</string>
+    <string name="mission_sum_times">What is %1$d times %2$d?</string>
+    <string name="tile">Tile %1$d</string>
+    <string name="tile_lit">Tile %1$d, lit</string>
+
+    <!-- Mornings -->
+    <string name="mornings_title">Your mornings</string>
+    <plurals name="mornings_link">
+        <item quantity="one">%1$d morning won</item>
+        <item quantity="other">%1$d mornings won</item>
+    </plurals>
+    <string name="mornings_streak">in a row</string>
+    <string name="mornings_total">Mornings won</string>
+    <string name="mornings_best">Longest run</string>
+    <string name="mornings_time">Usual time to get up</string>
+    <string name="mornings_grid">%1$d mornings won in the last five weeks</string>
+    <string name="seconds">%1$d s</string>
+    <string name="minutes_seconds">%1$d min %2$d s</string>
+
+    <!-- Small things -->
+    <string name="fold_open">open</string>
+    <string name="fold_closed">closed</string>
+    <string name="label_days">%1$s, %2$s</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="deleted_snack">Alarm deleted.</string>
+    <string name="nap_title">Just a nap? Ring me in</string>
+    <string name="nap">%1$d min</string>
+    <string name="snooze_value">%1$d×, %2$d min</string>
+    <string name="home_snoozed">Snoozed until %1$s.</string>
+    <string name="home_snoozed_hint">Enjoy it. I\'m counting.</string>
+    <string name="guide_is_done">Done</string>
+    <string name="guide_not_done">Not done yet</string>
+    <string name="checks_ok">Everything is allowed</string>
+    <plurals name="checks_off">
+        <item quantity="one">%1$d thing is off</item>
+        <item quantity="other">%1$d things are off</item>
+    </plurals>
+    <string name="privacy_short">Nothing leaves this phone</string>
 
     <!-- Notifications -->
     <string name="channel_ringing">Ringing alarms</string>
@@ -242,7 +304,7 @@
     <string name="home_all_off">Every alarm is off. Living dangerously, I see.</string>
     <string name="home_all_off_hint">Flip a switch below and I\'ll be there.</string>
     <string name="home_empty_hint">Add one and I\'ll do the yelling.</string>
-    <string name="home_fix">I can\'t ring properly yet.</string>
+    <string name="home_fix">I can\'t ring yet.</string>
     <string name="home_fix_hint">Fix the list below and I\'m unstoppable.</string>
     <string name="home_killed">Someone force-closed me.</string>
     <string name="home_killed_hint">Rude. Check the list below so it doesn\'t happen again.</string>

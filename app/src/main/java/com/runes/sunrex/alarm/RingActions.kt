@@ -28,7 +28,8 @@ object RingActions {
             return true
         }
         if (RingState.ringing.value) RingService.stop(c)
-        AlarmScheduler(c).scheduleWakeCheck()
+        // "Still up?" can be switched off per alarm. Its own re-ring always asks again: that one was not answered.
+        if (MissionPick.forRing(c, RingState.alarmId, RingState.snooze).stillUp) AlarmScheduler(c).scheduleWakeCheck()
         return false
     }
 

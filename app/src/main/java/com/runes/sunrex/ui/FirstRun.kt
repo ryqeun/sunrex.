@@ -94,7 +94,7 @@ fun FirstRun(firstRun: Boolean = true, onTest: () -> Unit, onFinish: () -> Unit)
             val step = (total - pages(pending) - if (testDone) 0 else 1).coerceIn(0, total - 1) + 1
             Row2(step = "$step/$total") { skipAll() }
             // A plain bar: LinearProgressIndicator pulls in animation code the APK budget can't spare.
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(MaroonLight).clearAndSetSemantics {}) {
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Maroon).clearAndSetSemantics {}) {
                 Box(Modifier.fillMaxWidth(step / total.toFloat()).fillMaxHeight().background(Gold))
             }
             if (!firstRun && step == 1) {
@@ -153,11 +153,11 @@ private fun Row2(step: String, onSkipAll: () -> Unit) {
 
 @Composable
 private fun Ask(title: String, reason: String, action: String, onSkip: () -> Unit, onAction: () -> Unit) {
-    SunrexArt(R.drawable.sunrex_phone_sit, 140.dp)
+    Dino(Mood.PHONE, 180.dp, Modifier.fillMaxWidth())
     Text(title, style = MaterialTheme.typography.headlineMedium)
-    Text(reason, style = MaterialTheme.typography.bodyLarge)
+    Text(reason, style = MaterialTheme.typography.bodyLarge, color = Soft)
     Spacer(Modifier.height(16.dp))
-    Button(onClick = onAction, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = BigButtonShape, border = Marker) {
+    Button(onClick = onAction, Modifier.fillMaxWidth().heightIn(min = 60.dp)) {
         Text(action, style = MaterialTheme.typography.titleMedium)
     }
     TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.skip)) }

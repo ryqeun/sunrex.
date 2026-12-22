@@ -19,15 +19,17 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// D2 brand palette (always dark). Keep in sync with res/values/colors.xml.
-// Contrast (WCAG): cream on maroon 10.5, cream on cards 8.5, gold on maroon 5.6, gold on cards 4.6,
-// maroon-deep on gold 7.1, outline on maroon 4.7 / on cards 3.9, error on maroon 6.7 / on cards 5.1.
+// Brand palette (always dark). Keep Night in sync with res/values/colors.xml.
+// Night is the wall, Maroon the cards on it, MaroonLight what you press on a card: each step is visible without a line.
+// Contrast (WCAG) is checked by ThemeContrastTest.
+val Night = Color(0xFF36101A)
+val Ray = Color(0xFF441624) // the sun's rays on the night
 val Maroon = Color(0xFF6B1E2E)
 val MaroonDeep = Color(0xFF4E1521)
 val MaroonLight = Color(0xFF7C2B3A) // cards and keys: the lightest maroon where gold text still passes 4.5:1
 val Gold = Color(0xFFF5A623)
 val Cream = Color(0xFFFFF4E6)
-val Brown = Color(0xFF3A1A12) // outlines in the art; decorative dividers only (too dark for text on maroon)
+val Soft = Color(0xFFD9B8B4) // quiet text: passes on cards too
 private val Outline = Color(0xFFC49E9C) // cream at 60% on maroon, as a solid colour
 private val ErrorPink = Color(0xFFFFB4AB)
 private val OnErrorPink = Color(0xFF690005)
@@ -43,17 +45,17 @@ private val SunrexDark = darkColorScheme(
     onSecondaryContainer = Cream,
     tertiary = Cream,
     onTertiary = MaroonDeep,
-    background = Maroon,
+    background = Night,
     onBackground = Cream,
-    surface = Maroon,
+    surface = Night,
     onSurface = Cream,
     surfaceVariant = MaroonLight,
-    onSurfaceVariant = Cream,
-    surfaceContainerLowest = MaroonDeep,
-    surfaceContainerLow = MaroonLight,
-    surfaceContainer = MaroonLight,
+    onSurfaceVariant = Soft,
+    surfaceContainerLowest = Night,
+    surfaceContainerLow = Maroon,
+    surfaceContainer = Maroon,
     surfaceContainerHigh = MaroonLight,
-    surfaceContainerHighest = MaroonLight,
+    surfaceContainerHighest = Maroon,
     inverseSurface = Cream,
     inverseOnSurface = MaroonDeep,
     inversePrimary = Maroon,
@@ -93,18 +95,20 @@ private fun sunrexType(loud: FontFamily) = Base.copy(
     headlineMedium = Base.headlineMedium.loud(loud),
     headlineSmall = Base.headlineSmall.loud(loud),
     titleLarge = Base.titleLarge.loud(loud),
-    titleMedium = Base.titleMedium.copy(fontWeight = FontWeight.Bold),
+    titleMedium = Base.titleMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
+    bodyLarge = Base.bodyLarge.copy(letterSpacing = 0.sp),
+    bodyMedium = Base.bodyMedium.copy(letterSpacing = 0.sp),
     titleSmall = Base.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
-    labelLarge = Base.labelLarge.copy(fontWeight = FontWeight.Bold)
+    labelLarge = Base.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
 )
 
 private fun TextStyle.loud(face: FontFamily, spacing: TextUnit = (-0.3).sp) = copy(fontFamily = face, fontWeight = FontWeight.Black, letterSpacing = spacing)
 
-// Chunky corners, like the art's thick outline.
+// Soft, chunky corners; buttons are always full pills.
 private val SunrexShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
+    medium = RoundedCornerShape(24.dp),
     large = RoundedCornerShape(28.dp),
     extraLarge = RoundedCornerShape(32.dp)
 )

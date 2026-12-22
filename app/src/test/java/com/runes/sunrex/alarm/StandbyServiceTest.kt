@@ -49,6 +49,14 @@ class StandbyServiceTest {
         assertEquals(StandbyService::class.java.name, app.nextStoppedService.component!!.className)
     }
 
+    @Test
+    fun aSkippedRingIsNotTheNextAlarm() = runBlocking {
+        val next = AlarmScheduler.nextTrigger(7, 0, 0b1111111)
+        AppDatabase.get(context).alarmDao().upsert(Alarm(hour = 7, minute = 0, days = 0b1111111, skipAt = next))
+        StandbyService.update(context)
+        assertEquals(AlarmScheduler.nextRing(7, 0, 0b1111111, next), app.nextStartedService.getLongExtra("next", 0))
+    }
+
     /** A5: a build made with STANDBY_SERVICE=off never starts it; shipped builds have it on. */
     @Test
     fun switchedOffBuildStartsNothing() = runBlocking {

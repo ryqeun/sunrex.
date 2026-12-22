@@ -47,6 +47,7 @@ import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.DeviceStorage
 import com.runes.sunrex.alarm.EventLog
 import com.runes.sunrex.alarm.LongRing
+import com.runes.sunrex.alarm.MissionPick
 import com.runes.sunrex.alarm.MissionProgress
 import com.runes.sunrex.alarm.RingActions
 import com.runes.sunrex.alarm.RingLog
@@ -230,7 +231,8 @@ class RingActivity : ComponentActivity() {
                 }
             }
             androidx.compose.runtime.key(ringKey) {
-                Mission(label, RingState.snooze, ringKey, onSnooze = { onSnoozed(label) }) { onSolved() }
+                val pick = MissionPick.forRing(this, RingState.alarmId, RingState.snooze)
+                Mission(label, RingState.snooze, ringKey, pick, onSnooze = { onSnoozed(label) }, onSolved = ::onSolved)
             }
         }
     }
@@ -242,7 +244,8 @@ class RingActivity : ComponentActivity() {
 
     // Another alarm waiting: stay on screen, the mission resets for it.
     private fun onSolved() {
-        if (RingState.alarmId != AlarmScheduler.TEST_ID) Wins.record(this) // D6: the home screen's "mornings in a row"
+        // D6: your mornings, for the home screen
+        if (RingState.alarmId != AlarmScheduler.TEST_ID) Wins.record(this, tookMs = System.currentTimeMillis() - RingState.ringStartedAt)
         if (RingActions.solved(this)) return
         openAlarmList()
         finish()
@@ -268,25 +271,23 @@ class RingActivity : ComponentActivity() {
     private fun WakeCheck() {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             // D5: centred when it fits, scrolls at 200% font; the art steps aside on a small screen or big font.
-            BoxWithConstraints(Modifier.fillMaxSize().sunrays(MaroonLight.copy(alpha = 0.45f), 0.5f, 0.36f).safeDrawingPadding()) {
+            BoxWithConstraints(Modifier.fillMaxSize().sunrays(0.5f, 320.dp).safeDrawingPadding()) {
                 val roomForArt = maxHeight > WAKE_ART_MIN_HEIGHT && LocalDensity.current.fontScale <= WAKE_ART_MAX_FONT_SCALE
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    if (roomForArt) SunrexArt(R.drawable.sunrex_mug, 160.dp)
+                    if (roomForArt) Dino(Mood.MUG, 200.dp)
                     Text(stringResource(R.string.still_up_title), fontSize = 48.sp, lineHeight = 56.sp, fontFamily = Loud, fontWeight = FontWeight.Black)
-                    Text(stringResource(R.string.still_up_body), style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(48.dp))
+                    Text(stringResource(R.string.still_up_body), style = MaterialTheme.typography.titleMedium, color = Soft)
+                    Spacer(Modifier.height(40.dp))
                     Button(
                         onClick = {
                             RingActions.confirmedAwake(this@RingActivity)
                             finish()
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
-                        shape = BigButtonShape,
-                        border = Marker
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp)
                     ) { Text(stringResource(R.string.still_up_confirm), fontSize = 24.sp, fontFamily = Loud, fontWeight = FontWeight.Black) }
                 }
             }

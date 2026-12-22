@@ -194,6 +194,20 @@ class RingServiceEffectsTest {
     }
 
     @Test
+    fun aSoundThatDiesMidRingStartsAgain() {
+        val c = start(ring(70, 7_000_000L))
+        val first = player(c.get())!!
+        idle(11_000)
+        assertTrue("left alone while it plays", first === player(c.get()))
+        first.stop() // what a crash of Android's media service leaves behind
+        idle(10_500)
+        assertEquals(ShadowMediaPlayer.State.STARTED, shadowOf(player(c.get())!!).state)
+        assertTrue(first !== player(c.get()))
+        eventually("logged") { count("the sound stopped by itself") == 1 }
+        c.destroy()
+    }
+
+    @Test
     fun noPlayableSoundBeepsEverySecond() {
         ShadowMediaPlayer.setMediaInfoProvider { _: DataSource -> ShadowMediaPlayer.MediaInfo(0, 0) }
         val c = start(ring(104, 60_000))

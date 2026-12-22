@@ -21,6 +21,7 @@ class AlarmScheduler(private val context: Context) {
     fun schedule(alarm: Alarm) {
         if (!alarm.enabled) return cancel(alarm.id)
         MissedCheck.keepDueTime(context, alarm.id) // L1: its armed time came due but hasn't rung yet: not replaced
+        MissionPick.save(context, alarm)
         val at = nextRing(alarm.hour, alarm.minute, alarm.days, alarm.skipAt)
         scheduleAt(alarm.id, at, alarm.label, alarm.sound, Snooze(alarm.id, alarm.snoozeCount, alarm.snoozeMinutes, 0))
         // Enough to compute the next ring without the database (before first unlock).
@@ -387,6 +388,11 @@ class AlarmScheduler(private val context: Context) {
         private const val DISABLE = "disable_"
         private const val KILLED = "killed"
         private const val KILLED_AT = "killed_at"
+
+        /** When the next snoozed ring comes back, or 0. For the home screen only. */
+        fun pendingSnooze(c: Context, now: Long = WallClock.now()): Long = DeviceStorage.prefs(c, PREFS).all
+            .filterKeys { k -> k.startsWith(AT) && (k.removePrefix(AT).toLongOrNull() ?: 0) < SNOOZE_ID_BASE }
+            .values.filterIsInstance<Long>().filter { it > now }.minOrNull() ?: 0
 
         fun pendingTest(c: Context) = DeviceStorage.prefs(c, PREFS).getLong(TEST_AT, 0)
         const val BACKUP_DELAY_MS = 60_000L
