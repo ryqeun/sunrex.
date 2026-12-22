@@ -28,8 +28,8 @@ it stores stays on your phone.**
 ## Permissions and why
 
 Exact alarms, notifications, full-screen alerts and "display over other apps" let the alarm ring on time and show
-the mission over the lock screen. Start at boot re-arms alarms after a restart. Battery optimisation exemption keeps
-phones from freezing Sunrex. None of them is used for anything else.
+the mission over the lock screen. Start at boot re-arms alarms after a restart. Turning battery optimisation off (your choice, in
+Android's settings) keeps phones from freezing Sunrex. None of them is used for anything else.
 
 ## Deleting your data
 

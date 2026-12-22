@@ -1,1 +1,1 @@
-Reliability fixes: Sunrex rings on time, every time.
+Type your alarm time if the dial is too fiddly. Sums you already solved now stay solved, even if your phone closes the app mid-alarm.

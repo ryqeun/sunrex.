@@ -23,3 +23,18 @@ Done? Send chat: "Vivo test: all OK" or the step numbers that differed, with the
 
 Also waiting for you (not phone steps): the two UI decisions (a: landscape keypad, step 7; b: was the private-space
 "force-closed" wording, now fixed by CORE-27: a locked private space no longer shows that banner).
+
+## Standby test (decides issue #7): two nights, about 3 minutes of work
+
+Does the quiet "Next alarm" notification keep Sunrex alive on this Vivo, or is it not needed?
+
+1. On the phone, open the `sunrex.` repo, switch to the branch `tmp/standby-ab-apks`, tap `sunrex-standby-off.apk`, then **Download**. Install it over
+   Sunrex (your alarms stay).
+2. Check the notification shade: there is **no** "Next alarm" notification. That is the test.
+3. Set your normal morning alarm. Leave Sunrex closed and use the phone as usual. Don't change any battery setting.
+4. Morning 1: did it ring on time? Morning 2: did it ring on time?
+5. Keep a second alarm (the phone's own clock) 10 minutes later on both mornings, just in case.
+6. Install `sunrex.apk` from the "latest" release again.
+7. Tell chat "standby test: rang both mornings" or "missed one", plus Settings → **Copy log** if it missed.
+
+Rang both mornings: drop the service. Missed one: keep it.

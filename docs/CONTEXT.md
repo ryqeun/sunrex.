@@ -1,82 +1,78 @@
 # Sunrex: project context for any Claude
 
-Read this, `claude.md` and `docs/BRAND.md` before doing anything. Last updated Dec 2, 2026.
-For the latest status and open requests between chat Claude and Claude Code, see `docs/HANDOFF.md`.
+Read this, `claude.md` and `docs/BRAND.md` before doing anything. Last updated Dec 22, 2026.
+Latest status and open requests: the "Current state" section of `docs/HANDOFF.md`. The rest of that file is history.
 
 ## The owner and how he works
 
-- Builds from an Android phone only: no PC, no Android Studio.
-- Code is written by Claude Code in cloud sessions in this repo. GitHub Actions builds the APK;
-  every push to `main` publishes `sunrex.apk` (R8 release build, the one to install) and `sunrex-debug.apk` to the GitHub Release called "latest".
-- Tests on a Vivo V2453A running Android 16.
-- Images (mascot, banner, memes) are made in ChatGPT from the prompts in `docs/BRAND.md`.
-- Wants decisions and notes kept in Graphify too (workspace "coin animation.", repo ryqeun/shorts-render).
-  This file is the copy for Claudes that don't have Graphify yet.
+- Solo builder, Android phone only: no PC, no Android Studio.
+- Claude Code writes the code in cloud sessions. Every push to `main` that isn't docs-only builds and publishes
+  `sunrex.apk` to the GitHub Release "latest" (the one to install) and `sunrex-play.aab` to "play-bundle" (for Google Play).
+- Claude may merge its own PRs once the gates are green (his words, 2026-12-17), and tells him after.
+- His own test phone is a Vivo V2453A on Android 16. Other phones: BrowserStack through the connector (Pixel, Samsung,
+  OnePlus, one Huawei; no Vivo, Xiaomi or Oppo).
+- Images are made in ChatGPT from the prompts in `docs/BRAND.md`.
+- Graphify holds notes too. Older Sunrex notes are filed under `ryqeun/shorts-render`; new ones go under `ryqeun/sunrex.`.
 
 ## Product
 
-- Android mission alarm clock. Studio: **Spry** (renamed from Runes on Dec 2, 2026: "Runes" was crowded and every Gmail with it was taken;
-  spry = lively, full of energy). Store title "Sunrex: Mission Alarm Clock". The developer name on Google Play should be Spry.
-  Tagline "The Alarm That Fights Back."
-- Kotlin, Jetpack Compose, Material 3, applicationId `spry.sunrex` (final, 2026-12-03), code package `com.runes.sunrex`, minSdk 26.
-- Why it exists: Alarmy's 1-star reviews complain most about alarms not ringing, subscription and billing problems,
-  intrusive ads, lag, and paywalled features. Sunrex wins on reliability, no ads, and a one-time unlock.
-- Name history: Riser and RiseRunes were dropped (crowded names). "Sunrex" was chosen Nov 29, 2026.
-  RUCKUS (an iOS mission alarm with a grumpy-clock mascot) exists, so Sunrex must look clearly different.
+- Android mission alarm clock by the studio **Spry**. Store title "Sunrex: Mission Alarm Clock", tagline "The Alarm That
+  Fights Back." Developer name on Google Play: Spry.
+- Kotlin, Jetpack Compose, Material 3. applicationId `spry.sunrex` (final once on Play), code package `com.runes.sunrex`,
+  minSdk 26, targetSdk 37.
+- Why it exists: Alarmy's 1-star reviews complain about alarms not ringing, billing, ads, lag and paywalls. Sunrex wins on
+  reliability, no ads, and a one-time unlock later.
+- It must look clearly different from RUCKUS (iOS, grumpy-clock mascot) and from Snorlax.
 
-## Accounts
+## What the app does today
 
-- Private login Gmail: the owner knows it (owns the Play Console and logins). Never write it in this repo: the repo is public for a while.
-- Public studio Gmail: a Spry-based address, being created Dec 2, 2026.
-- applicationId switched to `spry.sunrex` on 2026-12-03 (owner's choice; final once on Play). The first build with
-  it installs as a new app next to the old `com.runes.sunrex` one: alarms are re-entered, then the old app removed.
+- Alarms with time (dial or typed), repeat days, label, sound (3 built in or a phone ringtone), snooze per alarm, skip next.
+- Rings over the lock screen with a rising volume until three sums are solved. Back doesn't leave the mission. "Still up?"
+  checks a few minutes later and rings again without an answer.
+- Survives reboot, time and zone changes, app updates, the app being killed mid-ring (solved sums included), a full disk
+  and a broken database. Every case is a row in `RELIABILITY.md` with its test.
+- Settings: "What lets me ring" checklist, a setup guide per phone brand with shortcuts, a log to copy, Report a problem.
+- No internet permission, no ads, no analytics.
 
 ## Milestones
 
-**Milestone 1, done and tested on the Vivo**
-- Alarms with time, repeat days and label, in Room. Scheduled with setAlarmClock; re-armed after reboot, time change,
-  time-zone change and app update.
-- Ringing: foreground service, loud built-in sound with volume ramp, vibration, full-screen screen over the lock screen.
-  Backup ring 60 s later if ringing never started. "Test alarm in 1 minute" button.
-- Settings checks: battery optimisation, notifications, full-screen and exact alarm.
-- Event log with Copy log: phone model, background status, why the app last stopped, how late each alarm fired, sound start time.
-- Detects force-close (which erases alarms), shows a warning banner and re-arms.
-- Quiet "Next alarm" notification (systemExempted foreground service) so phones kill the app less.
+| Milestone | State |
+|---|---|
+| Core alarm, mission, technical hardening | done |
+| UI and dino redesign | done (PRs #21 to #27) |
+| Store texts, graphics, policy texts | done, in `docs/` and `docs/store/` |
+| Launch | waiting for the owner: `docs/RELEASE_CHECKLIST.md`, top to bottom |
+| After launch | more missions, "Share my mission", themes, one-time unlock (Play Billing needs network: own decision) |
 
-**Milestone 2, built, in CI, not yet published as tested**
-- Math mission (3 two-digit sums, big keypad; Back can't skip; no Stop button in the notification).
-- "Still up?" check 3 min after dismissal; no tap within 60 s means it rings again, mission included.
-- Sound per alarm: 3 built-in sounds (beeps, siren, chimes) with preview, or a phone ringtone with fallback. DB v1→v2 migration.
-- Brand setup guide (Vivo, Xiaomi, Samsung, Oppo/Realme/OnePlus, Tecno/Infinix/itel, Huawei/Honor) with shortcuts, plus a main-screen banner until done.
-- Follows the 12/24-hour setting; shows "Rings in X h Y min" after saving.
+Launch gate: rings every morning on 4 different phones for a week. Google also wants a closed test with 12 testers for
+14 days from new personal accounts.
 
-**Milestone 3, in progress (Dec 2, 2026): technical hardening**
-The owner decided: all technical and reliability work comes before design and new features.
-It was sent to Claude Code as three prompts in a row:
-1. Signing with a fixed key + versionCode from the run number, CI unit tests, ringing fail-safes, missed-alarm notice.
-   (The first prompt also asked for snooze, skip-next-ring and first-run setup. The owner said: if they got built, keep them.)
-2. Lint and R8 release build in CI, direct boot (rings after a reboot before unlock), a watchdog comparing with
-   AlarmManager.getNextAlarmClock(), call/headphone edge cases, a crash log in the event log.
-3. Deep hardening: emulator end-to-end tests (manual or nightly only, to save private-repo Actions minutes), 365-day
-   scheduling simulation, time edge cases, overlapping alarms, audio/DND/battery saver, an Android 15/16 compliance audit,
-   a CI check that fails if an INTERNET permission appears, manifest/PendingIntent audit, DB backup before migration,
-   Auto Backup rules, StrictMode, LeakCanary (debug), baseline profile, accessibility, strings.xml, detekt/ktlint,
-   ARCHITECTURE.md, RELIABILITY.md and REPORT.md.
+## Accounts
 
-**After that (owner's order):** design pass (real app icon, exact maroon, Sunrex art in the app), then additions:
-more missions (shake, typing, photo, QR, mini-maze), a "Share my mission" clip, themes and a one-time unlock, the store page.
-Launch gate from the plan: rings every morning on 4 different phones.
+- Never write his private Gmail anywhere in this repo: the repo is public.
+- The Play developer account belongs under the public Spry studio Gmail. Not created yet. Ask him for addresses, don't guess.
+
+## How it is tested
+
+- `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`: lint, unit tests, release APK, Play checks, size budget.
+- `e2e.yml` drives the release build on emulators (API 26, 34, 37; weekly also 28 with 1 GB RAM and the Android 18 beta).
+  The full run gates every app merge.
+- `ui-shots.yml` renders every screen in minutes, for UI review.
+- A check that fails and then passes is a bug to explain in `docs/FLAKES.md`, never something to re-run until green.
 
 ## Lessons learned the hard way
 
-- On Vivo, swiping the app away caused a force-stop, which erased alarms. Fix for the owner's phone: Battery →
-  Background power consumption → Allow, and lock the app in recent apps.
-- Vivo's "default alarm sound" played silence, so the app ships its own built-in sounds.
-- Opening the alarm screen directly from the background is blocked on Android 14+ (use a full-screen intent).
-- If CI ever signs with a new debug key, an update won't install over the old app; uninstalling wipes alarms.
-- A database migration that reached the owner's phone must never be removed (a database can't go backwards).
+- On Vivo, swiping the app away force-stopped it, which erases alarms. Fix on the phone: Background power consumption →
+  allow, and lock the app in recent apps.
+- Vivo's "default alarm sound" played silence, so the app ships its own sounds.
+- Opening the alarm screen straight from the background is blocked on Android 14+: use a full-screen intent.
+- A new signing key means updates won't install, and uninstalling wipes alarms. Never change `app/debug.keystore`.
+- A database migration that reached a phone can never be removed.
+- After a kill, Android can bring the ring screen back before the ring itself: a screen without a ring must not save anything.
+- Library updates change looks quietly (Material moved button borders to another colour): compare UI shots before merging.
+- `[skip ci]` in a PR branch lands in the squash message and skips main's CI.
 
 ## Brand
 
-See `docs/BRAND.md` (mascot rules, style modes, the STYLE LOCK prompt, every image prompt, known fixes)
-and `docs/brand/` (approved images).
+`docs/BRAND.md` (mascot rules, STYLE LOCK prompt, image prompts) and `docs/brand/` (approved images). The exact maroon hex is
+still the placeholder `#6B1E2E`: the owner picks it.

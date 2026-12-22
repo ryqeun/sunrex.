@@ -1,4 +1,4 @@
-# First Play release checklist (Dec 17 2026)
+# First Play release checklist (updated Dec 22 2026)
 
 In order. **Owner** = only the owner can do it (accounts, keys, money, publishing). **Code** = a Claude Code session can
 do it once the owner's step before it is done. Tick in a PR; never publish from this list without the owner's yes.
@@ -14,26 +14,35 @@ do it once the owner's step before it is done. Tick in a PR; never publish from 
 
 ## 2. Two values the app still lacks (owner gives, code fills)
 
-- [ ] **Owner:** host `docs/PRIVACY.md` at a public URL and give it to chat.
+- [ ] **Owner:** host the privacy page (steps below, about 5 minutes on the phone) and give chat its address.
 - [ ] **Owner:** give the public support email (the Spry Gmail).
+
+  **Hosting the privacy page, free, on your phone.** It gets its own small public repo on purpose: the address keeps
+  working if `sunrex.` goes private later (free GitHub Pages only works on public repos), and these docs stay off the web page.
+  1. In the browser: github.com → **+** → **New repository**. Name `sunrex-privacy`, **Public**, tap **Create repository**.
+  2. In the `sunrex.` repo open `docs/privacy/index.html` and tap the **copy** icon.
+  3. In `sunrex-privacy`: **creating a new file**. Name it `index.html`, paste, and replace both `SUPPORT_EMAIL_HERE`
+     with the Spry address. **Commit changes**.
+  4. `sunrex-privacy` → **Settings** → **Pages** → Source **Deploy from a branch**, Branch **main**, folder **/ (root)** → **Save**.
+  5. Wait two minutes, then open `https://ryqeun.github.io/sunrex-privacy/`. If the page shows, send chat that address
+     and the email.
 - [ ] **Code:** set `PrivacyPolicy.URL` (`ui/PrivacyPolicy.kt`) and `ReportProblem.SUPPORT_EMAIL` (`ui/ReportProblem.kt`),
       then re-check `docs/DATA_SAFETY.md`'s "verify" note on Report a problem (issue #8).
 
 ## 3. Open decisions before the first upload
 
-- [ ] **Owner:** issue #7, keep or drop the standby "Next alarm" service (`systemExempted`). Needs the real-phone A/B
-      in `docs/VIVO-TEST.md`. The `PLAY_POLICY.md` text for it stays unpasted until then.
+- [ ] **Owner:** issue #7, keep or drop the standby "Next alarm" service (`systemExempted`). Two nights on the Vivo
+      decide it: "Standby test" in `docs/VIVO-TEST.md`. The `PLAY_POLICY.md` text for it stays unpasted until then.
 - [ ] **Owner:** VIVO-TEST steps 9 to 11 on the Vivo (recent apps while ringing; clear all with Sunrex locked and unlocked).
-- [ ] **Owner:** A3, after a ring the app can land on the home screen instead of the alarm list (seen on a Galaxy S24,
-      Dec 17). Keep as is, or ask code for the UI-side fix (reopen the list after a ring).
-- [ ] **Owner:** issues #9 and #10: read code's comments, close or ask for fixes.
+- [x] After a ring the alarm list opens (A3, PR #14, checked on a Galaxy S24).
+- [x] Issue #9 closed (fixed and tested). Issue #10 stays open until a real Android 18 phone can be tried.
 - [ ] **Owner:** launch gate from the plan: rings every morning on 4 different phones for a week.
 
 ## 4. Build (code, then owner)
 
-- [ ] **Code:** merge-ready main with a green full e2e (all shards, API 26/34/37).
-- [ ] **Code:** `docs/RELEASE_NOTES.txt` says what's new in one or two lines (Play shows it to testers).
-- [ ] CI's `play.yml` attaches `sunrex-play.aab` (signed with the upload key) and its mapping file to the
+- [x] **Code:** merge-ready main with a green full e2e (all shards, API 26/34/37).
+- [x] **Code:** `docs/RELEASE_NOTES.txt` says what's new in one or two lines (Play shows it to testers).
+- [x] CI's `play.yml` attaches `sunrex-play.aab` (signed with the upload key) and its mapping file to the
       **play-bundle** release on every push to main. Check its date is after the last merge.
 - [ ] **Owner:** the very first upload is by hand: Play Console → Testing → Internal testing → Create release → upload
       `sunrex-play.aab` from the play-bundle release. (The API can't create an app.) Upload the mapping file under
@@ -47,7 +56,7 @@ do it once the owner's step before it is done. Tick in a PR; never publish from 
       rating from `docs/DATA_SAFETY.md`.
 - [ ] Permission and foreground-service declarations from `docs/PLAY_POLICY.md` (with a short screen recording of a
       ring over the lock screen, the mission and the sound stopping).
-- [ ] Graphics: 512 px icon, 1024 x 500 feature graphic, 2 to 8 phone screenshots (`docs/STORE_LISTING.md` lists which).
+- [ ] **Owner:** upload the graphics from `docs/store/` (icon, feature graphic, six phone screenshots, all at Play's sizes).
 
 ## 6. Testing tracks (owner)
 

@@ -20,11 +20,16 @@ until the user is awake. If the system paused or delayed it, the user would over
 > builds Sunrex without this service; the emulator A/B result is in HANDOFF, the real-phone A/B is the owner's. Keep
 > or drop this declaration only after that decision; don't paste the text below unchanged until then.
 
-**What it does:** Shows one quiet, low-priority "Next alarm at 7:00" notification while at least one alarm is set,
-so phones with aggressive battery managers don't freeze or kill the alarm app before the alarm time.
-**Why `systemExempted`:** Sunrex is an alarm clock that holds `USE_EXACT_ALARM`; Android allows exact-alarm apps to
-use this type. It plays nothing and does no work; it only keeps the process eligible to ring.
-**User impact if stopped:** On some phones (Vivo, Xiaomi, Oppo and others) the alarm may not ring.
+**If the service is kept, paste this:**
+**What it does:** While at least one alarm is set, Sunrex shows one quiet, low-priority notification with the time of
+the next alarm. It plays no sound and does no other work. The notification goes away when no alarm is set.
+**Why `systemExempted`:** Sunrex is an alarm clock whose core function is ringing at an exact time, and it holds
+`USE_EXACT_ALARM`. Some phones stop alarm apps that have nothing running, and a stopped app can lose its alarms. The
+service keeps the alarms the user set in effect in the background until they ring.
+**User impact if stopped:** On phones with strict battery managers an alarm may not ring.
+
+**If the service is dropped:** delete this whole section. The next one (RingService fallback) stays, and so does the
+`FOREGROUND_SERVICE_SYSTEM_EXEMPTED` permission. The code to remove is listed on issue #7.
 
 ### `systemExempted` (RingService, fallback only)
 **What it does:** The same ring as above. Android 15+ refuses a `mediaPlayback` service started in the first moments
