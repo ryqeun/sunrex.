@@ -1,7 +1,7 @@
 # Sunrex: project context for any Claude
 
 Read this, `claude.md` and `docs/BRAND.md` before doing anything. Last updated Dec 22, 2026.
-Latest status and open requests: the "Current state" section of `docs/HANDOFF.md`. The rest of that file is history.
+Latest status and open requests: the "Current state" section of `docs/HANDOFF.md`. History: `docs/HANDOFF-archive.md` (search it, never read it whole).
 
 ## The owner and how he works
 
@@ -55,10 +55,27 @@ Launch gate: rings every morning on 4 different phones for a week. Google also w
 ## How it is tested
 
 - `bash .github/local-ci.sh setup`, then `bash .github/local-ci.sh`: lint, unit tests, release APK, Play checks, size budget.
+- Every PR builds and tests the release APK (`android.yml`); docs-only PRs skip it.
 - `e2e.yml` drives the release build on emulators (API 26, 34, 37; weekly also 28 with 1 GB RAM and the Android 18 beta).
   The full run gates every app merge.
 - `ui-shots.yml` renders every screen in minutes, for UI review.
 - A check that fails and then passes is a bug to explain in `docs/FLAKES.md`, never something to re-run until green.
+
+## Commands
+
+`python3 .github/sx.py ...` does the repeated chores in one call and prints only what matters:
+
+| Command | Does |
+|---|---|
+| `status` | main's CI, last e2e, releases, open PRs and issues, security switches |
+| `ship "Title"` | works out docs, CI or app change, runs that gate, pushes, opens the PR, starts the full e2e for app changes, waits, merges |
+| `wait [REF]` | waits for every run of a commit or branch |
+| `why RUN_ID` | the failed jobs and the log lines that say why |
+| `e2e [SCENARIOS]` | starts the emulator tests on this branch |
+| `shots [FILTER]` | renders the screens onto one picture, `app/build/shots.png` |
+
+`wait` and `ship` stop after 9 minutes with exit code 3: run the same command again, it carries on. `ship` runs local CI first
+(about 9 min for app changes), so start it in the background.
 
 ## Lessons learned the hard way
 

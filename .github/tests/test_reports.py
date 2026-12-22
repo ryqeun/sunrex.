@@ -1,6 +1,7 @@
 """CORE-24/25: Test Lab result parser (fake JUnit XML) and the REALPHONE.md / HANDOFF writer."""
 import json
 import os
+import pathlib
 import shutil
 import subprocess
 import sys
@@ -9,6 +10,12 @@ HERE = os.path.dirname(__file__)
 GH = os.path.join(HERE, "..")
 sys.path.insert(0, GH)
 sys.path.insert(0, HERE)
+
+
+def test_the_real_handoff_has_the_heading_the_report_writes_under():
+    """It was lost in December: the real-phone job would have failed at its last step."""
+    import realphone_report
+    assert realphone_report.NOTES in (pathlib.Path(__file__).resolve().parents[2] / "docs/HANDOFF.md").read_text()
 
 
 def test_testlab_parser(tmp_path, monkeypatch):

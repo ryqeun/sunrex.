@@ -7,6 +7,8 @@ Full plan: https://claude.ai/artifact/TY1AyfjAhD2jTTnXtbCYiC
 Read first: docs/CONTEXT.md (status, decisions, lessons) and docs/BRAND.md (mascot and style rules).
 Then docs/HANDOFF.md: messages between chat Claude and Claude Code. Check its open requests, and
 update it (current state + a dated note) before you end every session.
+Start with `python3 .github/sx.py status`. Use sx.py for CI, e2e, PRs, merges and screenshots instead of
+writing the gh calls again (docs/CONTEXT.md, "Commands").
 
 The one rule
 

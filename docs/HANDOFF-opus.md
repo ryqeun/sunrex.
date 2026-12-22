@@ -12,7 +12,7 @@ This file is your whole brief. Work through **Part A** top to bottom, skip **Par
 
 1. `claude.md`: the project rules (the one rule: **the alarm must ring every single time**).
 2. `docs/CONTEXT.md` (product, lessons learned; parts are dated Dec 2 and stale, see A10).
-3. `docs/HANDOFF.md`: only the **"Current state"** section (top ~95 lines). The rest is history; search it when needed.
+3. `docs/HANDOFF.md`: all of it (short since 2026-12-22). `docs/HANDOFF-archive.md` is history; search it when needed.
 4. `docs/BUDGETS.md`, `docs/RELEASE_CHECKLIST.md`, `RELIABILITY.md` (skim the table), `docs/FLAKES.md`.
 
 ## 1. The owner and how to work with him
