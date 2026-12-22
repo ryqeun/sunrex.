@@ -89,8 +89,10 @@ class RescheduleReceiverTest {
         for (expected in listOf(Intent.ACTION_MY_PACKAGE_REPLACED, "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED")) {
             scheduler.schedule(alarm)
             loseAll()
-            send(expected)
-            waitFor("re-armed after $expected") { am.scheduledAlarms.isNotEmpty() }
+            // The whole re-arm, not just its first alarm: the rest landed after the next loseAll() (main run 51047048227).
+            val pr = deliver(expected)
+            waitFor("$expected handled") { finished(pr) }
+            assertTrue("re-armed after $expected", am.scheduledAlarms.isNotEmpty())
             assertTrue("$expected is no force-close", !scheduler.wasKilled())
         }
         loseAll()

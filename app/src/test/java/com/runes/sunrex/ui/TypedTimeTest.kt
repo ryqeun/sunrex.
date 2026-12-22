@@ -89,6 +89,54 @@ class TypedTimeTest {
     }
 
     @Test
+    fun aLeadingZeroKeepsPm() {
+        open(21, 0)
+        type("Hour", "0")
+        compose.onNodeWithText("Hour").performTextInput("8")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(20, saved!!.hour)
+    }
+
+    @Test
+    fun aMistyped13DoesNotSwitchToPm() {
+        open(7, 0)
+        type("Hour", "13")
+        type("Hour", "10")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(10, saved!!.hour)
+    }
+
+    @Test
+    fun minutesTypedAfterAmOrPmLeaveTheHourAlone() {
+        open(7, 0)
+        type("Hour", "19")
+        compose.onNodeWithText("AM").performClick()
+        type("Minute", "30")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(7 to 30, saved!!.hour to saved!!.minute)
+    }
+
+    @Test
+    fun midnightTypedAsZeroThenPmIsNoon() {
+        open(7, 0)
+        type("Hour", "00")
+        compose.onNodeWithText("PM").performClick()
+        type("Minute", "15")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(12 to 15, saved!!.hour to saved!!.minute)
+    }
+
+    @Test
+    fun aWrongNumberLeftBehindGoesBackToTheOldMinute() {
+        open(7, 20)
+        type("Minute", "75")
+        compose.onNodeWithText("Hour").performClick()
+        compose.onNodeWithText("Minute").performClick() // empties the box
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(7 to 20, saved!!.hour to saved!!.minute)
+    }
+
+    @Test
     fun hoursOnBothClocks() {
         assertEquals(0, typedHour("12", is24 = false, pm = false))
         assertEquals(12, typedHour("12", is24 = false, pm = true))
