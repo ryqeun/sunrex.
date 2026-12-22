@@ -134,7 +134,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         Triple(PermissionState.Item.DND, R.string.check_dnd, R.string.check_dnd_why)
                     )
                     rows.filter { shown(it.first) }.forEach { (item, title, why) ->
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(color = Brown)
                         // LITE: an extra that this phone doesn't need says so, so a "Not allowed" here doesn't read as broken.
                         CheckRow(stringResource(title), stringResource(why), ok(item), optional = !needed(item)) {
                             Button(onClick = { Permissions.openFor(context, item) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.fix_it)) }
