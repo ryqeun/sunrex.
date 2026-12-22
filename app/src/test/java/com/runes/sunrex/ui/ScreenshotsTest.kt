@@ -72,9 +72,7 @@ class ScreenshotsTest {
         pump()
         // Draw the window ourselves: captureToImage waits for a real frame, which never comes under a paused clock.
         val view = if (dialog) ShadowDialog.getLatestDialog().window!!.decorView else compose.activity.window.decorView
-        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bmp))
-        File(out, "$name-$size.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        save(view, "$name-$size")
         screen = null
         pump(2)
     }
@@ -90,6 +88,50 @@ class ScreenshotsTest {
     @Test
     @Config(qualifiers = "w320dp-h569dp-xhdpi")
     fun small() = screens("small", 1f)
+
+    /**
+     * A9: the six phone screens for the Play listing, 1080 x 2400 px, as on a phone where setup is finished and it is
+     * early morning. docs/store/make.py puts the captions on and writes docs/store/.
+     */
+    @Test
+    @Config(sdk = [33], qualifiers = "w360dp-h800dp-xxhdpi") // 33: no full-screen permission to fake
+    fun store() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val utc = java.time.LocalTime.now(java.time.ZoneOffset.UTC)
+        val early = Math.floorMod(390 - (utc.hour * 60 + utc.minute) + 720, 1440) - 720 // minutes from UTC to 6:30 AM
+        val zone = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(java.time.ZoneOffset.ofTotalSeconds(early * 60)))
+        try {
+            shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+            org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true)
+            org.robolectric.shadows.ShadowAlarmManager.setCanScheduleExactAlarms(true)
+            shadowOf(app.getSystemService(android.os.PowerManager::class.java)).setIgnoringBatteryOptimizations(app.packageName, true)
+            screens("store", 1f)
+            fun ring() = shoot("store", "ring-wrong", settle = {
+                pump()
+                compose.onNodeWithText("1").performClick()
+                pump(2)
+                compose.onNodeWithText("✓").performClick()
+            }) { Mission("Gym", com.runes.sunrex.alarm.Snooze(alarmId = 1, max = 0, minutes = 5, used = 0), ringKey = "wrong", onSnooze = {}, onSolved = {}) }
+            ring()
+            org.robolectric.shadows.ShadowBuild.setManufacturer("samsung")
+            shoot("store", "guide") { SettingsScreen(onBack = {}) }
+            val check = org.robolectric.Robolectric.buildActivity(
+                RingActivity::class.java,
+                android.content.Intent(app, RingActivity::class.java).putExtra(RingActivity.EXTRA_CHECK, true)
+            ).setup().get()
+            shadowOf(Looper.getMainLooper()).idle()
+            save(check.window.decorView, "still-up-store")
+        } finally {
+            java.util.TimeZone.setDefault(zone)
+        }
+    }
+
+    private fun save(view: android.view.View, name: String) {
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        File(out, "$name.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+    }
 
     private fun screens(size: String, font: Float) {
         out!!.mkdirs()
