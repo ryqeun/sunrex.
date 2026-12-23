@@ -122,7 +122,7 @@ fun SettingsScreen(
         key(page) {
             Column(
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(PAGE_GAP)
             ) {
                 key(tick) {
                     when (page) {

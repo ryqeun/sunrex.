@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -174,17 +175,20 @@ internal fun StatusLine(ok: Boolean, name: String, state: String? = null, option
     }
 }
 
-/** The top of a page: how things stand, said by Sunrex, small enough that the first job is on screen too. */
+/** Between the cards of a page. */
+internal val PAGE_GAP = 12.dp
+
+/** The top of a page, with Sunrex standing on the card below it: how things stand, said by Sunrex, small enough that the first job is on screen too. */
 @Composable
 internal fun Headline(text: String, mood: Mood) {
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.Bottom) {
         val type = MaterialTheme.typography.headlineSmall
         Text(
             text,
-            Modifier.weight(1f).padding(end = 8.dp),
+            Modifier.weight(1f).padding(end = 8.dp, bottom = 16.dp),
             style = type.copy(fontSize = type.fontSize.capped(), lineHeight = type.lineHeight.capped())
         )
-        Dino(mood, if (LocalDensity.current.fontScale > 1.3f) 64.dp else 96.dp)
+        Dino(mood, if (LocalDensity.current.fontScale > 1.3f) 64.dp else 96.dp, Modifier.offset(y = PAGE_GAP))
     }
 }
 

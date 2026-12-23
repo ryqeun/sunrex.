@@ -37,7 +37,7 @@ class UnsolvedRingLineTest {
         WallClock.source = { now }
         RingTrace.listener = { k, id, _, _ -> trace += k to id }
         RingState.ringing.value = false
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
     }
 
     @After fun tearDown() {

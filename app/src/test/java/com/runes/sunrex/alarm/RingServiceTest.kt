@@ -173,7 +173,7 @@ class RingServiceTest {
             .let { f -> f.setLong(c.get(), f.getLong(c.get()) - ms) }
 
     private fun ringSince(id: Long, minutesAgo: Long): org.robolectric.android.controller.ServiceController<RingService> {
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
         val at = System.currentTimeMillis() - minutesAgo * 60_000
         RingLog.markStarted(context, id, at)
         return Robolectric.buildService(RingService::class.java, ring(id, at, "long")).create().startCommand(0, 1)
@@ -282,7 +282,7 @@ class RingServiceTest {
     @Test
     fun goneScreenIsBroughtBack() {
         battery(80)
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
         val c = Robolectric.buildService(RingService::class.java, ring(14, System.currentTimeMillis(), "gone")).create().startCommand(0, 1)
         RingState.screenVisible = false
         tick()

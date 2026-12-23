@@ -29,7 +29,7 @@ class FaultInjectionTest {
         context.deleteDatabase("sunrex.db")
         prefs.edit().clear().commit()
         WallClock.source = { now }
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
     }
 
     @After fun tearDown() {

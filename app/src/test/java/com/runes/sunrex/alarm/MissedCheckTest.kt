@@ -39,7 +39,7 @@ class MissedCheckTest {
         DeviceStorage.prefs(context, "unsolved_ring").edit().clear().commit()
         WallClock.source = { now }
         RingTrace.listener = { k, id, at, _ -> trace += Triple(k, id, at) }
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
     }
 
     @After fun tearDown() {
@@ -329,7 +329,7 @@ class MissedCheckRefusedTest {
         prefs.edit().clear().commit()
         val line = "FAILED to ring #29 after the clock moved: java.lang.SecurityException: refused"
         val mark = "test start " + java.util.UUID.randomUUID()
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
         MissedCheck(context, rebooted = false, erased = false).catchUp(29, System.currentTimeMillis(), "TIME_SET")
         assertEquals(1, EventLog.read(context).substringAfter(mark, "").split(line).size - 1)
         assertFalse(prefs.contains("cu_29"))

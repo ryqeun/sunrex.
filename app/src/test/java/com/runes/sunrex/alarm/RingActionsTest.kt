@@ -44,7 +44,7 @@ class RingActionsTest {
         nm.notify(AlarmReceiver.FALLBACK_ID, Notification())
         nm.notify(AlarmReceiver.WAKE_ID_NOTIFICATION, Notification())
         while (app.nextStartedService != null) Unit
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
     }
 
     @After fun tearDown() {

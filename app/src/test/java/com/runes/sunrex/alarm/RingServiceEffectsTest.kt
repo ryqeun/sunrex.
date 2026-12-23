@@ -66,7 +66,7 @@ class RingServiceEffectsTest {
         ShadowMediaPlayer.setMediaInfoProvider { _: DataSource -> ShadowMediaPlayer.MediaInfo(1000, 0) }
         battery(80)
         RingTrace.listener = { k, id, _, _ -> trace += k to id }
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
     }
 
     @After fun tearDown() {

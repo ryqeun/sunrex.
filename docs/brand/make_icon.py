@@ -17,7 +17,8 @@ SRC = HERE / "app-icon/source-roar-2026-12-23.png"
 RES = ROOT / "app/src/main/res"
 FULL = 1728  # working size of the 108 dp canvas: 16 px per dp
 ART = 70 * 16  # the picture covers 70 dp: Android always shows the middle 66 to 72 dp
-DENSITY = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
+# Two sizes: Android scales them down cleanly for smaller screens, and five sizes cost 26 KB of APK.
+DENSITY = {"xxhdpi": 324, "xxxhdpi": 432}
 
 
 def layers():
