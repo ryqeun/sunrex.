@@ -49,4 +49,14 @@ class ScreenCheckTest {
         assertFalse(ScreenCheck.blocked(context))
         assertTrue(ScreenCheck.last(context)!!.contains("OK: ring screen shown"))
     }
+
+    @Test
+    fun shownInTimeMeansThisRingAndBeforeItIsJudged() {
+        power.setIsInteractive(true)
+        ScreenCheck.seen(context, 5, System.currentTimeMillis() - 1_200)
+        assertTrue(ScreenCheck.shownInTime(5))
+        assertFalse(ScreenCheck.shownInTime(6))
+        ScreenCheck.seen(context, 6, System.currentTimeMillis() - ScreenCheck.TIMEOUT_MS - 1_000)
+        assertFalse(ScreenCheck.shownInTime(6))
+    }
 }

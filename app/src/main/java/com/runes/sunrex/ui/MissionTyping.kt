@@ -70,7 +70,7 @@ internal fun Typing(tight: Boolean, onGoing: (Going) -> Unit, onStep: () -> Unit
         stringResource(if (typo) R.string.mission_typo else R.string.mission_type_hint),
         Modifier.padding(top = 8.dp),
         style = MaterialTheme.typography.bodyMedium,
-        color = if (typo) Gold else Soft,
+        color = if (typo) Accent else Soft,
         textAlign = TextAlign.Center
     )
     Spacer(Modifier.height(if (tight) 8.dp else 24.dp))

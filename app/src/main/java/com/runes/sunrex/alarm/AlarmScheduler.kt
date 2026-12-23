@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Schedules each alarm with setAlarmClock(), plus a backup ring 60 s later. */
+@Suppress("TooManyFunctions") // one per kind of ring; splitting it would spread the alarm slots over files
 class AlarmScheduler(private val context: Context) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
@@ -145,11 +146,16 @@ class AlarmScheduler(private val context: Context) {
         return at
     }
 
-    fun scheduleTest(): Long {
-        val at = WallClock.now() + 60_000
+    fun scheduleTest(inMs: Long = 60_000): Long {
+        val at = WallClock.now() + inMs
         scheduleAt(TEST_ID, at, context.getString(R.string.label_test))
         prefs.edit().putLong(TEST_AT, at).apply()
         return at
+    }
+
+    fun cancelTest() {
+        cancel(TEST_ID)
+        prefs.edit().remove(TEST_AT).apply()
     }
 
     /**
@@ -177,6 +183,24 @@ class AlarmScheduler(private val context: Context) {
         cancelWakeCheck()
         EventLog.add(context, "user confirmed awake")
     }
+
+    /**
+     * A ring starts: it takes the place of a waiting "Still up?". A test alarm only borrows that place: the check that
+     * was waiting for a real alarm is owed until the test is over ([takeOwedCheck]).
+     */
+    fun ringReplacesWakeCheck(id: Long) {
+        val waiting = prefs.contains(WAKE_CHECK_AT) || (prefs.all["$AT$WAKE_ID"] as? Long ?: 0) > WallClock.now()
+        if (id != TEST_ID) {
+            prefs.edit().remove(OWED_CHECK).apply()
+        } else if (waiting) {
+            oweCheck()
+        }
+        cancelWakeCheck()
+    }
+
+    fun oweCheck() = prefs.edit().putBoolean(OWED_CHECK, true).apply()
+
+    fun takeOwedCheck(): Boolean = prefs.contains(OWED_CHECK).also { if (it) prefs.edit().remove(OWED_CHECK).apply() }
 
     /** Drop any pending wake check and its re-ring. */
     fun cancelWakeCheck() {
@@ -391,6 +415,7 @@ class AlarmScheduler(private val context: Context) {
         internal const val CATCH_UP_IN_MS = 1_500L
         internal const val ARMED_ELAPSED = "armed_elapsed" // A2: the monotonic clock at ARMED_AT (same boot)
         private const val WAKE_CHECK_AT = "wake_check_at"
+        private const val OWED_CHECK = "owed_check"
         internal const val AT = "at_"
         private const val CLOCK_SLACK_MS = 5_000L // an alarm this close may be firing right now
         internal const val LABEL = "label_"
@@ -407,6 +432,8 @@ class AlarmScheduler(private val context: Context) {
             .filterKeys { k -> k.startsWith(AT) && (k.removePrefix(AT).toLongOrNull() ?: 0) < SNOOZE_ID_BASE }
             .values.filterIsInstance<Long>().filter { it > now }.minOrNull() ?: 0
 
+        /** When an unanswered "Still up?" rings again; 0 when none is waiting. */
+        fun wakeRingAt(c: Context) = DeviceStorage.prefs(c, PREFS).getLong("$AT$WAKE_ID", 0)
         fun pendingTest(c: Context) = DeviceStorage.prefs(c, PREFS).getLong(TEST_AT, 0)
         const val BACKUP_DELAY_MS = 60_000L
         const val EXTRA_ID = "id"

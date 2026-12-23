@@ -45,7 +45,7 @@ enum class Mood(@DrawableRes val res: Int) {
     ROAR(R.drawable.sunrex_roar),
     MUG(R.drawable.sunrex_mug),
     PHONE(R.drawable.sunrex_phone_sit),
-    BETRAYED(R.drawable.sunrex_betrayed)
+    DETECTIVE(R.drawable.sunrex_detective)
 }
 
 /** True when the phone's "Remove animations" (animator scale 0) is on: Sunrex then holds still. */

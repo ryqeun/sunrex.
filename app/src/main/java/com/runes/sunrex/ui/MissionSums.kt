@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -84,8 +83,8 @@ internal fun Sums(level: Int, tight: Boolean, going: Going, onGoing: (Going) -> 
     val answer: @Composable () -> Unit = {
         Surface(
             shape = MaterialTheme.shapes.small,
-            color = MaroonDeep,
-            border = BorderStroke(2.dp, if (going == Going.WRONG) MaterialTheme.colorScheme.error else Gold),
+            color = Well,
+            border = BorderStroke(2.dp, if (going == Going.WRONG) MaterialTheme.colorScheme.error else Accent),
             modifier = Modifier.shakeNo(misses).widthIn(min = if (tight) 76.dp else 92.dp)
         ) {
             Text(
@@ -94,7 +93,7 @@ internal fun Sums(level: Int, tight: Boolean, going: Going, onGoing: (Going) -> 
                 lineHeight = size * 1.1f,
                 fontFamily = Loud,
                 fontWeight = FontWeight.Black,
-                color = if (typed.isEmpty()) Gold.copy(alpha = 0.6f) else Gold,
+                color = if (typed.isEmpty()) Accent.copy(alpha = 0.6f) else Accent,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).semantics {
                     contentDescription = answerDesc
@@ -126,7 +125,7 @@ internal fun Sums(level: Int, tight: Boolean, going: Going, onGoing: (Going) -> 
         Modifier.padding(top = 8.dp, bottom = if (tight) 8.dp else 16.dp)
             .then(if (going != Going.NONE) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
         style = MaterialTheme.typography.bodyMedium,
-        color = if (going != Going.NONE) Gold else Soft,
+        color = if (going != Going.NONE) Accent else Soft,
         textAlign = TextAlign.Center
     )
     KEYS.forEach { row ->
@@ -154,8 +153,8 @@ internal fun Sums(level: Int, tight: Boolean, going: Going, onGoing: (Going) -> 
                     // goes away (monkey crash, e2e run 50455588665).
                     colors = when {
                         key == "✓" && typed.isNotEmpty() -> ButtonDefaults.buttonColors()
-                        key == "✓" -> ButtonDefaults.buttonColors(containerColor = MaroonDeep, contentColor = Soft)
-                        else -> ButtonDefaults.buttonColors(containerColor = MaroonLight, contentColor = Cream)
+                        key == "✓" -> ButtonDefaults.buttonColors(containerColor = Well, contentColor = Soft)
+                        else -> ButtonDefaults.buttonColors(containerColor = Key, contentColor = Ink)
                     }
                 ) {
                     // L7: on the text, so it merges into the button: the clickable node itself says "1"

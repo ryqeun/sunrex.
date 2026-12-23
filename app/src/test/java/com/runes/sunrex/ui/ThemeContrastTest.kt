@@ -18,14 +18,23 @@ class ThemeContrastTest {
         assertTrue("$name: $r", r >= min)
     }
 
-    @Test
-    fun textIsReadableEverywhere() {
-        for ((n, s) in mapOf("night" to Night, "ray" to Ray, "card" to Maroon, "key" to MaroonLight, "deep" to MaroonDeep)) {
-            atLeast(4.5f, "cream on $n", Cream, s)
-            atLeast(4.5f, "gold on $n", Gold, s)
-            atLeast(4.5f, "soft on $n", Soft, s)
-        }
-        atLeast(4.5f, "on gold", MaroonDeep, Gold)
-        atLeast(3f, "an alarm that is off", Soft.copy(alpha = 0.7f), Ray)
+    private fun check(mode: String, p: Palette) {
+        val texts = mapOf("ink" to p.ink, "soft" to p.soft, "accent" to p.accent, "good" to p.good, "warn" to p.warn)
+        val surfaces = mapOf("wall" to p.wall, "card" to p.card, "key" to p.key, "well" to p.well, "quiet" to p.quiet)
+        for ((t, text) in texts) for ((s, surface) in surfaces) atLeast(4.5f, "$mode: $t on $s", text, surface)
+        atLeast(4.5f, "$mode: on action", p.onAction, p.action)
+        atLeast(4.5f, "$mode: on accent", p.onAccent, p.accent)
+        atLeast(3f, "$mode: line on wall", p.line, p.wall)
+        atLeast(3f, "$mode: line on card", p.line, p.card)
+        atLeast(3f, "$mode: an alarm that is off", p.soft.copy(alpha = 0.7f), p.quiet)
     }
+
+    @Test
+    fun darkIsReadableEverywhere() = check("dark", DarkPalette)
+
+    @Test
+    fun lightIsReadableEverywhere() = check("light", LightPalette)
+
+    @Test
+    fun theRingScreenIsReadable() = atLeast(4.5f, "ink on wine", DarkPalette.ink, Wine)
 }

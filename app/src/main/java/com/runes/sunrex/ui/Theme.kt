@@ -1,6 +1,10 @@
 package com.runes.sunrex.ui
 
+import android.app.Activity
+import android.app.UiModeManager
 import android.content.Context
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -8,63 +12,175 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 
-// Brand palette (always dark). Keep Night in sync with res/values/colors.xml.
-// Night is the wall, Maroon the cards on it, MaroonLight what you press on a card: each step is visible without a line.
-// Contrast (WCAG) is checked by ThemeContrastTest.
-val Night = Color(0xFF36101A)
-val Ray = Color(0xFF441624) // the sun's rays on the night
-val Maroon = Color(0xFF6B1E2E)
-val MaroonDeep = Color(0xFF4E1521)
-val MaroonLight = Color(0xFF7C2B3A) // cards and keys: the lightest maroon where gold text still passes 4.5:1
-val Gold = Color(0xFFF5A623)
-val Cream = Color(0xFFFFF4E6)
-val Soft = Color(0xFFD9B8B4) // quiet text: passes on cards too
-private val Outline = Color(0xFFC49E9C) // cream at 60% on maroon, as a solid colour
-private val ErrorPink = Color(0xFFFFB4AB)
-private val OnErrorPink = Color(0xFF690005)
+/**
+ * Every colour has one job, so a colour always means the same thing: [action] is what you press or have switched on,
+ * [good] is a check that passed, [warn] is something to fix. Taken from the app icon: wine night, fire orange, cream
+ * belly. [wall] is behind everything, [card] lies on it, [key] is what you press on a card, [well] is sunk into it,
+ * [quiet] is a card that is switched off, [accent] is [action] as text (orange letters can't be read on cream, so light
+ * has a burnt one). Contrast (WCAG) is checked by ThemeContrastTest. Keep [wall] in sync with res/values
+ * (light) and values-night.
+ */
+internal data class Palette(
+    val wall: Color,
+    val card: Color,
+    val key: Color,
+    val well: Color,
+    val quiet: Color,
+    val ink: Color,
+    val soft: Color,
+    val line: Color,
+    val action: Color,
+    val onAction: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val good: Color,
+    val warn: Color,
+    val glow: Float,
+    val ray: Color
+)
 
-private val SunrexDark = darkColorScheme(
-    primary = Gold,
-    onPrimary = MaroonDeep,
-    primaryContainer = Gold,
-    onPrimaryContainer = MaroonDeep,
-    secondary = Gold,
-    onSecondary = MaroonDeep,
-    secondaryContainer = MaroonLight,
-    onSecondaryContainer = Cream,
-    tertiary = Cream,
-    onTertiary = MaroonDeep,
-    background = Night,
-    onBackground = Cream,
-    surface = Night,
-    onSurface = Cream,
-    surfaceVariant = MaroonLight,
-    onSurfaceVariant = Soft,
-    surfaceContainerLowest = Night,
-    surfaceContainerLow = Maroon,
-    surfaceContainer = Maroon,
-    surfaceContainerHigh = MaroonLight,
-    surfaceContainerHighest = Maroon,
-    inverseSurface = Cream,
-    inverseOnSurface = MaroonDeep,
-    inversePrimary = Maroon,
-    outline = Outline,
-    outlineVariant = Outline, // Material draws button and chip borders with this one since 1.4: it must be visible
-    error = ErrorPink,
-    onError = OnErrorPink,
-    errorContainer = ErrorPink,
-    onErrorContainer = OnErrorPink,
+internal val DarkPalette = Palette(
+    wall = Color(0xFF1D080F),
+    card = Color(0xFF38131F),
+    key = Color(0xFF53202E),
+    well = Color(0xFF14050A),
+    quiet = Color(0xFF290D17),
+    ink = Color(0xFFFFF1DF),
+    soft = Color(0xFFD9BAB4),
+    line = Color(0xFFA67C7A),
+    action = Color(0xFFFFA227),
+    onAction = Color(0xFF2B0B04),
+    accent = Color(0xFFFFA227),
+    onAccent = Color(0xFF2B0B04),
+    good = Color(0xFF63D6A0),
+    warn = Color(0xFFFF9384),
+    glow = 0.55f,
+    ray = Color(0xFFFF9A2E)
+)
+
+internal val LightPalette = Palette(
+    wall = Color(0xFFFFF1DC),
+    card = Color(0xFFFFFCF7),
+    key = Color(0xFFFFE3BD),
+    well = Color(0xFFF6E0C5),
+    quiet = Color(0xFFF9E8D0),
+    ink = Color(0xFF3A0A16),
+    soft = Color(0xFF74474A),
+    line = Color(0xFF9C7370),
+    action = Color(0xFFFFA227),
+    onAction = Color(0xFF2B0B04),
+    accent = Color(0xFF9C3B00),
+    onAccent = Color(0xFFFFFCF7),
+    good = Color(0xFF0A6640),
+    warn = Color(0xFFB3141E),
+    glow = 0.8f,
+    ray = Color(0xFFFFD14F)
+)
+
+private val LocalPalette = staticCompositionLocalOf { DarkPalette }
+
+internal val Wall: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.wall
+internal val Card: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.card
+internal val Key: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.key
+internal val Well: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.well
+internal val Quiet: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.quiet
+internal val Ink: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.ink
+internal val Soft: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.soft
+internal val Action: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.action
+internal val OnAction: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.onAction
+internal val Accent: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.accent
+internal val Good: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.good
+internal val Warn: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.warn
+internal val RayLight: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.ray
+internal val Glow: Float
+    @Composable @ReadOnlyComposable
+    get() = LocalPalette.current.glow
+
+/** The icon's own wall and fire, the same in both modes: the ring screen and the glow behind Sunrex. */
+internal val Wine = Color(0xFF731324)
+internal val Fire = Color(0xFFFB8D22)
+internal val Spark = Color(0xFFFFD14F)
+
+// Every role is set, so darkColorScheme() is only the constructor here, for light too.
+private fun scheme(p: Palette) = darkColorScheme(
+    primary = p.accent,
+    onPrimary = p.onAccent,
+    primaryContainer = p.action,
+    onPrimaryContainer = p.onAction,
+    secondary = p.accent,
+    onSecondary = p.onAccent,
+    secondaryContainer = p.key,
+    onSecondaryContainer = p.ink,
+    tertiary = p.ink,
+    onTertiary = p.wall,
+    tertiaryContainer = p.action,
+    onTertiaryContainer = p.onAction,
+    background = p.wall,
+    onBackground = p.ink,
+    surface = p.wall,
+    onSurface = p.ink,
+    surfaceVariant = p.key,
+    onSurfaceVariant = p.soft,
+    surfaceContainerLowest = p.wall,
+    surfaceContainerLow = p.card,
+    surfaceContainer = p.card,
+    surfaceContainerHigh = p.key,
+    surfaceContainerHighest = p.card,
+    inverseSurface = p.ink,
+    inverseOnSurface = p.wall,
+    inversePrimary = if (p == DarkPalette) LightPalette.accent else DarkPalette.accent,
+    outline = p.line,
+    outlineVariant = p.line, // Material draws button and chip borders with this one since 1.4: it must be visible
+    error = p.warn,
+    onError = p.wall,
+    errorContainer = p.warn,
+    onErrorContainer = p.wall,
     scrim = Color.Black
 )
 
@@ -145,9 +261,62 @@ fun TextUnit.capped(): TextUnit = this * minOf(1f, MAX_BIG_SCALE / androidx.comp
 
 private const val MAX_BIG_SCALE = 1.3f
 
+/** Light, dark, or whatever the phone does (the start). The ring screen never asks: it is always dark. */
+object Looks {
+    enum class Mode { PHONE, LIGHT, DARK }
+
+    private const val PREFS = "look"
+    var mode by mutableStateOf(Mode.PHONE)
+        private set
+
+    private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun load(c: Context) {
+        val saved = runCatching { prefs(c).getString(PREFS, null) }.getOrNull()
+        mode = Mode.entries.firstOrNull { it.name == saved } ?: Mode.PHONE
+    }
+
+    fun choose(c: Context, m: Mode) {
+        mode = m
+        prefs(c).edit().putString(PREFS, m.name).apply()
+        // Android 12+ then also opens the app in the right colour, so there is no cream flash in a dark room.
+        if (Build.VERSION.SDK_INT >= 31) {
+            runCatching {
+                c.getSystemService(UiModeManager::class.java).setApplicationNightMode(
+                    when (m) {
+                        Mode.PHONE -> UiModeManager.MODE_NIGHT_AUTO
+                        Mode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                        Mode.DARK -> UiModeManager.MODE_NIGHT_YES
+                    }
+                )
+            }
+        }
+    }
+
+    @Composable
+    fun dark(): Boolean = if (mode == Mode.PHONE) isSystemInDarkTheme() else mode == Mode.DARK
+}
+
 @Composable
-fun SunrexTheme(content: @Composable () -> Unit) {
+fun SunrexTheme(dark: Boolean = Looks.dark(), content: @Composable () -> Unit) {
     val context = LocalContext.current
     val type = remember { sunrexType(loadLoud(context)) }
-    MaterialTheme(colorScheme = SunrexDark, typography = type, shapes = SunrexShapes, content = content)
+    val palette = if (dark) DarkPalette else LightPalette
+    // The clock and battery up there need the opposite colour. Put back when a dark screen inside a light one closes.
+    val view = LocalView.current
+    DisposableEffect(dark) {
+        val bars = (context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
+        val before = bars?.isAppearanceLightStatusBars
+        bars?.isAppearanceLightStatusBars = !dark
+        bars?.isAppearanceLightNavigationBars = !dark
+        onDispose {
+            if (before != null) {
+                bars.isAppearanceLightStatusBars = before
+                bars.isAppearanceLightNavigationBars = before
+            }
+        }
+    }
+    CompositionLocalProvider(LocalPalette provides palette) {
+        MaterialTheme(colorScheme = remember(dark) { scheme(palette) }, typography = type, shapes = SunrexShapes, content = content)
+    }
 }

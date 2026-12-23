@@ -1,5 +1,8 @@
 package com.runes.sunrex.alarm
 
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -21,6 +24,9 @@ class ShakeCounter {
         const val GAP_MS = 220L
     }
 }
+
+/** Can this phone feel shaking at all? */
+fun canShake(c: Context): Boolean = c.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
 
 /** Memory: which tiles of the board light up. */
 object MemoryMission {

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.EventLog
 import com.runes.sunrex.alarm.StandbyService
+import com.runes.sunrex.alarm.TestLog
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
 import kotlinx.coroutines.Dispatchers
@@ -73,12 +74,19 @@ class AlarmViewModel(app: Application) : AndroidViewModel(app) {
         StandbyService.update(getApplication())
     }
 
-    fun scheduleTest(): Long = scheduler.scheduleTest().also { viewModelScope.launch(Dispatchers.IO) { StandbyService.update(getApplication()) } }
+    fun scheduleTest(inMs: Long = 60_000): Long {
+        val at = scheduler.scheduleTest(inMs)
+        TestLog.armed(getApplication(), at)
+        viewModelScope.launch(Dispatchers.IO) { StandbyService.update(getApplication()) }
+        return at
+    }
+
+    fun cancelTest() {
+        scheduler.cancelTest()
+        TestLog.cancelled(getApplication())
+        viewModelScope.launch(Dispatchers.IO) { StandbyService.update(getApplication()) }
+    }
 
     /** Set once the app-open reschedule has checked for a force-stop; the banner itself comes from PermissionState. */
     val killed = MutableStateFlow(false)
-    fun dismissKilled() {
-        scheduler.clearKilled() // in-memory prefs write: PermissionState sees it at once (PERMS-4)
-        killed.value = false
-    }
 }

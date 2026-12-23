@@ -32,6 +32,7 @@ None of these was fixed by re-running: each cause was found in the logs and fixe
 | Upgrade test: every check after "app not ready after 20 s" (launcher stayed in front) | 34 | PR #18 run 50116591071 | Three `am start` calls in a row left the launcher focused; "alarm still listed" passed anyway (it only checked the empty text was absent) | PR #19: `open_app` wakes, unlocks and starts once more; `list_has_alarm` needs the list itself |
 | flow "progress kept after process death" | 28, 1 GB RAM | weekly 50701399028 | **App bug** (RELIABILITY 78): the ring screen came back before its ring and saved empty progress over the solved sums | `MissionProgress.save` ignores a screen that has no ring |
 | `RescheduleReceiverTest.onlyAnUnexpectedLossIsFlaggedAsAForceClose` (unit) | JVM | main 51047048227 | Test race: it went on once the first alarm was re-armed, while the same re-arm was still adding the rest, so the later "all alarms lost" wasn't true | waits for the broadcast to finish |
+| `SchedulingEdgesTest.aFailedReArmIsLoggedNotThrown` (unit, once in a full local run) | JVM | local 2026-12-23 | Test race: the "test start" mark is logged from the main thread, so a background writer appends it, while the receiver's own thread writes at once. On a busy machine the awaited line landed above the mark and was never counted | the mark is written directly (`EventLog.addNow`) in every test that uses one |
 
 ## Infra (no check ran)
 

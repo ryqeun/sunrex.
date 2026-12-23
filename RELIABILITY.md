@@ -130,7 +130,7 @@ The manifest was already down to what an alarm needs, so LITE changes *when* and
   Samsung keeps its brand guide (sleeping apps + Unrestricted), so its battery step is still asked there.
 - **One page for both maker switches** (lock screen + background pop-ups: the same settings page on Vivo/Xiaomi/Oppo).
 - Back in the flow = Skip setup (remembered, banners stay), not closing the app. The test-alarm page left the flow:
-  the list's "Test alarm in 1 minute" button stays.
+  the list has a "Test alarm" row instead (10 s or 1 min; it reports whether the ring was on time and its screen showed).
 - Nothing changed on the ring path; every item is still read by `PermissionState` and logged.
 
 Pages before the list / after the first save, fresh install: Pixel (Android 14+) 4 / 0 then 1 system dialog;

@@ -35,7 +35,7 @@ class SpaceLockTest {
     private val mark = "test start " + java.util.UUID.randomUUID()
 
     @Before fun clean() {
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
         AppDatabase.reset()
         context.deleteDatabase("sunrex.db")
         DeviceStorage.prefs(context, "scheduler").edit().clear().commit()

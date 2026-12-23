@@ -23,7 +23,7 @@ sessions) can pass work to each other without the owner copying messages back an
 _Last updated 2026-12-23 by [code]. PR #40 is merged (`ad0604f`, versionCode 254, 1,986,685 bytes; full e2e 51185186311 green, one job on its second try). The owner now wants features: the list is `docs/FEATURES.md`._
 
 - **Main:** PRs #28, #31, #32, #33, #34 (small-phone fixes, CI security, store graphics, docs). Every app PR passed the full e2e (API 26/34/37) on its tip; #34: 51071619345, the same files as main `759fd49`.
-- **Release APK:** 1,986,685 bytes, budget 2,031,402: ~45 KB free. English-only library strings, no kotlin-reflect metadata.
+- **Release APK:** 1,976,696 bytes, budget 2,031,402: ~55 KB free (about three dino pictures). English-only library strings, no kotlin-reflect metadata.
 - **Toolchain:** Compose BOM 2026.12, core-ktx 1.20, Kotlin 2.5, KSP 2.3.16, Gradle 9.9.4, `compileSdk` 37.1, `targetSdk` 37.
 - **Fixed today:** solved sums were lost when a phone killed the app mid-mission (RELIABILITY 78, found by the weekly
   1 GB emulator run). That shard then passed 3 runs in a row (51033871044, 51033874742, 51033878914).
@@ -31,7 +31,9 @@ _Last updated 2026-12-23 by [code]. PR #40 is merged (`ad0604f`, versionCode 254
   RELIABILITY 79); an impossible time from a damaged restore no longer crashes the app or stops the other alarms (80).
 - **Release rehearsal (A13), 2026-12-22, main `759fd49`:** Android build #246 (51079197648) green and "latest" refreshed; Play bundle
   #35 (51079197669) green and `sunrex-play.aab` refreshed on "play-bundle" (versionCode 35); safety (51079197611) green.
-- **The look (Dec 23):** flat night and maroon, clean shapes, Sunrex standing on things, folds. The Dec 22 marker look is gone. Rules in `docs/BRAND.md`.
+- **The look (Dec 23, second round, branch `design/light-dark-trust`):** light and dark mode, one job per colour, the owner's roar icon, the
+  ring screen as the icon come alive. Rules and hex values in `docs/BRAND.md`. Not yet seen on a real phone.
+- **Trust (same branch):** one warning on Home instead of a wall, "Can I ring?", a measured test alarm, help by symptom, Settings as a short list.
 - **New (Dec 23):** shake and memory missions, difficulty, sums as a way out, naps, undo delete, duplicate, snooze status, "Your mornings",
   "Still up?" per alarm, voice and icon shortcuts. Second batch: typing, "Surprise me", practice, "Going away?", quiet start, vibration switch,
   milestones. Database is version 5. Not yet seen on a real phone.
@@ -54,7 +56,7 @@ _Last updated 2026-12-23 by [code]. PR #40 is merged (`ad0604f`, versionCode 254
 1. Privacy page: 5 steps in `docs/RELEASE_CHECKLIST.md` section 2. Then give chat the address and the support email (closes #8).
 2. Standby test, two nights on the Vivo: end of `docs/VIVO-TEST.md` (decides #7; options and a recommendation are on the issue).
 3. VIVO-TEST steps 9 to 11.
-4. The rest of Part B in `docs/HANDOFF-opus.md`: Drive key copy, Play Console account, first upload, testers, maroon hex.
+4. The rest of Part B in `docs/HANDOFF-opus.md`: Drive key copy, Play Console account, first upload, testers.
 5. ✅ GitHub switches, all on (checked by API 2026-12-22): `main` ruleset, private vulnerability reporting, Dependabot alerts (0 open) and
    security updates, secret scanning, push protection, auto-delete of merged branches.
 6. Optional: delete old branches (GitHub in the browser → repo → Branches → bin icon). All can go except the first one:
@@ -79,10 +81,24 @@ _Open:_ none.
 
 _Open:_
 
+- 2026-12-23 [code] Owner sent a UI audit (PDF) and the new icon: "only take what you want, make them better", plus light and dark mode.
+  **Taken:** one warning, not a wall; Android's switch and the maker's switch have different names; what the app measured is kept apart from
+  what the user ticked; a colour means one thing; Settings as a short list; help by symptom; a test alarm with a result.
+  **Not taken:** slide to dismiss or a Stop button (the mission is the product); saving alarms to a file (still Later in `docs/FEATURES.md`).
+  Maroon is settled: `#731324`, from the icon. `docs/brand/make_icon.py` makes every icon file. Labels changed, so `docs/VIVO-TEST.md` did too.
 - 2026-12-22 [code] This file was cut from 178 KB to what's current; everything older moved unchanged to `docs/HANDOFF-archive.md`.
   CI changes: every PR builds and tests the release APK; "latest" waits for the lifecycle test; the real-phone job hands its report over as an
   artifact (it pushed to `main`, which the new ruleset refuses).
   Repeated chores are now one command each: `.github/sx.py` (see `docs/CONTEXT.md`, "Commands").
+
+## Notes: second audit (2026-12-23)
+
+- [code] Taken: Shake checks for a motion sensor when chosen and swaps to sums by itself when ringing; snooze and the way out are real
+  buttons; memory shows how long is left and how many; "Still up?" counts down; optional fixes are outlined; done milestones are green;
+  a label that repeats the days is hidden; "Default alarm settings"; "I collect nothing".
+- [code] Not bugs: "28 mornings" on first open and 4 vs 3 were sample data in the overview picture (both counts come from `banners()`);
+  the five weeks do show 28 suns for 28 wins.
+- [code] New art: `13-proud-half.png`, `14-detective-half.png`, cut by `docs/brand/make_mood.py`. The betrayed face left the app.
 
 ## Decisions log
 

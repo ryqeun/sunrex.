@@ -45,7 +45,7 @@ class SchedulingEdgesTest {
         prefs.edit().clear().commit()
         DeviceStorage.prefs(context, "ring_log").edit().clear().commit()
         WallClock.source = { now }
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
     }
 
     @After fun tearDown() {

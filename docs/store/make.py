@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs/store"
-GOLD, DEEP = (245, 166, 35), (78, 21, 33)
+GOLD, DEEP = (255, 162, 39), (115, 19, 36)  # Action and the icon's maroon (docs/BRAND.md, "Colours")
 SHOTS = [
     ("ring", "No Stop button.\nYou get maths."),
     ("ring-wrong", "Wrong? Nice try.\nHave a fresh one."),

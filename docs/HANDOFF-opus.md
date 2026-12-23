@@ -97,7 +97,7 @@ squash message and skips main's CI); docs-only pushes already skip the Android b
     the low-RAM shard.
   - Android build run 50462661048 on `609b12e`: lifecycle shard 5 failed on a **Maven Central 429** (infra).
 - `PrivacyPolicy.URL = ""` (`ui/PrivacyPolicy.kt`) and `ReportProblem.SUPPORT_EMAIL = ""` (`ui/ReportProblem.kt`).
-- Brand maroon is still the placeholder `#6B1E2E` (owner hasn't chosen the exact hex; don't guess one).
+- Brand maroon is `#731324`, from the owner's app icon (2026-12-23).
 - Typed time input in the editor was skipped in PR #27: M3 `TimeInput` cost ~25 KB, over budget.
 
 ---
@@ -241,7 +241,7 @@ still open in your final report.
    record the short screen video for the foreground-service declaration.
 9. Closed test: new personal accounts need **12 testers for 14 days** before production (he has no testers yet).
    Launch gate from the plan: it rings every morning on 4 phones for a week.
-10. Pick the exact brand maroon hex.
+10. ✅ Brand maroon: `#731324`, from the owner's app icon (2026-12-23).
 
 ## Part C: not now (owner decides later)
 

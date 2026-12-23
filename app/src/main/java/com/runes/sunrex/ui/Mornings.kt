@@ -1,6 +1,7 @@
 package com.runes.sunrex.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -50,12 +50,12 @@ fun MorningsScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
             }
             Row(Modifier.padding(start = 24.dp, end = 28.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f).padding(bottom = 20.dp)) {
-                    BigTime("${wins.streak}", 88.sp, Gold)
+                    BigTime("${wins.streak}", 88.sp, Accent)
                     Text(stringResource(R.string.mornings_streak), style = MaterialTheme.typography.titleMedium)
                 }
                 Dino(if (wins.streak > 0) Mood.PROUD else Mood.DEADPAN, HERO_ART)
             }
-            Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.medium, color = Maroon) {
+            Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.medium, color = Card) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Monday first; the last row is this week.
                     val start = today.minusDays(today.dayOfWeek.value - 1L).minusWeeks(WEEKS - 1L)
@@ -76,12 +76,13 @@ fun MorningsScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 repeat(7) { d ->
                                     val day = start.plusDays(w * 7L + d)
-                                    val color = when {
-                                        day.toEpochDay() in wins.days -> Gold
-                                        day.isAfter(today) -> Color.Transparent
-                                        else -> MaroonDeep
+                                    // A win is a full sun, a missed day only its rim: a gap in the row is a gap you can see.
+                                    val sun = when {
+                                        day.toEpochDay() in wins.days -> Modifier.background(Action, CircleShape)
+                                        day.isAfter(today) -> Modifier
+                                        else -> Modifier.border(2.dp, Soft.copy(alpha = 0.5f), CircleShape)
                                     }
-                                    Box(Modifier.weight(1f).aspectRatio(1f).background(color, CircleShape))
+                                    Box(Modifier.weight(1f).aspectRatio(1f).then(sun))
                                 }
                             }
                         }
@@ -93,8 +94,8 @@ fun MorningsScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
                 MILESTONES.forEach { m ->
                     val won = wins.best >= m
                     Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(72.dp).background(if (won) Gold else Ray, CircleShape), contentAlignment = Alignment.Center) {
-                            BigTime("$m", 24.sp, if (won) MaroonDeep else Soft)
+                        Box(Modifier.size(72.dp).background(if (won) Good else Quiet, CircleShape), contentAlignment = Alignment.Center) {
+                            BigTime("$m", 24.sp, if (won) Wall else Soft)
                         }
                         Text(
                             when {
@@ -103,7 +104,7 @@ fun MorningsScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
                             },
                             Modifier.padding(top = 6.dp),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (m == next) Gold else Soft
+                            color = if (m == next) Accent else Soft
                         )
                     }
                 }

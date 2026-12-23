@@ -103,9 +103,9 @@ fun stepSpec(item: Item): StepSpec = when (item) {
 
     Item.EXACT -> StepSpec(R.string.setup_exact_title, R.string.setup_exact_body, R.string.open_setting)
 
-    Item.MAKER_LOCK -> StepSpec(R.string.setup_maker_lock_title, R.string.check_maker_lock_why, R.string.open_setting)
+    Item.MAKER_LOCK -> StepSpec(R.string.setup_maker_lock_title, R.string.group_screen_why, R.string.open_setting)
 
-    Item.MAKER_POPUPS -> StepSpec(R.string.setup_maker_popups_title, R.string.check_maker_lock_why, R.string.open_setting)
+    Item.MAKER_POPUPS -> StepSpec(R.string.setup_maker_popups_title, R.string.group_screen_why, R.string.open_setting)
 
     Item.RECENTS_LOCK -> StepSpec(R.string.setup_recents_title, R.string.guide_lock_recents, R.string.setup_recents_done)
 

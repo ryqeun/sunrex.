@@ -44,7 +44,7 @@ class RingActionsTest {
         nm.notify(AlarmReceiver.FALLBACK_ID, Notification())
         nm.notify(AlarmReceiver.WAKE_ID_NOTIFICATION, Notification())
         while (app.nextStartedService != null) Unit
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
     }
 
     @After fun tearDown() {
@@ -81,6 +81,29 @@ class RingActionsTest {
         RingActions.snoozed(context, "")
         assertNull(app.nextStartedService)
         assertTrue(RingLog.isDone(context, 7, due))
+    }
+
+    @Test
+    fun aTestAsksNothingAfterwardsButGivesBackACheckItReplaced() {
+        val s = AlarmScheduler(context)
+        RingState.alarmId = AlarmScheduler.TEST_ID
+        RingState.snooze = Snooze.NONE
+        s.ringReplacesWakeCheck(AlarmScheduler.TEST_ID)
+        RingActions.solved(context)
+        assertFalse("a test alone asks nothing", prefs.contains("wake_check_at"))
+
+        s.scheduleWakeCheck() // a real alarm was just solved
+        s.ringReplacesWakeCheck(AlarmScheduler.TEST_ID)
+        assertFalse("not during the test", prefs.contains("wake_check_at"))
+        s.ringReplacesWakeCheck(AlarmScheduler.TEST_ID) // the test's ring restarted after a kill
+        RingActions.solved(context)
+        assertTrue("the real alarm's check is back", prefs.contains("wake_check_at"))
+        assertFalse("given back once", s.takeOwedCheck())
+
+        s.scheduleWakeRing() // "Still up?" was on screen
+        s.ringReplacesWakeCheck(AlarmScheduler.TEST_ID)
+        s.ringReplacesWakeCheck(7) // a real ring has a check of its own
+        assertFalse(s.takeOwedCheck())
     }
 
     @Test

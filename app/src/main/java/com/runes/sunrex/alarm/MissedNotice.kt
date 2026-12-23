@@ -29,7 +29,7 @@ object MissedNotice {
                 .setSmallIcon(R.drawable.ic_stat_alarm)
                 .setContentTitle(if (label.isNotBlank()) c.getString(R.string.missed_title_label, time, label) else c.getString(R.string.missed_title, time))
                 .setContentText(c.getString(R.string.missed_text, why))
-                .setLargeIcon(runCatching { BitmapFactory.decodeResource(c.resources, R.drawable.sunrex_betrayed) }.getOrNull()) // D3; never blocks the notice
+                .setLargeIcon(runCatching { BitmapFactory.decodeResource(c.resources, R.drawable.sunrex_panic) }.getOrNull()) // D3; never blocks the notice
                 .setStyle(NotificationCompat.BigTextStyle().bigText(c.getString(R.string.missed_big, why)))
                 .setContentIntent(open)
                 .setAutoCancel(true)

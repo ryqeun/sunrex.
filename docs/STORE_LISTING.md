@@ -37,7 +37,7 @@ BUILT TO ACTUALLY RING
 • Rings over the lock screen, with the screen off.
 • Sets itself up again after a restart, a time change or an update.
 • A setup guide for Samsung, Xiaomi, Vivo, Oppo, realme, OnePlus, Tecno, Infinix, Huawei and Honor walks you through the battery settings that kill alarms.
-• "Test alarm in 1 minute" lets you check it on your phone before you trust it with a real morning.
+• A test alarm, in 10 seconds or a minute, tells you what your phone really did before you trust it with a real morning.
 • If your phone hid the alarm screen or closed Sunrex, the app tells you and shows how to fix it.
 
 YOUR ALARMS
@@ -48,6 +48,7 @@ YOUR ALARMS
 • Quick naps: ring me in 10, 20, 30 or 60 minutes.
 • Your mornings: how many in a row, your best run, and how fast you get up.
 • Labels, so 6:00 knows it's for the gym.
+• Light mode, dark mode, or whatever your phone does.
 
 NO NONSENSE
 • No ads.

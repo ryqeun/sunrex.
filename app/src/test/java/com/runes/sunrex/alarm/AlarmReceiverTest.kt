@@ -39,7 +39,7 @@ class AlarmReceiverTest {
         WallClock.source = { now }
         RingTrace.listener = { k, id, _, _ -> trace += k to id }
         while (app.nextStartedService != null) Unit
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
     }
 
     @After fun tearDown() {

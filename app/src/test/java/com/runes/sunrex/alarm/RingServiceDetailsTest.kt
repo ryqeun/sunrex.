@@ -62,7 +62,7 @@ class RingServiceDetailsTest {
             setIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY, 80)
             setIsCharging(false)
         }
-        EventLog.add(context, mark)
+        EventLog.addNow(context, mark)
         while (app.nextStartedActivity != null) Unit
     }
 

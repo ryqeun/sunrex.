@@ -10,7 +10,7 @@ backup limited to the alarm database). Re-check if a network library or permissi
 | Does your app collect or share any of the required user data types? | **No** |
 | (Then the form skips the data-type questions.) Is all of the user data collected by your app encrypted in transit? | Not asked once "No" is chosen; if shown: **No data is transmitted** |
 | Do you provide a way for users to request that their data be deleted? | Not asked once "No" is chosen; deletion is described in the privacy policy (clear storage / uninstall) |
-| Privacy policy URL | The page chat hosts with the text of `docs/PRIVACY.md` (also opened from Settings → Privacy policy: `PrivacyPolicy.URL`, empty until set) |
+| Privacy policy URL | The page chat hosts with the text of `docs/PRIVACY.md` (also opened from Settings → About and privacy: `PrivacyPolicy.URL`, empty until set) |
 
 Why "No" is right:
 - Data that never leaves the device isn't "collected" in Play's meaning: alarms, the log and counters stay on the phone.

@@ -124,11 +124,24 @@ class MissionScreenTest {
         assertEquals(1, MissionProgress.load(app, "k"))
     }
 
+    private fun motionSensor(): Sensor = ShadowSensor.newInstance(Sensor.TYPE_ACCELEROMETER)
+        .also { shadowOf(app.getSystemService(SensorManager::class.java)).addSensor(it) }
+
+    @Test
+    fun aPhoneThatCantFeelShakingAsksForSumsByItself() {
+        show(MissionPick.Kind.SHAKE, level = 0, snoozes = 1)
+        text(R.string.mission_no_sensor).assertExists()
+        repeat(3) {
+            assertEquals(0, solved)
+            sum()
+        }
+        assertEquals(1, solved)
+    }
+
     @Test
     fun shakingCountsDownToSolvedAndNothingElseDoes() {
+        val sensor = motionSensor()
         val sensors = shadowOf(app.getSystemService(SensorManager::class.java))
-        val sensor = ShadowSensor.newInstance(Sensor.TYPE_ACCELEROMETER)
-        sensors.addSensor(sensor)
         show(MissionPick.Kind.SHAKE, level = 0)
         var t = 1_000_000_000L
         fun feel(x: Float) {
@@ -164,6 +177,7 @@ class MissionScreenTest {
 
     @Test
     fun sumsAreTheWayOutAndNeverAShorterOne() {
+        motionSensor()
         show(MissionPick.Kind.SHAKE, level = 0)
         press(text(R.string.mission_sums_instead))
         repeat(3) {

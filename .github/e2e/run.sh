@@ -1058,25 +1058,29 @@ grant_all() {
 }
 no_fix_buttons() { ! ui | grep -qE 'text="(Fix it|Turn it off)"'; }
 front() { home; adb shell am start -W -n $P/$C.MainActivity >/dev/null; wait_for 20 app_ready; sleep 2; }
+# The checks have their own page behind the gear, "Can I ring?"; two steps back to the list.
+open_checks() { tap_desc "Settings" && wait_for 10 has_text "Can I ring" && tap_settled "Can I ring" && sleep 2 && no_text "Default alarm settings"; }
+close_checks() { adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1; }
 scenario_perms() {
   log "== PERMS: grant all -> no banners; extras off -> still none; notifications revoked -> banner, asked at save =="
-  hook CLEAR; grant_all
+  # With no alarm yet the list doesn't warn (nothing to miss): one alarm, so "no banner" below means something.
+  hook CLEAR; hook ADD --ei hour 9 --ei minute 0 --es label perms; grant_all
   open_app
   # The banner counts below read 0 on any screen that isn't the alarm list: be on it first (run 47397407577, API 34:
   # PERMS was the shard's first scenario and every dump came back empty, so "0 banners" passed for the wrong reason)
   check "PERMS: alarm list on screen" wait_for 30 list_up
   check "PERMS: all allowed -> no banner on the main screen" wait_for 10 banners_are 0
   shot "perms-all-allowed"
-  check "PERMS: settings opens" tap_desc "Settings"; sleep 2
+  check "PERMS: settings opens" open_checks
   check "PERMS: all allowed -> nothing to fix in settings" no_fix_buttons
-  adb shell input keyevent KEYCODE_BACK; sleep 1
+  close_checks
   check "PERMS: state logged as all allowed" evlog_has "): all allowed"
   # LITE (2026-12-18): on a stock phone (the emulator) overlay and battery are optional extras: no banner, no flow,
   # and Settings marks them optional. Vivo/Xiaomi/Oppo and the like still get both (unit tests: PermissionUiTest).
   adb shell appops set $P SYSTEM_ALERT_WINDOW deny; front
   check "PERMS: overlay revoked on a stock phone -> no banner" wait_for 10 banners_are 0
   check "PERMS: ... and no setup flow at launch" no_text "Skip setup"
-  check "PERMS: settings opens (overlay off)" tap_desc "Settings"; sleep 2
+  check "PERMS: settings opens (overlay off)" open_checks
   # The row may be below the fold. Slow drags of ~30% (no fling): a 300 ms swipe flung past it on API 26 and 34.
   opt_seen() {
     local w h; read -r w h < <(adb shell dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+' | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
@@ -1089,7 +1093,7 @@ scenario_perms() {
   check "PERMS: ... and marks the overlay optional here" opt_seen ||
     ui | grep -oE 'text="[^"]{2,}"' | head -30 | sed 's/^/  [settings] /' # what the screen showed instead
   shot "perms-overlay-optional"
-  adb shell input keyevent KEYCODE_BACK; sleep 1
+  close_checks
   adb shell appops set $P SYSTEM_ALERT_WINDOW allow; front
   adb shell dumpsys deviceidle whitelist -$P >/dev/null; front
   check "PERMS: battery optimisation on, stock phone -> still no banner" wait_for 10 banners_are 0
@@ -1741,8 +1745,9 @@ screens_walk() { # screens_walk PREFIX
   hook ADD --ei hour 6 --ei minute 30 --ei days 31 --es label Gym; hook ADD --ei hour 9 --ei minute 15 --ei days 96
   hook ADD --ei hour 22 --ei minute 0 --es label "Bins out"; sleep 1
   open_app; shot "$x-04-home-alarms"
-  tap_desc "Settings"; sleep 2; shot "$x-05-settings"; swipe_up; shot "$x-06-settings-2"; swipe_up; shot "$x-07-settings-3"; swipe_up; shot "$x-08-settings-4"
-  adb shell input keyevent KEYCODE_BACK; sleep 1
+  tap_desc "Settings"; sleep 2; shot "$x-05-settings"; tap_text "Can I ring"; sleep 2; shot "$x-06-checks"; swipe_up; shot "$x-07-checks-2"
+  adb shell input keyevent KEYCODE_BACK; sleep 1; tap_text "Test alarm"; sleep 2; shot "$x-08-test"
+  adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
   hook CLEAR; hook ADD --ei hour 7 --ei minute 0 --es label "Wake up"; set_clock 0659 45; screen_off
   if wait_for 60 ringing && wait_for 20 ring_screen_top; then
     sleep 2; shot "$x-09-ring"
