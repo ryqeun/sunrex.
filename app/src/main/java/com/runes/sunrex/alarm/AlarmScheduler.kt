@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Schedules each alarm with setAlarmClock(), plus a backup ring 60 s later. */
+@Suppress("TooManyFunctions") // one per kind of ring; splitting it would spread the alarm slots over files
 class AlarmScheduler(private val context: Context) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
@@ -145,11 +146,16 @@ class AlarmScheduler(private val context: Context) {
         return at
     }
 
-    fun scheduleTest(): Long {
-        val at = WallClock.now() + 60_000
+    fun scheduleTest(inMs: Long = 60_000): Long {
+        val at = WallClock.now() + inMs
         scheduleAt(TEST_ID, at, context.getString(R.string.label_test))
         prefs.edit().putLong(TEST_AT, at).apply()
         return at
+    }
+
+    fun cancelTest() {
+        cancel(TEST_ID)
+        prefs.edit().remove(TEST_AT).apply()
     }
 
     /**

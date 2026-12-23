@@ -17,8 +17,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import com.runes.sunrex.alarm.MissionPick
+import com.runes.sunrex.alarm.TestLog
 import com.runes.sunrex.data.Alarm
 import com.runes.sunrex.data.AppDatabase
+import com.runes.sunrex.data.NewAlarm
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -62,6 +64,7 @@ class ScreenshotsTest {
     @Before fun onlyWhenAsked() = assumeTrue("shots only with -Pshots", out != null)
 
     private var screen by mutableStateOf<(@Composable () -> Unit)?>(null)
+    private var dark by mutableStateOf(true)
 
     private fun pump(times: Int = 8) = repeat(times) {
         compose.mainClock.advanceTimeBy(250)
@@ -74,7 +77,7 @@ class ScreenshotsTest {
         pump()
         // Draw the window ourselves: captureToImage waits for a real frame, which never comes under a paused clock.
         val view = if (dialog) ShadowDialog.getLatestDialog().window!!.decorView else compose.activity.window.decorView
-        save(view, "$name-$size")
+        save(view, if (dark) "$name-$size" else "$name-light-$size")
         screen = null
         pump(2)
     }
@@ -117,7 +120,8 @@ class ScreenshotsTest {
             }) { Mission("Gym", com.runes.sunrex.alarm.Snooze(alarmId = 1, max = 0, minutes = 5, used = 0), ringKey = "wrong", onSnooze = {}, onSolved = {}) }
             ring()
             org.robolectric.shadows.ShadowBuild.setManufacturer("samsung")
-            shoot("store", "guide") { SettingsScreen(onBack = {}) }
+            com.runes.sunrex.alarm.PermissionState.markBrandGuideDone(app)
+            shoot("store", "guide") { SettingsScreen(onBack = {}, start = Page.CHECKS) }
             val check = org.robolectric.Robolectric.buildActivity(
                 RingActivity::class.java,
                 android.content.Intent(app, RingActivity::class.java).putExtra(RingActivity.EXTRA_CHECK, true)
@@ -156,7 +160,7 @@ class ScreenshotsTest {
     private fun ringOnly(size: String) {
         out!!.mkdirs()
         compose.mainClock.autoAdvance = false
-        compose.setContent { SunrexTheme { screen?.let { s -> key(s) { s() } } } }
+        compose.setContent { SunrexTheme(dark = dark) { screen?.let { s -> key(s) { s() } } } }
         shoot(size, "ring") {
             Mission("Gym", com.runes.sunrex.alarm.Snooze(alarmId = 1, max = 2, minutes = 5, used = 0), ringKey = "shot", onSnooze = {}, onSolved = {})
         }
@@ -168,21 +172,62 @@ class ScreenshotsTest {
         compose.mainClock.autoAdvance = false
         RuntimeEnvironment.setFontScale(font) // a real font scale, so dialogs (own window) grow too
         compose.activityRule.scenario.recreate()
-        compose.setContent { SunrexTheme { screen?.let { s -> key(s) { s() } } } }
+        compose.setContent { SunrexTheme(dark = dark) { screen?.let { s -> key(s) { s() } } } }
         val app = ApplicationProvider.getApplicationContext<Application>()
         val samples = listOf(
             Alarm(hour = 6, minute = 30, days = 0b0011111, label = "Gym"),
             Alarm(hour = 7, minute = 45, days = 0b1100000, label = "Weekend", snoozeCount = 2),
             Alarm(hour = 22, minute = 5, enabled = false)
         )
+        TestLog.passed(app, System.currentTimeMillis() - 60_000, System.currentTimeMillis() - 59_500, shown = true)
+        if (size == "store") return walk(size, app, samples)
+        walk(size, app, samples)
+        dark = false
+        if (size == "n") walk(size, app, samples) else lightOnes(size, app)
+        if (size == "n") vivo(app)
+    }
+
+    /** Home (its alarms are saved by [walk]) and settings: enough to see light mode at a size. */
+    private fun lightOnes(size: String, app: Application) {
+        home(size, app)
+        shoot(size, "settings") { SettingsScreen(onBack = {}) }
+    }
+
+    /** A phone with switches of its own, some of them off. */
+    private fun vivo(app: Application) {
+        val before = android.os.Build.MANUFACTURER
+        org.robolectric.shadows.ShadowBuild.setManufacturer("vivo")
+        try {
+            for (d in listOf(true, false)) {
+                dark = d
+                home("vivo", app)
+                shoot("vivo", "checks") { SettingsScreen(onBack = {}, start = Page.CHECKS) }
+                shoot("vivo", "checks-end", settle = { scrollBy(3_000f) }) { SettingsScreen(onBack = {}, start = Page.CHECKS) }
+            }
+        } finally {
+            org.robolectric.shadows.ShadowBuild.setManufacturer(before)
+        }
+    }
+
+    private fun scrollBy(px: Float) {
+        pump()
+        compose.onNode(androidx.compose.ui.test.hasScrollAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) {
+            it(0f, px)
+        }
+    }
+
+    private fun home(size: String, app: Application) = shoot(size, "home", settle = {
+        repeat(20) {
+            Thread.sleep(50)
+            pump(1)
+        }
+    }) { AlarmListScreen(AlarmViewModel(app), onOpenSettings = {}) }
+
+    private fun walk(size: String, app: Application, samples: List<Alarm>) {
+        runBlocking { AppDatabase.get(app).alarmDao().let { dao -> dao.getAll().forEach { dao.delete(it) } } }
         shoot(size, "home-empty") { AlarmListScreen(AlarmViewModel(app), onOpenSettings = {}) }
         runBlocking { samples.forEach { AppDatabase.get(app).alarmDao().upsert(it) } }
-        shoot(size, "home", settle = {
-            repeat(20) {
-                Thread.sleep(50)
-                pump(1)
-            }
-        }) { AlarmListScreen(AlarmViewModel(app), onOpenSettings = {}) }
+        home(size, app)
         shoot(size, "editor") { AlarmEditor(samples[1], onDismiss = {}, onSave = {}, onDelete = {}) }
         shoot(size, "editor-mission", settle = {
             pump()
@@ -198,7 +243,11 @@ class ScreenshotsTest {
             pump()
             compose.onNodeWithText(app.getString(com.runes.sunrex.R.string.time_type)).performClick()
         }) { AlarmEditor(Alarm(hour = 7, minute = 0), onDismiss = {}, onSave = {}, onDelete = null) }
+        shoot(size, "editor-defaults") { AlarmEditor(NewAlarm.of(app), onDismiss = {}, onSave = {}, onDelete = null, template = true) }
         shoot(size, "settings") { SettingsScreen(onBack = {}) }
+        listOf(Page.CHECKS, Page.TEST, Page.HELP, Page.ABOUT).forEach { p ->
+            shoot(size, "settings-${p.name.lowercase()}") { SettingsScreen(onBack = {}, start = p) }
+        }
         shoot(size, "settings-away", settle = {
             pump()
             compose.onNodeWithText(

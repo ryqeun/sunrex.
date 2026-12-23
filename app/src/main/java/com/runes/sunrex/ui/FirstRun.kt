@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -94,8 +93,8 @@ fun FirstRun(firstRun: Boolean = true, onTest: () -> Unit, onFinish: () -> Unit)
             val step = (total - pages(pending) - if (testDone) 0 else 1).coerceIn(0, total - 1) + 1
             Row2(step = "$step/$total") { skipAll() }
             // A plain bar: LinearProgressIndicator pulls in animation code the APK budget can't spare.
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Maroon).clearAndSetSemantics {}) {
-                Box(Modifier.fillMaxWidth(step / total.toFloat()).fillMaxHeight().background(Gold))
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Card).clearAndSetSemantics {}) {
+                Box(Modifier.fillMaxWidth(step / total.toFloat()).fillMaxHeight().background(Action))
             }
             if (!firstRun && step == 1) {
                 Text(stringResource(R.string.setup_after_save), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
@@ -112,10 +111,12 @@ fun FirstRun(firstRun: Boolean = true, onTest: () -> Unit, onFinish: () -> Unit)
                 }
 
                 PermissionState.Item.BRAND_GUIDE -> {
-                    SetupGuide(doneLabel = stringResource(R.string.setup_brand_done)) {
+                    Text(stringResource(R.string.group_you, brandName()), style = MaterialTheme.typography.headlineMedium)
+                    SetupGuide { refresh() } // moves on by itself once every step is ticked
+                    Button(onClick = {
                         PermissionState.markBrandGuideDone(context)
                         refresh()
-                    }
+                    }, Modifier.fillMaxWidth().heightIn(min = 60.dp)) { Text(stringResource(R.string.setup_brand_done)) }
                     TextButton(onClick = { skip(current) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.later)) }
                 }
 

@@ -88,6 +88,19 @@ class SchedulerPathsTest {
         assertFalse(prefs.contains("at_${AlarmScheduler.snoozeId(5)}"))
     }
 
+    @Test
+    fun aTestAlarmCanBeSoonerAndCalledOff() {
+        val before = am.scheduledAlarms.size
+        val at = scheduler.scheduleTest(10_000)
+        assertTrue(at - System.currentTimeMillis() in 8_000L..10_000L)
+        assertEquals(before + 2, am.scheduledAlarms.size) // the ring and its backup
+
+        scheduler.cancelTest()
+        assertEquals(before, am.scheduledAlarms.size)
+        assertEquals(0L, AlarmScheduler.pendingTest(context))
+        assertFalse(prefs.contains("at_${AlarmScheduler.TEST_ID}"))
+    }
+
     private fun handle(c: Context, i: Intent) = AlarmReceiver().handle(c, i)
 
     private fun ring(action: String, id: Long, at: Long) = Intent(action).putExtra(AlarmScheduler.EXTRA_ID, id)

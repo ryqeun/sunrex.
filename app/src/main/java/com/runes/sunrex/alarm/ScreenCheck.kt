@@ -19,6 +19,9 @@ object ScreenCheck {
 
     @Volatile var shownAfterMs = 0L
 
+    /** The ring [serial] had its screen up before it was judged: what a test alarm reports. */
+    fun shownInTime(serial: Int) = shownFor == serial && shownAfterMs < TIMEOUT_MS
+
     /** "+1234ms": time since the current ring started, for the route log lines. */
     fun sinceRing() = "+${System.currentTimeMillis() - RingState.ringStartedAt}ms"
 

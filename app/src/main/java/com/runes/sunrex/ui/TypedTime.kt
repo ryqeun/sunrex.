@@ -141,4 +141,4 @@ private fun Digits(text: String, now: String, label: Int, bad: Boolean, action: 
 
 /** Gold when chosen, like the day circles and the dial: the default was a shade so close to the background it looked off. */
 @Composable
-internal fun chipColors() = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = MaroonDeep)
+internal fun chipColors() = FilterChipDefaults.filterChipColors(selectedContainerColor = Action, selectedLabelColor = OnAction)

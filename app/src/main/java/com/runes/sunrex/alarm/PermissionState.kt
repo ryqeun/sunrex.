@@ -145,7 +145,7 @@ object PermissionState {
     fun confirmRecentsLock(c: Context, now: Long = System.currentTimeMillis()) =
         c.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE).edit().putLong(RECENTS_AT, now).apply()
     private const val RECENTS_AT = "recents_locked_at"
-    fun markBrandGuideDone(c: Context) = c.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE).edit().putBoolean("done", true).apply()
+    fun markBrandGuideDone(c: Context, done: Boolean = true) = c.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE).edit().putBoolean("done", done).apply()
 
     /**
      * Logs the state when it differs from the last one logged ([why]: "resume", "arming #3"), so the log shows every

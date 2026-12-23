@@ -50,12 +50,12 @@ fun MorningsScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
             }
             Row(Modifier.padding(start = 24.dp, end = 28.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f).padding(bottom = 20.dp)) {
-                    BigTime("${wins.streak}", 88.sp, Gold)
+                    BigTime("${wins.streak}", 88.sp, Accent)
                     Text(stringResource(R.string.mornings_streak), style = MaterialTheme.typography.titleMedium)
                 }
                 Dino(if (wins.streak > 0) Mood.PROUD else Mood.DEADPAN, HERO_ART)
             }
-            Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.medium, color = Maroon) {
+            Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.medium, color = Card) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Monday first; the last row is this week.
                     val start = today.minusDays(today.dayOfWeek.value - 1L).minusWeeks(WEEKS - 1L)
@@ -77,9 +77,9 @@ fun MorningsScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
                                 repeat(7) { d ->
                                     val day = start.plusDays(w * 7L + d)
                                     val color = when {
-                                        day.toEpochDay() in wins.days -> Gold
+                                        day.toEpochDay() in wins.days -> Action
                                         day.isAfter(today) -> Color.Transparent
-                                        else -> MaroonDeep
+                                        else -> Well
                                     }
                                     Box(Modifier.weight(1f).aspectRatio(1f).background(color, CircleShape))
                                 }
@@ -93,8 +93,8 @@ fun MorningsScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
                 MILESTONES.forEach { m ->
                     val won = wins.best >= m
                     Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(72.dp).background(if (won) Gold else Ray, CircleShape), contentAlignment = Alignment.Center) {
-                            BigTime("$m", 24.sp, if (won) MaroonDeep else Soft)
+                        Box(Modifier.size(72.dp).background(if (won) Action else Quiet, CircleShape), contentAlignment = Alignment.Center) {
+                            BigTime("$m", 24.sp, if (won) OnAction else Soft)
                         }
                         Text(
                             when {
@@ -103,7 +103,7 @@ fun MorningsScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
                             },
                             Modifier.padding(top = 6.dp),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (m == next) Gold else Soft
+                            color = if (m == next) Accent else Soft
                         )
                     }
                 }

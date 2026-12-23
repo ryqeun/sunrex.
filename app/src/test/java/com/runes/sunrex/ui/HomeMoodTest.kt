@@ -33,8 +33,12 @@ class HomeMoodTest {
     }
 
     @Test
-    fun warningsComeBeforeTheCountdown() {
-        assertEquals(HomeMood.Fix, homeMood(listOf(alarm), listOf(Item.EXACT), none, noon))
+    fun warningsWorrySunrexButKeepTheCountdown() {
+        val worried = homeMood(listOf(alarm), listOf(Item.EXACT), none, noon)
+        val calm = homeMood(listOf(alarm), emptyList(), none, noon)
+        assertTrue(worried is HomeMood.Next && worried.worried)
+        assertTrue(calm is HomeMood.Next && !calm.worried)
+        assertEquals((calm as HomeMood.Next).at, (worried as HomeMood.Next).at)
     }
 
     @Test
@@ -55,6 +59,12 @@ class HomeMoodTest {
         val away = alarm.copy(pauseUntil = until)
         assertEquals(until, (homeMood(listOf(away), emptyList(), none, noon) as HomeMood.Away).until)
         assertTrue(homeMood(listOf(away, alarm.copy(id = 2, days = 0)), emptyList(), none, noon) is HomeMood.Next)
+    }
+
+    @Test
+    fun allOffAndAMorningWonStayWhatTheyAreWithWarnings() {
+        assertEquals(HomeMood.AllOff, homeMood(listOf(alarm.copy(enabled = false)), listOf(Item.EXACT), none, noon))
+        assertTrue(homeMood(listOf(alarm), listOf(Item.EXACT), Wins.State(noon - 60_000, 1), noon) is HomeMood.Won)
     }
 
     @Test

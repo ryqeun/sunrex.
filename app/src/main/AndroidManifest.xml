@@ -67,6 +67,7 @@
             android:launchMode="singleInstance"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
+            android:theme="@style/Theme.Sunrex.Ring"
             android:taskAffinity="spry.sunrex.ring" />
 
         <service

@@ -1,4 +1,4 @@
-# The 50 features (2026-12-23)
+# The features (2026-12-23)
 
 What Sunrex should have, and nothing else. The rule: the first screen stays simple, depth sits behind one tap, and no feature may
 make an alarm less likely to ring. No feature here needs the internet, an account or a new permission unless it says so.
@@ -54,9 +54,9 @@ make an alarm less likely to ring. No feature here needs the internet, an accoun
 ## Trust
 | # | Feature | Where | State |
 |---|---|---|---|
-| 35 | Test alarm in one minute | List | Done |
-| 36 | One checklist of what can stop a ring, with a fix button each | Settings | Done |
-| 37 | Setup guide per phone brand | Settings | Done |
+| 35 | Test alarm in 10 seconds or 1 minute: what the phone really did, and the last few tests | List, Settings | Done |
+| 36 | "Can I ring?": every check by what it is for, with a fix button each | Settings | Done |
+| 37 | Steps per phone brand, ticked off by you: Android can't check them | Settings, Can I ring? | Done |
 | 38 | Tells you why an alarm was missed | Notification | Done |
 | 39 | Next alarm always visible in a quiet notification | Notification | Done |
 | 40 | Says when a snooze is running | List | Done |
@@ -74,5 +74,13 @@ make an alarm less likely to ring. No feature here needs the internet, an accoun
 | 48 | A morning picture you can share yourself | Your mornings | Later |
 | 49 | Home screen widget: next alarm and streak | Phone home screen | Later |
 | 50 | Save and load your alarms as a file | Settings | Later |
+
+## Easier every day (added Dec 23)
+| # | Feature | Where | State |
+|---|---|---|---|
+| 51 | Light, dark or like the phone; the ring screen is always dark | Settings | Done |
+| 52 | "Something wrong?": pick what happened, see what causes it on this phone | Settings | Done |
+| 53 | New alarms start with your sound, mission and snooze | Settings | Done |
+| 54 | Repeat shortcuts: Weekdays, Weekends, Every day | Alarm | Done |
 
 **Left out on purpose:** ads, accounts, sleep tracking, news or weather, a feed, coins, leaderboards, themes to pick from.

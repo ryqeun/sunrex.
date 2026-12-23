@@ -6,16 +6,21 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +35,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,24 +49,61 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** He is the sunrise: flat rays behind Sunrex. [x] is a part of the width, [y] the height his chest is at. */
-fun Modifier.sunrays(x: Float, y: Dp) = drawBehind {
-    val from = Offset(size.width * x, y.toPx())
-    val far = size.width + size.height
-    val step = 2 * PI / RAYS
-    val ray = Path()
+/**
+ * He is the sunrise: the glow and rays of the app icon, behind Sunrex. [x] is a part of the width, [y] the height his
+ * chest is at. [strength] 1 is the icon itself, for the ring screen. [ray]: yellow light on cream or wine, but on black
+ * it would turn green, so there it is orange. With a [horizon] (px) nothing shines below it: the sun comes up behind
+ * the card Sunrex stands on, and [y] counts up from there.
+ */
+internal fun Modifier.sunburst(x: Float, y: Dp, radius: Dp, strength: Float, ray: Color = Spark, horizon: (() -> Float)? = null) = drawBehind {
+    val floor = horizon?.invoke()
+    val at = Offset(size.width * x, if (floor == null) y.toPx() else floor - y.toPx())
+    val r = radius.toPx()
+    val rays = Path()
     repeat(RAYS) { i ->
-        val a = i * step + 0.1
-        val b = a + step * 0.5
-        ray.moveTo(from.x, from.y)
-        ray.lineTo(from.x + far * cos(a).toFloat(), from.y + far * sin(a).toFloat())
-        ray.lineTo(from.x + far * cos(b).toFloat(), from.y + far * sin(b).toFloat())
-        ray.close()
+        val a = (i + 0.35) * 2 * PI / RAYS
+        val long = r * if (i % 2 == 0) 1.25f else 1f // like the icon: long and short ones take turns
+        val near = r * RAY_FROM
+        rays.moveTo(at.x + near * cos(a - RAY_HALF).toFloat(), at.y + near * sin(a - RAY_HALF).toFloat())
+        rays.lineTo(at.x + long * cos(a).toFloat(), at.y + long * sin(a).toFloat())
+        rays.lineTo(at.x + near * cos(a + RAY_HALF).toFloat(), at.y + near * sin(a + RAY_HALF).toFloat())
+        rays.close()
     }
-    drawPath(ray, Ray)
+    val light = Brush.radialGradient(
+        0f to ray.copy(alpha = strength),
+        0.45f to Fire.copy(alpha = strength * 0.7f),
+        1f to Fire.copy(alpha = 0f),
+        center = at,
+        radius = r
+    )
+    val beams = Brush.radialGradient(
+        RAY_FROM / LONGEST to ray.copy(alpha = 0f), // they grow out of the glow: no edge where they start
+        0.5f to ray.copy(alpha = strength * 0.6f),
+        1f to ray.copy(alpha = 0f),
+        center = at,
+        radius = r * LONGEST
+    )
+    clipRect(top = -size.height, bottom = floor ?: size.height) {
+        drawCircle(light, r, at)
+        drawPath(rays, beams)
+    }
 }
 
-private const val RAYS = 14
+private const val LONGEST = 1.25f
+private const val RAY_FROM = 0.35f
+private const val RAY_HALF = 0.12
+private const val RAYS = 16
+
+/** The main button, everywhere: fire orange with dark letters, in light and dark. (Material's own takes the text colour.) */
+@Composable
+fun Button(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    shape: Shape = ButtonDefaults.shape,
+    colors: ButtonColors = ButtonDefaults.buttonColors(containerColor = Action, contentColor = OnAction),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit
+) = androidx.compose.material3.Button(onClick, modifier, shape = shape, colors = colors, contentPadding = contentPadding, content = content)
 
 /** Lets the last [zone] of a list go soft and then empty, so a floating button there covers nothing you need. */
 fun Modifier.fadeAbove(zone: Dp) = padding(bottom = zone).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
@@ -103,7 +147,7 @@ private const val POP_FROM = 0.86f
 @Composable
 fun Fold(title: String, value: String, open: Boolean, onToggle: () -> Unit, warn: Boolean = false, content: @Composable () -> Unit) {
     val said = stringResource(if (open) R.string.fold_open else R.string.fold_closed)
-    Surface(Modifier.fillMaxWidth().animateContentSize(), shape = MaterialTheme.shapes.medium, color = Maroon) {
+    Surface(Modifier.fillMaxWidth().animateContentSize(), shape = MaterialTheme.shapes.medium, color = Card) {
         Column {
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).semantics { stateDescription = said }
@@ -113,7 +157,7 @@ fun Fold(title: String, value: String, open: Boolean, onToggle: () -> Unit, warn
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     if (value.isNotEmpty()) {
-                        Text(value, style = MaterialTheme.typography.bodyMedium, color = if (warn) MaterialTheme.colorScheme.error else Gold)
+                        Text(value, style = MaterialTheme.typography.bodyMedium, color = if (warn) MaterialTheme.colorScheme.error else Soft)
                     }
                 }
                 Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.size(28.dp).graphicsLayer { rotationZ = if (open) 180f else 0f }, tint = Soft)
@@ -124,3 +168,13 @@ fun Fold(title: String, value: String, open: Boolean, onToggle: () -> Unit, warn
         }
     }
 }
+
+/** Orange is "on" for every switch, as for buttons, days and chips. */
+@Composable
+internal fun switchColors() = SwitchDefaults.colors(
+    checkedTrackColor = Action,
+    checkedThumbColor = OnAction,
+    uncheckedTrackColor = Well,
+    uncheckedBorderColor = Soft,
+    uncheckedThumbColor = Soft
+)

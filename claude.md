@@ -35,8 +35,8 @@ Tech
 
 Brand
 
-• Colours: maroon base (dark theme default), sunrise gold accent #F5A623, warm cream text #FFF4E6.
-Exact maroon hex: TODO (owner will supply). Use #6B1E2E as a placeholder.
+• Colours: maroon #731324, fire orange #FFA227, warm cream. Light and dark mode; the ring screen is always dark.
+Orange = press it or it's on, green = passed, coral/red = fix. All values and roles: docs/BRAND.md, "Colours".
 • Mascot: Sunrex, a chunky gold-orange meme-style T-rex: deadpan, judgmental, tiny useless arms.
 Not cute. Rules and reference images in docs/BRAND.md. Must not resemble Snorlax or a
 grumpy alarm clock.

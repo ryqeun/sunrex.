@@ -16,7 +16,7 @@ Package `com.runes.sunrex`. Everything that rings lives in `alarm/`, storage in 
 | Ring screen | `ui/RingActivity.kt`, `ui/Mission.kt` | Full-screen activity over the lock screen. Missions (sums, shake, memory, typing), snooze (1 sum), "Still up?" check. |
 | Standby | `alarm/StandbyService.kt` | Quiet "Next alarm" notification (`systemExempted`) while any alarm is armed. |
 | Direct boot | `alarm/DeviceStorage.kt` | Device-protected storage for everything the ring path needs before the first unlock. |
-| Diagnostics | `alarm/EventLog.kt`, `alarm/RotatingLog.kt` | On-device event log (Settings → Copy log), rotated at 64 KB. |
+| Diagnostics | `alarm/EventLog.kt`, `alarm/RotatingLog.kt` | On-device event log (Settings → Something wrong? → None of these → Copy log), rotated at 64 KB. |
 | Missed notice | `alarm/MissedNotice.kt` | "You missed your 7:00 alarm" with the reason. |
 | Setup | `ui/FirstRun.kt`, `ui/SetupGuide.kt`, `ui/Permissions.kt` | One-time permission screens, brand-specific battery-saver steps. |
 

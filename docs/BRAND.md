@@ -39,7 +39,7 @@ All images were made in ChatGPT (raster, about 1254 px). They are not vector.
 - Thick legs, short tail.
 - Rough, slightly wobbly dark-brown marker outline `#3A1A12`.
 - Flat colours, at most one soft shadow tone. Never cute, chibi or sparkly-eyed.
-- Brand background: maroon `#6B1E2E` (placeholder until the exact hex is chosen).
+- Brand background: maroon `#731324`, taken from the owner's app icon (Dec 23, 2026).
 - Must not resemble RUCKUS's grumpy alarm clock, the Chrome dino, Toy Story's Rex, Snorlax,
   or memes like Pepe, Wojak, Doge, Trollface or "This is fine".
 
@@ -102,13 +102,13 @@ Each panel must clearly be the same character.
 ### Profile picture
 ```
 [STYLE LOCK]
-Square profile picture: Sunrex head and shoulders, centered, with his signature deadpan half-lidded stare looking straight at the viewer, one brow very slightly raised, like he knows you snoozed. Solid deep maroon background #6B1E2E with a subtle gold sunrise glow behind his head. Bold and readable at tiny sizes, safe for a circle crop. No text.
+Square profile picture: Sunrex head and shoulders, centered, with his signature deadpan half-lidded stare looking straight at the viewer, one brow very slightly raised, like he knows you snoozed. Solid deep maroon background #731324 with a subtle gold sunrise glow behind his head. Bold and readable at tiny sizes, safe for a circle crop. No text.
 ```
 
 ### Banner
 ```
 [STYLE LOCK]
-Wide banner 2560x1440: a lineup of Sunrex in his style modes walking left to right like a band poster: Soft Sunrex, Base deadpan Sunrex, Doodle Sunrex, Noir Sunrex lit red, and in the middle a big Base Sunrex doing his unhinged roar. Background: deep maroon #6B1E2E night turning into a gold dawn. Left of center: "SUNREX" in a bold chunky rounded cream (#FFF4E6) wordmark, and below it, smaller: "The Alarm That Fights Back." Keep all characters and text inside the centre 1546x423 area. Spell the text exactly. No other text.
+Wide banner 2560x1440: a lineup of Sunrex in his style modes walking left to right like a band poster: Soft Sunrex, Base deadpan Sunrex, Doodle Sunrex, Noir Sunrex lit red, and in the middle a big Base Sunrex doing his unhinged roar. Background: deep maroon #731324 night turning into a gold dawn. Left of center: "SUNREX" in a bold chunky rounded cream (#FFF4E6) wordmark, and below it, smaller: "The Alarm That Fights Back." Keep all characters and text inside the centre 1546x423 area. Spell the text exactly. No other text.
 ```
 
 ### Meme template
@@ -137,8 +137,7 @@ Add the captions yourself (Canva or a meme app): it's faster, the spelling is al
 4. **Banner size**: the image is about 2.5:1, not 16:9. For YouTube (2560x1440, safe area 1546x423), extend the sky up and
    down, and keep only the roar, the wordmark and the 2 nearest dinos inside the safe area; the outer dinos get cropped on phones.
    For X (1500x500) it needs only a light crop. The lineup also has two Base dinos (2nd and last); swap the last for Gross-up.
-5. **App icon**: not made yet. The pfp is the starting point, but an Android adaptive icon needs the head inside the centre
-   66% safe zone, on a separate background layer, and must read at 48 px. Do it in the design milestone.
+5. **App icon**: done (Dec 23, 2026), see "App icon" below.
 6. **Raster only**: for print or very large use, redraw or vectorise the final approved poses.
 
 ## Fix prompts (Dec 2, 2026)
@@ -176,7 +175,7 @@ Crop this banner to exactly 1500x500, keeping the SUNREX wordmark, tagline and t
 ### Optional: app icon draft (attach 07-pfp.png; final icon belongs to the design milestone)
 ```
 [STYLE LOCK]
-Make an Android app icon, 1024x1024: only Sunrex's head and the top of his tiny arms, front-facing, deadpan half-lidded stare with one brow raised, filling the centre 60% of the square. Flat solid maroon #6B1E2E background with a soft gold sunrise glow behind the head. Extra-thick outline, very simple shapes, no small details, readable at 48 px. No text, no rounded-corner frame.
+Make an Android app icon, 1024x1024: only Sunrex's head and the top of his tiny arms, front-facing, deadpan half-lidded stare with one brow raised, filling the centre 60% of the square. Flat solid maroon #731324 background with a soft gold sunrise glow behind the head. Extra-thick outline, very simple shapes, no small details, readable at 48 px. No text, no rounded-corner frame.
 ```
 
 ## Fix status (Dec 2, 2026, after the first round)
@@ -224,14 +223,44 @@ Re-run it after a sheet changes; never draw a new pose by hand. Where each mood 
 
 Sunrex is the only loud thing on the screen. Everything around him is flat and quiet:
 
-- **Night and maroon:** background `Night` #36101A, sun rays `Ray` #441624, cards `Maroon`, keys `MaroonLight`, quiet text `Soft`.
-  Gold is for the one thing to tap. `ThemeContrastTest` checks that every pair can be read.
+- **Every colour has one job** (table below). `ThemeContrastTest` checks that every pair can be read, in light and dark.
 - **Clean shapes:** 24 dp corners, pill buttons, no outlines, no shadows, never a box inside a box. (The hand-cut "marker" cards
   of Dec 22 looked cheap on a phone and are gone.)
 - **He stands on things:** on the first card, on the ring panel. He never floats in a corner.
-- **He is the sunrise** (`Modifier.sunrays` in `ui/Look.kt`): flat rays behind him on home, the ring screen and "Still up?".
+- **He is the sunrise** (`Modifier.sunburst` in `ui/Look.kt`): the glow and rays of the app icon behind him, soft on home and "Still up?",
+  full strength on the ring screen.
 - **One line first, depth behind a tap** (`Fold`): each fold shows its current choice, and opens by itself only when something is wrong.
 - **Loud type:** Archivo Black (OFL) for times, sums, keys and headings. Sentences stay in the phone's own font.
 - Headings are sentence case. No all-caps labels.
 - **Motion answers you:** a wrong answer shakes, a right one pops, a new mood makes him jump. Only his breathing moves by itself, and
   "Remove animations" stops all of it.
+
+### Colours (light and dark, Dec 23, 2026)
+
+**Orange: press it, or it is on. Green: it passed. Coral or red: fix it.** Never use one for another's job, and never colour alone:
+a state always has its own icon and word too. The names and values live in `ui/Theme.kt` (`Palette`).
+
+| Role | For | Dark | Light |
+|---|---|---|---|
+| `Wall` | behind everything (also `res/values*/colors.xml`) | `#1D080F` | `#FFF1DC` |
+| `Card` | what lies on the wall | `#38131F` | `#FFFCF7` |
+| `Key` | what you press on a card, thin dividers | `#53202E` | `#FFE3BD` |
+| `Well` | sunk in: answer box, empty dots | `#14050A` | `#F6E0C5` |
+| `Quiet` | an alarm that is off | `#290D17` | `#F9E8D0` |
+| `Ink` | text | `#FFF1DF` | `#3A0A16` |
+| `Soft` | quiet text | `#D9BAB4` | `#74474A` |
+| `Action` | buttons, switched-on things | `#FFA227` | `#FFA227` |
+| `OnAction` | text on orange | `#2B0B04` | `#2B0B04` |
+| `Accent` | orange as text or a link | `#FFA227` | `#9C3B00` (bright orange can't be read on cream) |
+| `Good` | a check that passed | `#63D6A0` | `#0A6640` |
+| `Warn` | something to fix | `#FF9384` | `#B3141E` |
+
+- The app starts out like the phone; Settings has Like phone, Light and Dark.
+- **The ring screen and "Still up?" are always dark.** The ring screen is the icon come alive: maroon `#731324` with the full burst
+  (`#FFD14F` into `#FB8D22`) behind the roar.
+
+### App icon (Dec 23, 2026)
+
+The owner's picture: the roar in front of a fire-orange burst on maroon. Source: `docs/brand/app-icon/source-roar-2026-12-23.png`.
+`python3 docs/brand/make_icon.py` cuts it into every file (launcher layers, one-colour themed icon, Play Store icon, preview). Never edit
+those by hand: replace the source and run it again. `app-icon-deadpan-alt/` is an unused earlier idea.

@@ -5,12 +5,10 @@
     <string name="allow">Allow</string>
     <string name="open">Open</string>
     <string name="open_setting">Open setting</string>
-    <string name="turn_it_off">Turn it off</string>
     <string name="skip">Skip</string>
     <string name="later">Later</string>
     <string name="undo">Undo</string>
     <string name="save">Save</string>
-    <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
     <string name="back">Back</string>
     <string name="settings">Settings</string>
@@ -26,13 +24,12 @@
     <string name="days_every_day">Every day</string>
     <string name="days_weekdays">Weekdays</string>
     <string name="days_weekends">Weekends</string>
-    <string name="banner_killed">Your phone force-closed Sunrex and erased your alarms. Lock Sunrex in recent apps and allow it in the background.</string>
-    <string name="banner_setup">Set up Sunrex for your %1$s so the alarm can\'t be killed. Takes a minute.</string>
+    <string name="banner_killed">Your phone force-closed Sunrex and erased your alarms. They are set again. Stop it happening twice.</string>
+    <string name="banner_setup">Your %1$s closes apps to save battery. Show it that I\'m not one of them. Takes a minute.</string>
     <string name="banner_notifications">Sunrex needs notifications to ring and show the mission.</string>
     <string name="banner_dnd">Do Not Disturb is muting all alarms. Sunrex will ring without sound. Allow alarms in Do Not Disturb.</string>
     <string name="banner_restricted">Your phone put Sunrex in \"Restricted\" battery mode. Alarms may not ring. Set battery to \"Unrestricted\".</string>
     <string name="banner_screen_blocked">Your phone hid the alarm screen: the alarm rang, but you couldn\'t see the mission. Fix it in 2 taps.</string>
-    <string name="guide_blocked_here">Your phone blocked the alarm screen last time. Do this step first.</string>
     <string name="banner_overlay">Allow \"Display over other apps\" so the mission shows even when your phone blocks alarm screens.</string>
     <string name="banner_battery">Battery optimization is still on for Sunrex. Set it to \"Unrestricted\".</string>
     <string name="banner_exact">Exact alarms are off: Sunrex can\'t ring on the minute.</string>
@@ -47,7 +44,6 @@
     <string name="setup_after_save">Alarm set. A few quick taps so this phone can\'t silence me.</string>
     <string name="optional_here">Optional on this phone: extra safety only.</string>
     <string name="banner_fsi">Let Sunrex show the alarm over your lock screen.</string>
-    <string name="test_alarm_at">Test alarm at %1$s. Lock your phone now: Sunrex checks that the alarm screen shows up.</string>
     <string name="empty_list">No alarms. Bold of you.</string>
     <string name="skipping_snack">Skipping %1$s. Enjoy the lie-in.</string>
     <string name="skipping_day">Skipping %1$s</string>
@@ -121,10 +117,9 @@
     <string name="setup_fsi_body">So the alarm fills your screen instead of hiding in a notification.</string>
     <string name="setup_overlay_title">Barge onto the screen</string>
     <string name="setup_overlay_body">Some phones block alarm screens. "Display over other apps" lets Sunrex show the mission anyway.</string>
-    <string name="check_overlay">Display over other apps</string>
+    <string name="check_overlay">Android: display over other apps</string>
     <string name="check_overlay_why">Lets the alarm screen appear even when your phone blocks full-screen alarms.</string>
     <string name="guide_vivo_lockscreen">In Sunrex\'s permissions (Single permission settings), allow \"Display on lock screen\" and \"Background pop-ups\".</string>
-    <string name="guide_overlay">Allow "Display over other apps" for Sunrex.</string>
     <string name="setup_exact_title">Ring on the exact minute</string>
     <string name="setup_exact_body">Android lets alarms drift unless you allow exact alarms.</string>
     <string name="setup_battery_title">Don\'t let the battery saver win</string>
@@ -136,11 +131,7 @@
     <!-- Brand guide -->
     <string name="brand_phone">phone</string>
     <string name="app_info">App info</string>
-    <string name="guide_title">Make Sunrex unkillable on your %1$s</string>
-    <string name="guide_body">Your phone\'s battery saver freezes or force-closes apps, and a force-close erases alarms. Do these once. Menu names can differ a little.</string>
-    <string name="guide_step">Step %1$d: %2$s</string>
-    <string name="guide_test_step">Test it: tap \"Test alarm in 1 minute\", swipe Sunrex away, lock the phone. If it rings, you\'re set.</string>
-    <string name="guide_done_rang">Done, it rang</string>
+    <string name="guide_body">Android won\'t let me look at these, so I take your word for it. Do each one once, then tick it. Menu names can differ a little.</string>
     <string name="guide_lock_recents">Open recent apps, press and hold Sunrex (or pull its card down) and tap Lock. Then \"clear all\" can\'t kill it.</string>
     <string name="guide_vivo_power">Settings → Battery → Background power consumption management → Sunrex → \"Don\'t restrict\" (or \"Allow\").</string>
     <string name="guide_vivo_autostart">App info → Autostart: on (if your phone shows it).</string>
@@ -158,39 +149,28 @@
     <string name="guide_other_battery">App info → Battery → Unrestricted (or \"Don\'t optimize\").</string>
 
     <!-- Settings -->
-    <string name="battery_title">Android battery optimization</string>
-    <string name="battery_on">Android still says ON for Sunrex. This is Android\'s own list, separate from any battery switch your phone maker adds, so turn off both.</string>
-    <string name="battery_off">OFF for Sunrex. Good. Nothing gets between you and your wake-up call.</string>
     <string name="full_list">Full list</string>
-    <string name="battery_list_hint">In the full list, pick \"All apps\", find Sunrex and choose \"Don\'t optimize\".</string>
-    <string name="check_state">%1$s: %2$s</string>
-    <string name="allowed">allowed</string>
-    <string name="not_allowed">not allowed</string>
+    <string name="allowed">Allowed</string>
+    <string name="not_allowed">Off</string>
     <string name="check_notifications">Notifications</string>
     <string name="check_notifications_why">Needed to ring and show the mission.</string>
-    <string name="check_maker_lock">Display on lock screen</string>
-    <string name="check_maker_popups">Background pop-ups</string>
-    <string name="check_maker_lock_why">Your phone\'s own switch: without it the alarm rings but its screen stays hidden.</string>
-    <string name="check_fsi">Show over lock screen</string>
-    <string name="check_fsi_why">Needed so the alarm appears even when your phone is locked.</string>
+    <string name="check_maker_lock">%1$s: display on lock screen</string>
+    <string name="check_maker_popups">%1$s: background pop-ups</string>
+    <string name="check_fsi">Android: full-screen alarms</string>
     <string name="check_exact">Exact alarms</string>
     <string name="check_exact_why">Needed so the alarm rings on the exact minute.</string>
     <string name="check_dnd">Do Not Disturb lets alarms through</string>
     <string name="check_dnd_why">Total silence mutes every alarm, Sunrex too. Allow alarms in Do Not Disturb.</string>
-    <string name="checks_title">What lets me ring</string>
     <string name="help_title">Something wrong?</string>
-    <string name="state_on">on</string>
-    <string name="state_off">off</string>
     <string name="log_show">Show the log</string>
     <string name="log_hide">Hide the log</string>
-    <string name="log_title">Event log</string>
     <string name="log_body">Alarm misbehaving? Copy this and send it to the developer. Sunrex wants answers too.</string>
     <string name="loading">Loading…</string>
     <string name="copy_log">Copy log</string>
-    <string name="privacy_title">Privacy policy</string>
+    <string name="privacy_title">Privacy</string>
     <string name="privacy_body">Sunrex collects nothing and has no internet access. Your log stays on this phone. So do your alarms, unless Android backs them up to your own Google account.</string>
     <string name="privacy_open">Read the privacy policy</string>
-    <string name="why_title">Why Sunrex asks for each permission</string>
+    <string name="why_title">Why I ask for each permission</string>
     <string-array name="why_permissions">
         <item>Alarms and reminders: ring at the exact minute you set.</item>
         <item>Notifications: show the ringing alarm and its mission.</item>
@@ -292,9 +272,7 @@
     <string name="snooze_value">%1$d×, %2$d min</string>
     <string name="home_snoozed">Snoozed until %1$s.</string>
     <string name="home_snoozed_hint">Enjoy it. I\'m counting.</string>
-    <string name="guide_is_done">Done</string>
-    <string name="guide_not_done">Not done yet</string>
-    <string name="checks_ok">Everything is allowed</string>
+    <string name="checks_ok">Nothing is in my way</string>
     <plurals name="checks_off">
         <item quantity="one">%1$d thing is off</item>
         <item quantity="other">%1$d things are off</item>
@@ -343,8 +321,6 @@
     <string name="home_all_off">Every alarm is off. Living dangerously, I see.</string>
     <string name="home_all_off_hint">Flip a switch below and I\'ll be there.</string>
     <string name="home_empty_hint">Add one and I\'ll do the yelling.</string>
-    <string name="home_fix">I can\'t ring yet.</string>
-    <string name="home_fix_hint">Fix the list below and I\'m unstoppable.</string>
     <string name="home_killed">Someone force-closed me.</string>
     <string name="home_killed_hint">Rude. Check the list below so it doesn\'t happen again.</string>
     <plurals name="home_won">
@@ -352,8 +328,6 @@
         <item quantity="other">Up at %1$s. %2$d mornings in a row.</item>
     </plurals>
     <string name="home_won_hint">Look at you, a functioning adult.</string>
-    <string name="settings_all_set">All set. I\'ll ring, and I\'ll be loud about it.</string>
-    <string name="settings_needs_fixing">Some things below can stop me ringing. Fix them and I\'m unstoppable.</string>
     <string name="more_options_for">More options for %1$s</string>
     <string-array name="dino_lines">
         <item>Stop poking me. Save it for the alarm.</item>
@@ -363,4 +337,87 @@
         <item>I believe in you. Mostly.</item>
         <item>Rawr. That\'s dinosaur for "set an alarm".</item>
     </string-array>
+
+    <!-- Can I ring? -->
+    <string name="checks_page">Can I ring?</string>
+    <string name="checks_good">Yes. Nothing is in my way.</string>
+    <plurals name="checks_bad">
+        <item quantity="one">%1$d thing can stop me.</item>
+        <item quantity="other">%1$d things can stop me.</item>
+    </plurals>
+    <string name="see_all">See all %1$d</string>
+    <string name="group_time">Ringing on time</string>
+    <string name="group_noise">Being heard</string>
+    <string name="group_screen">Showing up on your lock screen</string>
+    <string name="group_screen_why">Android has its own switches for this and some phone makers add more. If one is off, I ring but the screen can stay dark.</string>
+    <string name="group_you">Only you can check these on your %1$s</string>
+    <string name="guide_you_said">Done, you said</string>
+    <string name="state_optional">Optional</string>
+    <string name="state_last_time">Last time</string>
+    <string name="check_battery">Battery saver leaves me alone</string>
+    <string name="check_background">Allowed in the background</string>
+    <string name="check_last_ring">Your phone hid the alarm screen</string>
+    <string name="check_last_ring_why">I rang, but you couldn\'t see me. Turn on everything in this list, then test me. This goes away once my screen shows up.</string>
+    <string name="check_killed">Your phone force-closed me</string>
+    <string name="check_killed_why">That erases alarms. I\'ve set them again. Don\'t use Force stop on me, and do any steps listed below.</string>
+    <string name="got_it">Got it</string>
+
+    <!-- Test alarm -->
+    <string name="test_title">Test alarm</string>
+    <string name="test_none">Never tested. Trust me? Don\'t.</string>
+    <string name="test_worked">Worked, %1$s</string>
+    <string name="test_went_wrong">Had a problem, %1$s</string>
+    <string name="test_never_title">Don\'t trust me. Test me.</string>
+    <string name="test_passed_title">Told you I\'d ring.</string>
+    <string name="test_failed_title">That didn\'t go well.</string>
+    <string name="test_quick">Ring in 10 seconds</string>
+    <string name="test_quick_about">The quick one: hear the sound and try a mission.</string>
+    <string name="test_real">Ring in 1 minute, phone locked</string>
+    <string name="test_real_about">The real one: lock your phone, put it down and wait. This is what a morning is like.</string>
+    <string name="test_wait_quick">Brace yourself.</string>
+    <string name="test_wait_lock">Lock your phone now and put it down.</string>
+    <string name="test_cancel">Never mind</string>
+    <string name="test_on_time">Rang on time</string>
+    <string name="test_late">Rang %1$s late</string>
+    <string name="test_no_ring">Didn\'t ring at all</string>
+    <string name="test_screen_ok">The alarm screen showed up</string>
+    <string name="test_screen_hidden">Your phone hid the alarm screen</string>
+    <string name="test_heard">Could you hear me?</string>
+    <string name="test_heard_yes">Loud and clear</string>
+    <string name="test_heard_no">Not really</string>
+    <string name="test_heard_ok">You heard it</string>
+    <string name="test_heard_bad">Too quiet for you</string>
+    <string name="test_why">Find out why</string>
+    <string name="test_before">Before that</string>
+
+    <!-- Something wrong? -->
+    <string name="help_short">No ring, dark screen, late, too quiet</string>
+    <string name="help_what">What did I do now?</string>
+    <plurals name="help_found">
+        <item quantity="one">Found %1$d possible cause</item>
+        <item quantity="other">Found %1$d possible causes</item>
+    </plurals>
+    <string name="help_silent">It didn\'t ring at all</string>
+    <string name="help_silent_advice">A phone that is switched off can\'t ring. If you use Force stop on Sunrex, alarms are gone until you open the app again.</string>
+    <string name="help_dark">It rang, but the screen stayed dark</string>
+    <string name="help_dark_advice">Tap the ringing notification and the mission opens. Then run the 1 minute test with the phone locked: it tells you if the screen shows up.</string>
+    <string name="help_late">It rang late</string>
+    <string name="help_late_advice">Late alarms are nearly always a battery saver holding apps back. Extra power-saving modes do it too, so switch those off at night.</string>
+    <string name="help_quiet">No sound, or too quiet</string>
+    <string name="help_quiet_advice">Try the Siren under Sound, switch off \"Start quietly\", and check that the sound isn\'t playing in headphones or on a speaker somewhere else.</string>
+    <string name="help_tell">None of these</string>
+    <string name="help_tell_short">Send my log to the developer</string>
+
+    <!-- Look, new alarms, about -->
+    <string name="look_title">Look</string>
+    <string name="look_phone">Auto</string>
+    <string name="look_light">Light</string>
+    <string name="look_dark">Dark</string>
+    <string name="defaults_title">New alarms start with</string>
+    <string name="defaults_short">New alarms</string>
+    <string name="defaults_about">Every new alarm starts like this. The ones you already have stay as they are.</string>
+    <string name="defaults_phone_sound">Phone sound</string>
+    <string name="about_title">About and privacy</string>
+    <string name="about_line">I\'m tiny, loud and good with secrets.</string>
+    <string name="about_version">Sunrex %1$s, by Spry</string>
 </resources>

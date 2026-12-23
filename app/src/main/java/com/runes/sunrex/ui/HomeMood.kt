@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,12 +55,13 @@ import kotlinx.coroutines.delay
 internal sealed interface HomeMood {
     data object Empty : HomeMood
     data object Killed : HomeMood
-    data object Fix : HomeMood
     data object AllOff : HomeMood
     data class Won(val at: Long, val streak: Int, val next: Long?) : HomeMood
     data class Snoozed(val at: Long) : HomeMood
     data class Away(val until: Long, val next: Long) : HomeMood
-    data class Next(val at: Long, val night: Boolean) : HomeMood
+
+    /** [worried]: it is set, but something on this phone may still get in its way. */
+    data class Next(val at: Long, val night: Boolean, val worried: Boolean) : HomeMood
 }
 
 internal fun homeMood(alarms: List<Alarm>, warnings: List<PermissionState.Item>, wins: Wins.State, now: Long, snoozedTo: Long = 0): HomeMood {
@@ -76,8 +74,6 @@ internal fun homeMood(alarms: List<Alarm>, warnings: List<PermissionState.Item>,
 
         snoozedTo > now -> HomeMood.Snoozed(snoozedTo)
 
-        warnings.isNotEmpty() -> HomeMood.Fix
-
         wins.lastAt in (now - WON_FOR_MS)..now -> HomeMood.Won(wins.lastAt, wins.streak.coerceAtLeast(1), next)
 
         next == null -> HomeMood.AllOff
@@ -85,7 +81,7 @@ internal fun homeMood(alarms: List<Alarm>, warnings: List<PermissionState.Item>,
         // Only while nothing rings before it ends: a one-time alarm tomorrow is what matters then.
         Holiday.current(alarms, now).let { it in 1..next } -> HomeMood.Away(Holiday.current(alarms, now), next)
 
-        else -> HomeMood.Next(next, hour >= NIGHT_FROM || hour < NIGHT_UNTIL)
+        else -> HomeMood.Next(next, hour >= NIGHT_FROM || hour < NIGHT_UNTIL, warnings.isNotEmpty())
     }
 }
 
@@ -123,8 +119,6 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onMornin
 
         HomeMood.Killed -> Triple(Mood.PANIC, stringResource(R.string.home_killed), stringResource(R.string.home_killed_hint))
 
-        HomeMood.Fix -> Triple(Mood.SWEAT, stringResource(R.string.home_fix), stringResource(R.string.home_fix_hint))
-
         HomeMood.AllOff -> Triple(Mood.SLEEPING, stringResource(R.string.home_all_off), stringResource(R.string.home_all_off_hint))
 
         is HomeMood.Won -> Triple(
@@ -142,7 +136,11 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onMornin
         )
 
         is HomeMood.Next -> Triple(
-            if (state.night) Mood.YAWN else Mood.GRIN,
+            when {
+                state.worried -> Mood.SWEAT
+                state.night -> Mood.YAWN
+                else -> Mood.GRIN
+            },
             stringResource(if (state.night) R.string.home_next_night else R.string.home_next, localizedDuration(context, state.at - now)),
             stringResource(R.string.home_next_when, dayLabel(state.at, now), time(state.at))
         )
@@ -152,7 +150,7 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onMornin
         Column(Modifier.weight(1f).padding(bottom = 20.dp)) {
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 val type = MaterialTheme.typography.headlineMedium
-                Text(title, style = type.copy(fontSize = type.fontSize.capped(), lineHeight = type.lineHeight.capped()), color = Cream)
+                Text(title, style = type.copy(fontSize = type.fontSize.capped(), lineHeight = type.lineHeight.capped()), color = Ink)
                 AnimatedContent(showing, label = "line") { s ->
                     Text(
                         if (s >= 0) lines[s] else hint,
@@ -160,7 +158,7 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onMornin
                         // here would make TalkBack read the whole card again each time.
                         Modifier.padding(top = 6.dp).then(if (s >= 0) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = if (s >= 0) Gold else Soft
+                        color = if (s >= 0) Accent else Soft
                     )
                 }
             }

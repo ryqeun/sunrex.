@@ -3,34 +3,31 @@ package com.runes.sunrex.ui
 import android.content.Context
 import android.os.Build
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.runes.sunrex.R
+import com.runes.sunrex.alarm.EventLog
 import com.runes.sunrex.alarm.PermissionState
 
 /** One battery-saver step: what to do, and an optional shortcut that opens the right screen. */
@@ -38,7 +35,7 @@ private data class Step(
     @StringRes val text: Int,
     @StringRes val action: Int? = null,
     val open: ((Context) -> Unit)? = null,
-    /** Lets the ring screen show over the lock screen: pointed out after a blocked screen check (S1). */
+    /** Lets the ring screen show over the lock screen. */
     val screen: Boolean = false
 )
 
@@ -46,7 +43,6 @@ private val lockInRecents = Step(R.string.guide_lock_recents)
 private fun appInfo(@StringRes text: Int) = Step(text, R.string.app_info, Permissions::openAppInfo)
 private fun opener(@StringRes text: Int) = Step(text, R.string.open, Permissions::openAutostartSetting)
 private fun lockScreen(@StringRes text: Int) = Step(text, R.string.open, Permissions::openAppPermissions, screen = true)
-private val overlay = Step(R.string.guide_overlay, R.string.open, Permissions::openOverlaySetting, screen = true)
 
 /** Steps per brand (brand name is null for "your phone"). Menu names drift, so each step says what to look for. */
 private fun stepsFor(brand: String): Pair<String?, List<Step>> = when (brand) {
@@ -54,7 +50,6 @@ private fun stepsFor(brand: String): Pair<String?, List<Step>> = when (brand) {
         opener(R.string.guide_vivo_power),
         appInfo(R.string.guide_vivo_autostart),
         lockScreen(R.string.guide_vivo_lockscreen),
-        overlay,
         lockInRecents
     )
 
@@ -62,7 +57,6 @@ private fun stepsFor(brand: String): Pair<String?, List<Step>> = when (brand) {
         opener(R.string.guide_xiaomi_autostart),
         appInfo(R.string.guide_xiaomi_saver),
         lockScreen(R.string.guide_xiaomi_popups),
-        overlay,
         lockInRecents
     )
 
@@ -71,7 +65,7 @@ private fun stepsFor(brand: String): Pair<String?, List<Step>> = when (brand) {
             listOf(appInfo(R.string.guide_samsung_battery), Step(R.string.guide_samsung_sleeping, R.string.open, Permissions::openAutostartSetting))
 
     "oppo", "realme", "oneplus" -> (if (brand == "oneplus") "OnePlus" else brand.replaceFirstChar { it.uppercase() }) to
-        listOf(appInfo(R.string.guide_oppo_battery), opener(R.string.guide_oppo_autolaunch), lockScreen(R.string.guide_oppo_lockscreen), overlay, lockInRecents)
+        listOf(appInfo(R.string.guide_oppo_battery), opener(R.string.guide_oppo_autolaunch), lockScreen(R.string.guide_oppo_lockscreen), lockInRecents)
 
     "tecno", "infinix", "itel" -> brand.replaceFirstChar { it.uppercase() } to
         listOf(opener(R.string.guide_tecno_autostart), appInfo(R.string.guide_tecno_battery), lockInRecents)
@@ -82,58 +76,70 @@ private fun stepsFor(brand: String): Pair<String?, List<Step>> = when (brand) {
 }
 
 @Composable
-private fun stepSaid(n: Int, text: String) = stringResource(R.string.guide_step, n, text)
-
-@Composable
 fun brandName(): String = stepsFor(Build.MANUFACTURER.lowercase()).first ?: stringResource(R.string.brand_phone)
 
-@Composable
-fun SetupGuide(doneLabel: String = stringResource(R.string.guide_done_rang), onDone: () -> Unit) {
-    val context = LocalContext.current
-    val steps = stepsFor(Build.MANUFACTURER.lowercase()).second
-    val blocked = PermissionState.read(context).let {
-        it[PermissionState.Item.SCREEN] == PermissionState.Status.MISSING ||
-            it[PermissionState.Item.MAKER_LOCK] == PermissionState.Status.MISSING ||
-            it[PermissionState.Item.MAKER_POPUPS] == PermissionState.Status.MISSING
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Text(stringResource(R.string.guide_body), style = MaterialTheme.typography.bodyMedium, color = Soft)
-        // One step at a time, its shortcut right under it: no remembering step 3 while you're in Android's settings.
-        steps.forEachIndexed { i, step ->
-            StepCard(i + 1, stringResource(step.text)) {
-                if (blocked && step.screen) {
-                    Text(stringResource(R.string.guide_blocked_here), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                }
-                if (step.open != null) {
-                    OutlinedButton(onClick = {
-                        step.open.invoke(context)
-                    }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(step.action ?: R.string.open)) }
-                }
-            }
+/**
+ * The steps this phone needs by hand. What Sunrex can read itself (on Vivo the lock-screen switches) has a
+ * check of its own and is never asked for twice.
+ */
+private fun stepsByHand(s: PermissionState.Snapshot): List<Step> {
+    val readable = s[PermissionState.Item.MAKER_LOCK].let { it == PermissionState.Status.ALLOWED || it == PermissionState.Status.MISSING }
+    return stepsFor(Build.MANUFACTURER.lowercase()).second.filter { !(it.screen && readable) }
+}
+
+/** Which steps the user says are done. A step is known by its place in the brand's list: add new ones at the end. */
+private object Ticks {
+    private fun prefs(c: Context) = c.getSharedPreferences("guide", Context.MODE_PRIVATE)
+    private fun key(step: Step) = "step_${stepsFor(Build.MANUFACTURER.lowercase()).second.indexOf(step)}"
+
+    fun isOn(c: Context, step: Step) =
+        if (step === lockInRecents) PermissionState.recentsLocked(c) else PermissionState.brandGuideDone(c) || prefs(c).getBoolean(key(step), false)
+
+    fun set(c: Context, step: Step, on: Boolean, all: List<Step>) {
+        if (step === lockInRecents) {
+            PermissionState.confirmRecentsLock(c, if (on) System.currentTimeMillis() else 0)
+        } else {
+            val mine = all.filter { it !== lockInRecents }
+            val now = mine.filter { if (it == step) on else isOn(c, it) }
+            prefs(c).edit().apply { mine.forEach { putBoolean(key(it), it in now) } }.apply()
+            PermissionState.markBrandGuideDone(c, now.size == mine.size)
         }
-        // The last step is the proof, and "done" is the user's word after a real ring: nothing here ticks itself.
-        StepCard(steps.size + 1, stringResource(R.string.guide_test_step)) {
-            Button(onClick = onDone, Modifier.heightIn(min = 48.dp)) { Text(doneLabel) }
-        }
+        EventLog.add(c, "guide: user ${if (on) "ticked" else "unticked"} ${key(step)}")
     }
 }
 
-/** A numbered step: the number in a gold disc, the instruction, then whatever acts on it. */
+/** What Android won't let Sunrex look at: each step with its shortcut, and a tick that is the user's own word. */
 @Composable
-private fun StepCard(n: Int, text: String, actions: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier.sizeIn(minWidth = 28.dp, minHeight = 28.dp).background(Gold, CircleShape).clearAndSetSemantics {
-            },
-            contentAlignment = Alignment.Center
-        ) {
-            Text("$n", color = MaroonDeep, fontWeight = FontWeight.Black)
-        }
-        Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // TalkBack hears "Step 2: ..." since the disc itself is silent.
-            val said = stepSaid(n, text)
-            Text(text, Modifier.semantics { contentDescription = said })
-            actions()
+fun SetupGuide(onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val steps = stepsByHand(PermissionState.read(context))
+    var changes by remember { mutableIntStateOf(0) }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(stringResource(R.string.guide_body), style = MaterialTheme.typography.bodyMedium, color = Soft)
+        steps.forEachIndexed { i, step ->
+            if (i > 0) HorizontalDivider(color = Key)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val on = remember(changes) { Ticks.isOn(context, step) }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = on, role = Role.Checkbox) {
+                        Ticks.set(context, step, it, steps)
+                        changes++
+                        onChanged()
+                    },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = on, onCheckedChange = null)
+                    Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                        Text(stringResource(step.text))
+                        if (on) Text(stringResource(R.string.guide_you_said), style = MaterialTheme.typography.bodyMedium, color = Soft)
+                    }
+                }
+                if (step.open != null && !on) {
+                    OutlinedButton({ step.open.invoke(context) }, Modifier.padding(start = 36.dp).heightIn(min = 48.dp)) {
+                        Text(stringResource(step.action ?: R.string.open))
+                    }
+                }
+            }
         }
     }
 }

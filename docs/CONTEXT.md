@@ -31,7 +31,9 @@ Latest status and open requests: the "Current state" section of `docs/HANDOFF.md
   checks a few minutes later and rings again without an answer.
 - Survives reboot, time and zone changes, app updates, the app being killed mid-ring (solved sums included), a full disk
   and a broken database. Every case is a row in `RELIABILITY.md` with its test.
-- Settings: "What lets me ring" checklist, a setup guide per phone brand with shortcuts, a log to copy, Report a problem.
+- Home: the next ring first. At most one warning (the most urgent, with its fix) and a line to the rest; none before the first alarm.
+- Settings: "Can I ring?" (checks the app can read, and brand steps the user ticks off), Test alarm (10 seconds or 1 minute, with a
+  measured result), light/dark/like the phone, what new alarms start with, Going away, "Something wrong?" by symptom, About and privacy.
 - No internet permission, no ads, no analytics.
 
 ## Milestones
@@ -91,5 +93,5 @@ Launch gate: rings every morning on 4 different phones for a week. Google also w
 
 ## Brand
 
-`docs/BRAND.md` (mascot rules, STYLE LOCK prompt, image prompts) and `docs/brand/` (approved images). The exact maroon hex is
-still the placeholder `#6B1E2E`: the owner picks it.
+`docs/BRAND.md` (mascot rules, STYLE LOCK prompt, image prompts) and `docs/brand/` (approved images). Maroon is
+`#731324`, from the owner's app icon. Colour roles for light and dark: BRAND.md, "Colours".

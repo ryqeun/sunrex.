@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,6 +53,7 @@ import com.runes.sunrex.alarm.RingLog
 import com.runes.sunrex.alarm.RingService
 import com.runes.sunrex.alarm.RingState
 import com.runes.sunrex.alarm.ScreenCheck
+import com.runes.sunrex.alarm.TestLog
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
@@ -172,7 +172,7 @@ class RingActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Always light icons: the app is always dark, so a phone in light mode must not get dark icons on maroon.
+        // Always light icons: this screen is always dark, so a phone in light mode must not get dark icons on maroon.
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -191,7 +191,7 @@ class RingActivity : ComponentActivity() {
         if (RingState.ringing.value) {
             EventLog.add(this, "ring screen ${if (savedInstanceState != null) "restored from saved state" else "opened"} while ringing")
         }
-        setContent { SunrexTheme { RingScreen(fallback = intent.hasExtra(AlarmScheduler.EXTRA_ID)) } }
+        setContent { SunrexTheme(dark = true) { RingScreen(fallback = intent.hasExtra(AlarmScheduler.EXTRA_ID)) } }
     }
 
     @Composable
@@ -245,7 +245,11 @@ class RingActivity : ComponentActivity() {
     // Another alarm waiting: stay on screen, the mission resets for it.
     private fun onSolved() {
         // D6: your mornings, for the home screen
-        if (RingState.alarmId != AlarmScheduler.TEST_ID) Wins.record(this, tookMs = System.currentTimeMillis() - RingState.ringStartedAt)
+        if (RingState.alarmId == AlarmScheduler.TEST_ID) {
+            TestLog.passed(this, RingState.dueAt, RingState.ringStartedAt, ScreenCheck.shownInTime(RingState.serial.value))
+        } else {
+            Wins.record(this, tookMs = System.currentTimeMillis() - RingState.ringStartedAt)
+        }
         if (RingActions.solved(this)) return
         openAlarmList()
         finish()
@@ -271,7 +275,7 @@ class RingActivity : ComponentActivity() {
     private fun WakeCheck() {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             // D5: centred when it fits, scrolls at 200% font; the art steps aside on a small screen or big font.
-            BoxWithConstraints(Modifier.fillMaxSize().sunrays(0.5f, 320.dp).safeDrawingPadding()) {
+            BoxWithConstraints(Modifier.fillMaxSize().sunburst(0.5f, 260.dp, 260.dp, Glow, RayLight).safeDrawingPadding()) {
                 val roomForArt = maxHeight > WAKE_ART_MIN_HEIGHT && LocalDensity.current.fontScale <= WAKE_ART_MAX_FONT_SCALE
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(32.dp),

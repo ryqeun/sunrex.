@@ -65,10 +65,10 @@ internal fun Shakes(solved: Int, needed: Int, tight: Boolean, onStep: () -> Unit
         onDispose { sm?.unregisterListener(listener) }
     }
     Spacer(Modifier.height(if (tight) 12.dp else 28.dp))
-    BigTime("${(needed - solved).coerceAtLeast(0)}", if (tight) 88.sp else 128.sp, Gold, Modifier.pop(solved))
+    BigTime("${(needed - solved).coerceAtLeast(0)}", if (tight) 88.sp else 128.sp, Accent, Modifier.pop(solved))
     Text(stringResource(if (works) R.string.mission_shakes_left else R.string.mission_no_sensor), style = MaterialTheme.typography.titleMedium)
-    Box(Modifier.padding(vertical = if (tight) 16.dp else 32.dp).fillMaxWidth().height(20.dp).clip(MaterialTheme.shapes.small).background(MaroonDeep)) {
-        Box(Modifier.fillMaxWidth(solved / needed.toFloat()).fillMaxHeight().background(Gold))
+    Box(Modifier.padding(vertical = if (tight) 16.dp else 32.dp).fillMaxWidth().height(20.dp).clip(MaterialTheme.shapes.small).background(Key)) {
+        Box(Modifier.fillMaxWidth(solved / needed.toFloat()).fillMaxHeight().background(Action))
     }
 }
 
@@ -94,7 +94,7 @@ internal fun Memory(level: Int, tight: Boolean, going: Going, onGoing: (Going) -
         ),
         Modifier.padding(top = 4.dp, bottom = if (tight) 10.dp else 20.dp).semantics { liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.bodyMedium,
-        color = if (going == Going.WRONG && showing) Gold else Soft
+        color = if (going == Going.WRONG && showing) Accent else Soft
     )
     Column(Modifier.shakeNo(misses).widthIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         repeat(MemoryMission.SIDE) { y ->
@@ -121,7 +121,7 @@ internal fun Memory(level: Int, tight: Boolean, going: Going, onGoing: (Going) -
                         },
                         modifier = Modifier.size(if (tight) 84.dp else 100.dp).pop(on).semantics { contentDescription = said },
                         shape = MaterialTheme.shapes.medium,
-                        color = if (on) Gold else MaroonLight,
+                        color = if (on) Action else Key,
                         content = {}
                     )
                 }

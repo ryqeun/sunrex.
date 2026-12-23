@@ -89,7 +89,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String?, chosen: MissionPick
         if (solved >= needed) if (snoozing) onSnooze() else onSolved()
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize(), color = Wine, contentColor = Ink) {
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
             val bigFont = LocalDensity.current.fontScale > BIG_FONT
             val tight = maxHeight < TIGHT_BELOW
@@ -100,7 +100,15 @@ fun Mission(label: String, snooze: Snooze, ringKey: String?, chosen: MissionPick
                 verticalArrangement = Arrangement.Bottom // Sunrex stands on the panel, whatever its height
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(top = STATUS_BAR).sunrays(0.76f, art * 0.6f).padding(start = 24.dp, end = 28.dp),
+                    Modifier.fillMaxWidth().padding(top = STATUS_BAR).then(
+                        if (art >
+                            0.dp
+                        ) {
+                            Modifier.sunburst(0.76f, art * 0.6f, art * 1.15f, 1f)
+                        } else {
+                            Modifier
+                        }
+                    ).padding(start = 24.dp, end = 28.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
                     Column(Modifier.weight(1f).align(Alignment.CenterVertically).padding(vertical = if (tight) 4.dp else 12.dp)) {
@@ -115,7 +123,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String?, chosen: MissionPick
                         BigTime(
                             clockText(now.hour, now.minute, android.text.format.DateFormat.is24HourFormat(context)),
                             if (tight) 34.sp else 46.sp,
-                            Cream
+                            Ink
                         )
                         Text(
                             label.ifBlank { stringResource(R.string.mission_default_label) },
@@ -137,7 +145,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String?, chosen: MissionPick
                         )
                     }
                 }
-                Surface(Modifier.fillMaxWidth(), shape = PanelShape, color = Maroon) {
+                Surface(Modifier.fillMaxWidth(), shape = PanelShape, color = Wall) {
                     Column(
                         Modifier.fillMaxWidth().safeBottom().padding(horizontal = if (tight) 12.dp else 20.dp).padding(top = if (tight) 10.dp else 20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -207,7 +215,7 @@ private fun Pips(solved: Int, needed: Int) {
     Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         repeat(needed) { i ->
             val done = i < solved
-            Box(Modifier.pop(done).size(14.dp).background(if (done) Gold else MaroonDeep, CircleShape))
+            Box(Modifier.pop(done).size(14.dp).background(if (done) Action else Key, CircleShape))
         }
     }
 }

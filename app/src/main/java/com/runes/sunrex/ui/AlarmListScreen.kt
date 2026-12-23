@@ -27,9 +27,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,7 +43,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -55,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,9 +60,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -81,6 +81,7 @@ import com.runes.sunrex.alarm.PermissionState
 import com.runes.sunrex.alarm.clockText
 import com.runes.sunrex.alarm.durationText
 import com.runes.sunrex.data.Alarm
+import com.runes.sunrex.data.NewAlarm
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
@@ -113,7 +114,7 @@ fun AlarmListScreen(
     vm: AlarmViewModel,
     asked: Alarm? = null,
     onAskedShown: () -> Unit = {},
-    onOpenSettings: () -> Unit,
+    onOpenSettings: (Page) -> Unit,
     onAskSetup: () -> Unit = {},
     onMornings: () -> Unit = {}
 ) {
@@ -141,7 +142,7 @@ fun AlarmListScreen(
         perms = PermissionState.read(context)
         if (perms[PermissionState.Item.NOTIFICATIONS] == PermissionState.Status.MISSING) Permissions.openNotificationSetting(context)
     }
-    // LITE: right after the first alarm is saved (or tested), ask just in time: notifications by Android's own one-tap
+    // LITE: right after the first alarm is saved, ask just in time: notifications by Android's own one-tap
     // dialog, then the setup flow for whatever else this phone needs (nothing on most phones).
     val saveNotifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         perms = PermissionState.read(context)
@@ -158,15 +159,18 @@ fun AlarmListScreen(
     Box(Modifier.fillMaxSize()) {
         // Under the editor: hidden from TalkBack, so it reads only the editor on top.
         Box(if (editing != null) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
-            val problems = byUrgency(banners(perms))
+            // Nothing to warn a newcomer about before there is an alarm, unless the phone just erased them all.
+            val problems = byUrgency(banners(perms)).let { if (alarms.isEmpty()) it.filter { i -> i == PermissionState.Item.NOT_KILLED } else it }
+            var horizon by remember { mutableFloatStateOf(0f) } // the edge Sunrex stands on; the glow follows it up as the list scrolls
+            val fresh = { editing = NewAlarm.of(context) }
             Scaffold(
-                Modifier.background(Night).sunrays(0.78f, HERO_SUN),
+                Modifier.background(Wall).sunburst(0.78f, HERO_SUN, 190.dp, Glow, RayLight) { horizon },
                 containerColor = Color.Transparent,
                 topBar = {
                     TopAppBar(
                         title = { Text(stringResource(R.string.app_name)) },
                         actions = {
-                            IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
+                            IconButton(onClick = { onOpenSettings(Page.SETTINGS) }) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
                     )
@@ -174,60 +178,50 @@ fun AlarmListScreen(
                 floatingActionButton = {
                     if (alarms.isNotEmpty()) {
                         FloatingActionButton( // with no alarm yet, the big button below is the one to press
-                            onClick = { editing = Alarm(hour = 7, minute = 0) },
+                            onClick = fresh,
                             shape = CircleShape,
-                            containerColor = Gold,
-                            contentColor = MaroonDeep,
-                            modifier = Modifier.size(if (problems.isNotEmpty() || LocalConfiguration.current.screenWidthDp < 360) 64.dp else 72.dp)
+                            containerColor = Action,
+                            contentColor = OnAction,
+                            modifier = Modifier.size(if (LocalConfiguration.current.screenWidthDp < 360) 64.dp else 72.dp)
                         ) { Icon(Icons.Filled.Add, stringResource(R.string.add_alarm), Modifier.size(36.dp)) }
                     }
                 },
                 snackbarHost = { SnackbarHost(snackbar) }
             ) { padding ->
                 LazyColumn(
-                    // With warnings up, the list fades out above the +: it used to sit on top of their "Allow".
-                    Modifier.fillMaxSize().padding(padding).then(if (problems.isNotEmpty() && alarms.isNotEmpty()) Modifier.fadeAbove(FAB_ZONE) else Modifier),
+                    // On a short screen the + would sit on the warning's button: the list then fades out above it.
+                    Modifier.fillMaxSize().padding(padding)
+                        .then(
+                            if (problems.isNotEmpty() && alarms.isNotEmpty() &&
+                                LocalConfiguration.current.screenHeightDp < 640
+                            ) {
+                                Modifier.fadeAbove(FAB_ZONE)
+                            } else {
+                                Modifier
+                            }
+                        ),
                     contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 104.dp), // the last row scrolls clear of the +
                     verticalArrangement = Arrangement.spacedBy(0.dp) // each card brings its own gap: Sunrex stands on the first one
                 ) {
-                    item(key = "hero") { HomeHero(alarms, problems, onMornings) }
+                    item(key = "hero") {
+                        Box(Modifier.onGloballyPositioned { horizon = it.positionInRoot().y + it.size.height }) { HomeHero(alarms, problems, onMornings) }
+                    }
                     if (alarms.isEmpty()) {
                         // A newcomer's first job is an alarm, so it gets the big labelled button; the + stays as the
                         // shortcut once there is one.
                         item(key = "first") {
-                            Surface(Modifier.fillMaxWidth().padding(bottom = 12.dp), shape = MaterialTheme.shapes.medium, color = Maroon) {
-                                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Button(onClick = { editing = Alarm(hour = 7, minute = 0) }, Modifier.fillMaxWidth().heightIn(min = 60.dp)) {
-                                        val add = stringResource(R.string.add_alarm)
-                                        Text(add, Modifier.semantics { contentDescription = add }, style = MaterialTheme.typography.titleMedium)
-                                    }
-                                }
+                            Button(onClick = fresh, Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 64.dp)) {
+                                val add = stringResource(R.string.add_alarm)
+                                Text(add, Modifier.semantics { contentDescription = add }, style = MaterialTheme.typography.titleLarge)
                             }
                         }
                     }
                     if (problems.isNotEmpty()) {
-                        // Every problem stays on screen, most urgent first, but as rows of one card instead of a stack
-                        // of bordered cards: a phone with five steps left looks like a to-do list, not an alarm panel.
+                        // One warning, never a wall of them: the most urgent with its own fix, the rest one tap away.
                         item(key = "problems") {
-                            ProblemCard(problems, Modifier.padding(bottom = 12.dp)) { item ->
-                                when (item) {
-                                    PermissionState.Item.NOTIFICATIONS ->
-                                        Permissions.fixNotifications(context) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-
-                                    PermissionState.Item.NOT_KILLED -> {
-                                        vm.dismissKilled()
-                                        onOpenSettings()
-                                    }
-
-                                    PermissionState.Item.SCREEN, PermissionState.Item.BRAND_GUIDE -> onOpenSettings()
-
-                                    PermissionState.Item.RECENTS_LOCK -> {
-                                        PermissionState.confirmRecentsLock(context)
-                                        com.runes.sunrex.alarm.EventLog.add(context, "user confirmed Sunrex is locked in recent apps")
-                                        perms = PermissionState.read(context)
-                                    }
-
-                                    else -> Permissions.openFor(context, item)
+                            ProblemCard(problems, Modifier.padding(bottom = 12.dp), { onOpenSettings(Page.CHECKS) }) { item ->
+                                fixProblem(context, item, { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }, { onOpenSettings(Page.CHECKS) }) {
+                                    perms = PermissionState.read(context)
                                 }
                             }
                         }
@@ -237,7 +231,16 @@ fun AlarmListScreen(
                             alarm,
                             Modifier.padding(bottom = 12.dp).animateItem(),
                             onClick = { editing = alarm },
-                            onToggle = { vm.setEnabled(alarm, it) },
+                            onToggle = { on ->
+                                vm.setEnabled(alarm, on)
+                                if (on) {
+                                    val inMs = AlarmScheduler.nextRing(alarm.copy(enabled = true, pauseUntil = 0)) - System.currentTimeMillis()
+                                    scope.launch {
+                                        snackbar.currentSnackbarData?.dismiss()
+                                        snackbar.showSnackbar(context.getString(R.string.rings_in, localizedDuration(context, inMs)))
+                                    }
+                                }
+                            },
                             onSkip = {
                                 val at = vm.skipNext(alarm)
                                 scope.launch {
@@ -258,16 +261,7 @@ fun AlarmListScreen(
                         }
                     }
                     item(key = "test") {
-                        // Proof on demand, quiet: it matters on the first day, not every day.
-                        TextButton(
-                            onClick = {
-                                val at = vm.scheduleTest()
-                                val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
-                                scope.launch { snackbar.showSnackbar(context.getString(R.string.test_alarm_at, time)) }
-                                askJustInTime()
-                            },
-                            Modifier.heightIn(min = 48.dp)
-                        ) { Text(stringResource(R.string.test_alarm_button)) }
+                        TestRow { onOpenSettings(Page.TEST) }
                     }
                 }
             }
@@ -308,26 +302,30 @@ fun AlarmListScreen(
     }
 }
 
-/**
- * Problems that can stop the alarm: one gold-edged card, one row per problem (one plain sentence and the button that goes
- * straight to the fix). The button sits beside the sentence while the sentence keeps room to read, else under it.
- */
 @Composable
-private fun ProblemCard(items: List<PermissionState.Item>, modifier: Modifier = Modifier, onFix: (PermissionState.Item) -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Maroon) {
-        Column(Modifier.padding(vertical = 4.dp)) {
-            items.forEachIndexed { i, item ->
-                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaroonLight)
-                val spec = bannerSpec(item)
-                val text = if (item == PermissionState.Item.BRAND_GUIDE) stringResource(spec.text, brandName()) else stringResource(spec.text)
-                Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
-                    Icon(Icons.Filled.Warning, contentDescription = null, tint = Gold, modifier = Modifier.padding(top = 2.dp).size(20.dp))
-                    SideOrBelow(Modifier.padding(start = 12.dp).weight(1f), text = {
-                        Text(text, style = MaterialTheme.typography.bodyMedium)
-                    }) {
-                        Button(onClick = { onFix(item) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(spec.action)) }
-                    }
-                }
+private fun ProblemCard(items: List<PermissionState.Item>, modifier: Modifier = Modifier, onAll: () -> Unit, onFix: (PermissionState.Item) -> Unit) {
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Card) {
+        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = if (items.size > 1) 4.dp else 12.dp)) {
+            ProblemRow(items[0]) { onFix(items[0]) }
+            if (items.size > 1) {
+                TextButton(onAll, Modifier.padding(start = 20.dp).heightIn(min = 48.dp)) { Text(stringResource(R.string.see_all, items.size)) }
+            }
+        }
+    }
+}
+
+/** Proof on demand, quiet: how the last test went, and the way to another. */
+@Composable
+private fun TestRow(onClick: () -> Unit) {
+    val (text, fine) = lastTestText()
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Color.Transparent) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.test_title), style = MaterialTheme.typography.titleMedium, color = Accent)
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = if (fine) Soft else Warn)
             }
         }
     }
@@ -350,8 +348,8 @@ private fun AlarmRow(
         alarm.skipAt == AlarmScheduler.nextTrigger(alarm.hour, alarm.minute, alarm.days)
     val time = clockText(alarm.hour, alarm.minute, is24)
     // Off alarms sink into the night instead of greying out: the "on" ones are the ones to read.
-    val ink by animateColorAsState(if (alarm.enabled) Cream else Soft.copy(alpha = 0.7f), label = "ink")
-    val card by animateColorAsState(if (alarm.enabled) Maroon else Ray, label = "card")
+    val ink by animateColorAsState(if (alarm.enabled) Ink else Soft.copy(alpha = 0.7f), label = "ink")
+    val card by animateColorAsState(if (alarm.enabled) Card else Quiet, label = "card")
     Box(modifier) {
         Surface(
             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).combinedClickable(
@@ -377,18 +375,18 @@ private fun AlarmRow(
                         overflow = TextOverflow.Ellipsis
                     )
                     val back = alarm.pauseUntil.takeIf { alarm.enabled && alarm.repeats && Holiday.isOn(it, System.currentTimeMillis()) }
-                    if (back != null) Text(stringResource(R.string.paused_until, dateText(back)), color = Gold, style = MaterialTheme.typography.bodyMedium)
+                    if (back != null) Text(stringResource(R.string.paused_until, dateText(back)), color = Accent, style = MaterialTheme.typography.bodyMedium)
                     if (skipping &&
                         back == null
                     ) {
-                        Text(stringResource(R.string.skipping_day, dayName(alarm.skipAt)), color = Gold, style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.skipping_day, dayName(alarm.skipAt)), color = Accent, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 val switchDesc = stringResource(R.string.alarm_switch_desc, time)
                 Switch(
                     checked = alarm.enabled,
                     onCheckedChange = onToggle,
-                    colors = SwitchDefaults.colors(uncheckedTrackColor = Night, uncheckedBorderColor = Soft, uncheckedThumbColor = Soft),
+                    colors = switchColors(),
                     modifier = Modifier.semantics { contentDescription = switchDesc }
                 )
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options_for, time), tint = Soft) }
@@ -416,8 +414,8 @@ private fun AlarmRow(
     }
 }
 
+private val HERO_SUN = 70.dp // Sunrex's chest above the card he stands on
 private val FAB_ZONE = 88.dp
-private val HERO_SUN = 220.dp // where Sunrex stands on the screen
 
 /** "Tue, 30 Dec", the phone's own way. */
 internal fun dateText(at: Long): String = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault())
