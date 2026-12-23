@@ -202,8 +202,8 @@
     <string name="mission_no_shake_here">Shake needs a motion sensor, and this phone has none.</string>
     <string name="mission_no_sensor">This phone can\'t feel shaking, so it\'s sums.</string>
     <string name="mission_memory">Memory: %1$d/%2$d</string>
-    <string name="mission_memory_look">Remember these %1$d.</string>
-    <string name="mission_memory_tap">Now tap all %1$d. Any order.</string>
+    <string name="mission_memory_look">Remember these %1$d. Any order.</string>
+    <string name="mission_memory_tap">Now tap all %1$d.</string>
     <string name="mission_memory_wrong">Nope. New tiles. Look closer.</string>
     <string name="mission_sums_instead">I can\'t do this one, give me sums</string>
     <string name="mission_sum_times">What is %1$d times %2$d?</string>

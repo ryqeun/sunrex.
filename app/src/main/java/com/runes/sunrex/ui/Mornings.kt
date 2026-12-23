@@ -1,6 +1,7 @@
 package com.runes.sunrex.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -76,12 +76,13 @@ fun MorningsScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 repeat(7) { d ->
                                     val day = start.plusDays(w * 7L + d)
-                                    val color = when {
-                                        day.toEpochDay() in wins.days -> Action
-                                        day.isAfter(today) -> Color.Transparent
-                                        else -> Well
+                                    // A win is a full sun, a missed day only its rim: a gap in the row is a gap you can see.
+                                    val sun = when {
+                                        day.toEpochDay() in wins.days -> Modifier.background(Action, CircleShape)
+                                        day.isAfter(today) -> Modifier
+                                        else -> Modifier.border(2.dp, Soft.copy(alpha = 0.5f), CircleShape)
                                     }
-                                    Box(Modifier.weight(1f).aspectRatio(1f).background(color, CircleShape))
+                                    Box(Modifier.weight(1f).aspectRatio(1f).then(sun))
                                 }
                             }
                         }
