@@ -28,7 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -163,7 +163,7 @@ fun HomeHero(alarms: List<Alarm>, warnings: List<PermissionState.Item>, onMornin
                 }
             }
             if (wins.total > 0) {
-                TextButton(onClick = onMornings, Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(end = 12.dp)) {
+                TextButton(onClick = onMornings, Modifier.heightIn(min = 48.dp), shape = RectangleShape, contentPadding = PaddingValues(end = 12.dp)) {
                     Text(pluralStringResource(R.plurals.mornings_link, wins.total, wins.total))
                 }
             }

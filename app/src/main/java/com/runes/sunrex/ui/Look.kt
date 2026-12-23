@@ -169,6 +169,10 @@ fun Fold(title: String, value: String, open: Boolean, onToggle: () -> Unit, warn
     }
 }
 
+/** For the second-best thing to press. */
+@Composable
+internal fun quietButton() = ButtonDefaults.buttonColors(containerColor = Key, contentColor = Ink)
+
 /** Orange is "on" for every switch, as for buttons, days and chips. */
 @Composable
 internal fun switchColors() = SwitchDefaults.colors(

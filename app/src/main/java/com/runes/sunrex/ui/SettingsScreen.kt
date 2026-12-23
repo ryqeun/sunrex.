@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -124,12 +125,14 @@ fun SettingsScreen(
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(PAGE_GAP)
             ) {
+                // Kept outside the refresh: coming back from a fix must not close what you had open.
+                val opened = rememberSaveable { mutableIntStateOf(-1) }
                 key(tick) {
                     when (page) {
-                        Page.SETTINGS -> Hub({ open(it) }, { defaults = true }, alarms, onHoliday)
+                        Page.SETTINGS -> Hub({ open(it) }, { defaults = true }, alarms, opened, onHoliday)
                         Page.CHECKS -> ChecksPage({ open(Page.TEST) }) { tick++ }
                         Page.TEST -> TestPage(tester) { open(Page.HELP) }
-                        Page.HELP -> HelpPage(tick, { open(Page.CHECKS) }, { open(Page.TEST) }) { tick++ }
+                        Page.HELP -> HelpPage(tick, opened, { open(Page.CHECKS) }, { open(Page.TEST) }) { tick++ }
                         Page.ABOUT -> AboutPage()
                     }
                 }
@@ -140,7 +143,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun Hub(open: (Page) -> Unit, onDefaults: () -> Unit, alarms: List<Alarm>, onHoliday: (Long) -> Unit) {
+private fun Hub(open: (Page) -> Unit, onDefaults: () -> Unit, alarms: List<Alarm>, opened: MutableIntState, onHoliday: (Long) -> Unit) {
     val context = LocalContext.current
     val off = banners(PermissionState.read(context)).size
     Line(
@@ -166,7 +169,7 @@ private fun Hub(open: (Page) -> Unit, onDefaults: () -> Unit, alarms: List<Alarm
         ),
         onClick = onDefaults
     )
-    if (alarms.any { it.enabled && it.repeats }) Away(alarms, onHoliday)
+    if (alarms.any { it.enabled && it.repeats }) Away(alarms, opened, onHoliday)
     Line(stringResource(R.string.help_title), stringResource(R.string.help_short)) { open(Page.HELP) }
     Line(stringResource(R.string.about_title), stringResource(R.string.privacy_short)) { open(Page.ABOUT) }
 }
@@ -236,14 +239,14 @@ private fun LookChoice() {
 }
 
 @Composable
-private fun Away(alarms: List<Alarm>, onHoliday: (Long) -> Unit) {
+private fun Away(alarms: List<Alarm>, opened: MutableIntState, onHoliday: (Long) -> Unit) {
     val away = Holiday.current(alarms, System.currentTimeMillis())
-    var open by rememberSaveable { mutableStateOf(false) }
+    val open = opened.intValue == 0
     Fold(
         stringResource(R.string.holiday_title),
         if (away > 0) stringResource(R.string.holiday_until, dateText(away)) else stringResource(R.string.off),
         open,
-        { open = !open }
+        { opened.intValue = if (open) -1 else 0 }
     ) {
         Text(stringResource(R.string.holiday_about), color = Soft)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

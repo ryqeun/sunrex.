@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -285,6 +286,21 @@ class RingActivity : ComponentActivity() {
                     if (roomForArt) Dino(Mood.MUG, 200.dp)
                     Text(stringResource(R.string.still_up_title), fontSize = 48.sp, lineHeight = 56.sp, fontFamily = Loud, fontWeight = FontWeight.Black)
                     Text(stringResource(R.string.still_up_body), style = MaterialTheme.typography.titleMedium, color = Soft)
+                    var left by remember { mutableIntStateOf(secondsToRing()) }
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            delay(COUNT_MS)
+                            left = secondsToRing()
+                        }
+                    }
+                    if (left > 0) {
+                        Text(
+                            stringResource(R.string.still_up_left, left),
+                            Modifier.padding(top = 12.dp),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Accent
+                        )
+                    }
                     Spacer(Modifier.height(40.dp))
                     Button(
                         onClick = {
@@ -298,7 +314,10 @@ class RingActivity : ComponentActivity() {
         }
     }
 
+    private fun secondsToRing() = ((AlarmScheduler.wakeRingAt(this) - System.currentTimeMillis() + 999) / 1000).toInt().coerceIn(0, 60)
+
     companion object {
+        private const val COUNT_MS = 250L
         const val EXTRA_CHECK = "wake_check"
         private const val DIM_CHECK_MS = 10_000L
         private const val MIN_BRIGHTNESS = 0.01f

@@ -125,7 +125,7 @@ private fun Check(item: Item, ok: Boolean, optional: Boolean, onTest: () -> Unit
         Item.NOTIFICATIONS -> R.string.check_notifications_why
         Item.DND -> R.string.check_dnd_why
         Item.EXACT -> R.string.check_exact_why
-        Item.BATTERY -> R.string.setup_battery_body
+        Item.BATTERY -> if (optional) R.string.check_battery_how else R.string.setup_battery_body
         Item.BACKGROUND -> R.string.banner_restricted
         Item.OVERLAY -> R.string.check_overlay_why
         Item.SCREEN -> R.string.check_last_ring_why
@@ -140,12 +140,20 @@ private fun Check(item: Item, ok: Boolean, optional: Boolean, onTest: () -> Unit
         Item.NOT_KILLED -> Button(onFix, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.got_it)) }
 
         Item.BATTERY -> FitRow {
-            Button(onFix, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.fix_it)) }
+            FixButton(optional, onFix)
             OutlinedButton({ Permissions.openBatteryList(context) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.full_list)) }
         }
 
-        else -> Button(onFix, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.fix_it)) }
+        else -> FixButton(optional, onFix)
     }
+}
+
+/** Orange for what can stop a ring; only an outline for an extra, so the ones that matter stand out. */
+@Composable
+private fun FixButton(optional: Boolean, onFix: () -> Unit) = if (optional) {
+    OutlinedButton(onFix, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.fix_it)) }
+} else {
+    Button(onFix, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.fix_it)) }
 }
 
 /** A state you can read without colour: its own shape, its name, and the word for it. */

@@ -32,7 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -154,7 +156,9 @@ private fun Row2(step: String, onSkipAll: () -> Unit) {
 
 @Composable
 private fun Ask(title: String, reason: String, action: String, onSkip: () -> Unit, onAction: () -> Unit) {
-    Dino(Mood.PHONE, 180.dp, Modifier.fillMaxWidth())
+    // The button is the point of the page: on a short screen or with big letters he makes room for it.
+    val short = LocalConfiguration.current.screenHeightDp < 640 || LocalDensity.current.fontScale > 1.3f
+    Dino(Mood.PHONE, if (short) 88.dp else 180.dp, Modifier.fillMaxWidth())
     Text(title, style = MaterialTheme.typography.headlineMedium)
     Text(reason, style = MaterialTheme.typography.bodyLarge, color = Soft)
     Spacer(Modifier.height(16.dp))

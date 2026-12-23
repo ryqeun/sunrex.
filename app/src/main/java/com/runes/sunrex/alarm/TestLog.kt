@@ -42,6 +42,9 @@ object TestLog {
         if (all.isNotEmpty()) save(c, listOf(all[0].copy(heard = yes)) + all.drop(1))
     }
 
+    /** The time of a test that should have rung by now and hasn't, while its backup ring may still come; else 0. */
+    fun overdue(c: Context, now: Long = WallClock.now()): Long = prefs(c).getLong(ARMED, 0).takeIf { it > 0 && now in it..it + GIVE_UP_MS } ?: 0
+
     /** Newest first. A test that came due and never rang is added here as failed. */
     fun read(c: Context, now: Long = WallClock.now()): List<Result> {
         val armed = prefs(c).getLong(ARMED, 0)

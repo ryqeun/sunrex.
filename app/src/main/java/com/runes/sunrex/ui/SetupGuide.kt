@@ -83,7 +83,9 @@ fun brandName(): String = stepsFor(Build.MANUFACTURER.lowercase()).first ?: stri
  * check of its own and is never asked for twice.
  */
 private fun stepsByHand(s: PermissionState.Snapshot): List<Step> {
-    val readable = s[PermissionState.Item.MAKER_LOCK].let { it == PermissionState.Status.ALLOWED || it == PermissionState.Status.MISSING }
+    val readable = listOf(PermissionState.Item.MAKER_LOCK, PermissionState.Item.MAKER_POPUPS).all {
+        s[it] == PermissionState.Status.ALLOWED || s[it] == PermissionState.Status.MISSING
+    }
     return stepsFor(Build.MANUFACTURER.lowercase()).second.filter { !(it.screen && readable) }
 }
 

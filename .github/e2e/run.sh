@@ -1059,7 +1059,7 @@ grant_all() {
 no_fix_buttons() { ! ui | grep -qE 'text="(Fix it|Turn it off)"'; }
 front() { home; adb shell am start -W -n $P/$C.MainActivity >/dev/null; wait_for 20 app_ready; sleep 2; }
 # The checks have their own page behind the gear, "Can I ring?"; two steps back to the list.
-open_checks() { tap_desc "Settings" && wait_for 10 has_text "Can I ring" && tap_settled "Can I ring" && sleep 2 && no_text "New alarms start with"; }
+open_checks() { tap_desc "Settings" && wait_for 10 has_text "Can I ring" && tap_settled "Can I ring" && sleep 2 && no_text "Default alarm settings"; }
 close_checks() { adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1; }
 scenario_perms() {
   log "== PERMS: grant all -> no banners; extras off -> still none; notifications revoked -> banner, asked at save =="

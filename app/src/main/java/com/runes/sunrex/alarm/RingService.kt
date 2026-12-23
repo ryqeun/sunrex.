@@ -128,6 +128,11 @@ class RingService : Service() {
                 RingLog.markStarted(this, id, at)
                 RingTrace.note(RingTrace.Kind.RANG, id, at, Snooze.from(intent))
                 MissedCheck.catchUpRang(this, id, at)
+                if (id == AlarmScheduler.TEST_ID) {
+                    TestLog.cancelled(this) // it rang, but as part of a real alarm: no result is better than "didn't ring"
+                } else if (currentId == AlarmScheduler.TEST_ID) {
+                    AlarmScheduler(this).oweCheck() // the test now stands for a real alarm too
+                }
                 EventLog.add(this, "merged #$id into the current ring (same minute)")
                 scope.launch { scheduleNext(id) }
             }
@@ -178,7 +183,7 @@ class RingService : Service() {
         RingState.dismissing = false
         RingState.queued = queue.size
         RingState.serial.value++
-        AlarmScheduler(this).cancelWakeCheck() // a real ring supersedes any pending "Still up?"
+        AlarmScheduler(this).ringReplacesWakeCheck(id) // a real ring supersedes any pending "Still up?"
         RingConditions.logPhoneMode(this)
         RingConditions.logBattery(this)
         EventLog.add(this, "background: ${EventLog.status(this)}")

@@ -81,6 +81,15 @@ internal fun TestPage(tester: Tester, onWhy: () -> Unit) {
         return
     }
 
+    // Yesterday's "told you I'd ring" has no place while today's test is late.
+    if (TestLog.overdue(context, now) > 0) {
+        Headline(stringResource(R.string.test_overdue), Mood.SWEAT)
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Card) {
+            Text(stringResource(R.string.test_overdue_about), Modifier.padding(20.dp), color = Soft)
+        }
+        return
+    }
+
     var answered by remember { mutableStateOf(0) }
     val results = remember(now / 2_000, answered) { TestLog.read(context) }
     val last = results.firstOrNull()

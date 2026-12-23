@@ -22,6 +22,7 @@ in memes, ads and short animations.
 | `12-header-x-1500x500.png` | **Final X/Twitter header** | Official |
 | `10-banner-chatgpt-safe-area.png` | ChatGPT's Fix 4c output (wordmark top was ~18 px outside the band; Claude shrank it 10% to make 11) | Archive |
 | `09-banner-16x9-draft.png` | 16:9 banner, all 5 modes incl. Gross-up | Draft: good for the X crop; for YouTube the content must shrink into the centre band (Known fixes) |
+| `13-proud-half.png`, `14-detective-half.png` | Half body for standing on a card (owner, Dec 23). Cut with `python3 docs/brand/make_mood.py PICTURE NAME` | Official |
 | `01-sheet-v2-original.png` | First meme-style sheet that set the look | Archive |
 | `00-retired-cute-v0.png` | First cute version | **Retired.** Too cute. Do not use. |
 

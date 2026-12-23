@@ -108,4 +108,13 @@ class TestLogTest {
         assertEquals(2, all.size)
         assertTrue(all.none { it.passed })
     }
+
+    @Test
+    fun aLateTestIsOverdueUntilItIsGivenUp() {
+        val c = ApplicationProvider.getApplicationContext<Context>()
+        TestLog.armed(c, 1_000_000)
+        assertEquals(0L, TestLog.overdue(c, 999_999))
+        assertEquals(1_000_000L, TestLog.overdue(c, 1_000_000 + TestLog.GIVE_UP_MS))
+        assertEquals(0L, TestLog.overdue(c, 1_000_001 + TestLog.GIVE_UP_MS))
+    }
 }

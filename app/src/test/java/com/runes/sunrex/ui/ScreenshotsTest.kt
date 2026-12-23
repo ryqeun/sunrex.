@@ -122,6 +122,7 @@ class ScreenshotsTest {
             org.robolectric.shadows.ShadowBuild.setManufacturer("samsung")
             com.runes.sunrex.alarm.PermissionState.markBrandGuideDone(app)
             shoot("store", "guide") { SettingsScreen(onBack = {}, start = Page.CHECKS) }
+            com.runes.sunrex.alarm.AlarmScheduler(app).scheduleWakeRing()
             val check = org.robolectric.Robolectric.buildActivity(
                 RingActivity::class.java,
                 android.content.Intent(app, RingActivity::class.java).putExtra(RingActivity.EXTRA_CHECK, true)
@@ -176,10 +177,11 @@ class ScreenshotsTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val samples = listOf(
             Alarm(hour = 6, minute = 30, days = 0b0011111, label = "Gym"),
-            Alarm(hour = 7, minute = 45, days = 0b1100000, label = "Weekend", snoozeCount = 2),
+            Alarm(hour = 7, minute = 45, days = 0b1100000, label = "Lie-in", snoozeCount = 2),
             Alarm(hour = 22, minute = 5, enabled = false)
         )
-        TestLog.passed(app, System.currentTimeMillis() - 60_000, System.currentTimeMillis() - 59_500, shown = true)
+        shadowOf(app.getSystemService(android.hardware.SensorManager::class.java))
+            .addSensor(org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_ACCELEROMETER))
         if (size == "store") return walk(size, app, samples)
         walk(size, app, samples)
         dark = false
@@ -200,6 +202,7 @@ class ScreenshotsTest {
         try {
             for (d in listOf(true, false)) {
                 dark = d
+                clean(app)
                 home("vivo", app)
                 shoot("vivo", "checks") { SettingsScreen(onBack = {}, start = Page.CHECKS) }
                 shoot("vivo", "checks-end", settle = { scrollBy(3_000f) }) { SettingsScreen(onBack = {}, start = Page.CHECKS) }
@@ -216,6 +219,11 @@ class ScreenshotsTest {
         }
     }
 
+    /** As on a phone where nothing happened yet: one walk's rings and wins must not show up in the next one. */
+    private fun clean(app: Application) = listOf("scheduler", "test_ring", "wins").forEach {
+        com.runes.sunrex.alarm.DeviceStorage.prefs(app, it).edit().clear().commit()
+    }
+
     private fun home(size: String, app: Application) = shoot(size, "home", settle = {
         repeat(20) {
             Thread.sleep(50)
@@ -225,10 +233,12 @@ class ScreenshotsTest {
 
     private fun walk(size: String, app: Application, samples: List<Alarm>) {
         runBlocking { AppDatabase.get(app).alarmDao().let { dao -> dao.getAll().forEach { dao.delete(it) } } }
+        clean(app)
         shoot(size, "home-empty") { AlarmListScreen(AlarmViewModel(app), onOpenSettings = {}) }
         runBlocking { samples.forEach { AppDatabase.get(app).alarmDao().upsert(it) } }
+        TestLog.passed(app, System.currentTimeMillis() - 60_000, System.currentTimeMillis() - 59_500, shown = true)
         home(size, app)
-        shoot(size, "editor") { AlarmEditor(samples[1], onDismiss = {}, onSave = {}, onDelete = {}) }
+        shoot(size, "editor") { AlarmEditor(samples[1].copy(id = 2), onDismiss = {}, onSave = {}, onDelete = {}) }
         shoot(size, "editor-mission", settle = {
             pump()
             compose.onNodeWithText(
@@ -237,7 +247,7 @@ class ScreenshotsTest {
             compose.onNode(androidx.compose.ui.test.hasScrollAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) {
                 it(0f, 1500f)
             }
-        }) { AlarmEditor(samples[1], onDismiss = {}, onSave = {}, onDelete = {}) }
+        }) { AlarmEditor(samples[1].copy(id = 2), onDismiss = {}, onSave = {}, onDelete = {}) }
         shoot(size, "editor-new") { AlarmEditor(Alarm(hour = 7, minute = 0), onDismiss = {}, onSave = {}, onDelete = null) }
         shoot(size, "editor-typed", settle = {
             pump()
@@ -258,9 +268,12 @@ class ScreenshotsTest {
             }
         }) { SettingsScreen(onBack = {}, samples.map { it.copy(pauseUntil = com.runes.sunrex.alarm.Holiday.until(7)) }) }
         shoot(size, "firstrun") { FirstRun(onTest = {}, onFinish = {}) }
-        MissionPick.Kind.entries.forEach { k ->
-            shoot(size, if (k == MissionPick.Kind.MATH) "ring" else "ring-${k.key}") {
-                Mission("Gym", com.runes.sunrex.alarm.Snooze(1, max = 2, minutes = 5, used = 0), "shot", MissionPick(k), onSnooze = {}, onSolved = {})
+        if (dark) {
+            MissionPick.Kind.entries.forEach { k ->
+                // the ring screen has no light version
+                shoot(size, if (k == MissionPick.Kind.MATH) "ring" else "ring-${k.key}") {
+                    Mission("Gym", com.runes.sunrex.alarm.Snooze(1, max = 2, minutes = 5, used = 0), "shot", MissionPick(k), onSnooze = {}, onSolved = {})
+                }
             }
         }
         // a few weeks of mornings

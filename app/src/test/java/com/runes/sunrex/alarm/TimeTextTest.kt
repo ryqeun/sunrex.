@@ -9,6 +9,8 @@ class TimeTextTest {
         assertEquals("1 min", durationText(5_000))
         assertEquals("7 h 12 min", durationText((7 * 60 + 12) * 60_000L))
         assertEquals("1 d", durationText(24 * 60 * 60_000L))
+        assertEquals("just past a day the minutes still count", "1 d 35 min", durationText((24 * 60 + 35) * 60_000L))
+        assertEquals("1 d 2 h", durationText((26 * 60 + 35) * 60_000L))
         assertEquals("2 h", durationText(2 * 60 * 60_000L - 30_000))
     }
 

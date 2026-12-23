@@ -84,6 +84,7 @@ import com.runes.sunrex.alarm.AlarmScheduler
 import com.runes.sunrex.alarm.MissionPick
 import com.runes.sunrex.alarm.Snooze
 import com.runes.sunrex.alarm.Sounds
+import com.runes.sunrex.alarm.canShake
 import com.runes.sunrex.alarm.clockText
 import com.runes.sunrex.alarm.safeTime
 import com.runes.sunrex.data.Alarm
@@ -182,7 +183,7 @@ fun AlarmEditor(initial: Alarm, onDismiss: () -> Unit, onSave: (Alarm) -> Unit, 
                         }
                     ),
                     Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge.let { it.copy(fontSize = it.fontSize.capped(), lineHeight = it.lineHeight.capped()) }
                 )
                 Button(onClick = { save() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.save)) }
             }
@@ -452,6 +453,8 @@ private fun MissionFold(
     onTry: () -> Unit
 ) {
     val levels = listOf(R.string.level_easy, R.string.level_normal, R.string.level_hard)
+    val context = LocalContext.current
+    val shakes = remember { canShake(context) }
     Fold(
         stringResource(R.string.mission),
         stringResource(R.string.mission_value, stringResource(missionName(kind)), stringResource(levels[level])),
@@ -459,8 +462,16 @@ private fun MissionFold(
         onToggle
     ) {
         ChipRows(MissionPick.Kind.entries, perLine = 3) { k ->
-            FilterChip(k == kind, { onKind(k) }, { Text(stringResource(missionName(k))) }, Modifier.heightIn(min = 48.dp), colors = chipColors())
+            FilterChip(
+                k == kind,
+                { onKind(k) },
+                { Text(stringResource(missionName(k))) },
+                Modifier.heightIn(min = 48.dp),
+                enabled = shakes || k != MissionPick.Kind.SHAKE,
+                colors = chipColors()
+            )
         }
+        if (!shakes) Text(stringResource(R.string.mission_no_shake_here), style = MaterialTheme.typography.bodyMedium, color = Soft)
         Text(
             stringResource(
                 when (kind) {
@@ -525,7 +536,8 @@ private fun phoneSoundName(context: Context, uri: String): String? = try {
 /** Chips in rows: all on one line, or two per line at large font sizes. Plain Rows: FlowRow cost ~KBs of APK. */
 @Composable
 private fun <T> ChipRows(items: List<T>, perLine: Int = items.size, chip: @Composable (T) -> Unit) {
-    val perRow = if (LocalDensity.current.fontScale > 1.3f) 2 else perLine
+    val narrow = LocalConfiguration.current.screenWidthDp < 360
+    val perRow = if (LocalDensity.current.fontScale > 1.3f) (if (narrow) 1 else 2) else perLine
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.chunked(perRow).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { chip(it) } }

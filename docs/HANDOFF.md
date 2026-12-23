@@ -91,6 +91,15 @@ _Open:_
   artifact (it pushed to `main`, which the new ruleset refuses).
   Repeated chores are now one command each: `.github/sx.py` (see `docs/CONTEXT.md`, "Commands").
 
+## Notes: second audit (2026-12-23)
+
+- [code] Taken: Shake checks for a motion sensor when chosen and swaps to sums by itself when ringing; snooze and the way out are real
+  buttons; memory shows how long is left and how many; "Still up?" counts down; optional fixes are outlined; done milestones are green;
+  a label that repeats the days is hidden; "Default alarm settings"; "I collect nothing".
+- [code] Not bugs: "28 mornings" on first open and 4 vs 3 were sample data in the overview picture (both counts come from `banners()`);
+  the five weeks do show 28 suns for 28 wins.
+- [code] New art: `13-proud-half.png`, `14-detective-half.png`, cut by `docs/brand/make_mood.py`. The betrayed face left the app.
+
 ## Decisions log
 
 - 2026-12-04 [chat] Owner opened chunk PERMS: ask for all permissions in one flow at first open, know what's allowed,

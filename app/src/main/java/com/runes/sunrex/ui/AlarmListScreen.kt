@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
@@ -88,6 +89,9 @@ import kotlinx.coroutines.launch
 
 /** Day names from the phone's own locale (Monday first), so they translate themselves. */
 internal fun dayName(i: Int, style: java.time.format.TextStyle): String = java.time.DayOfWeek.of(i + 1).getDisplayName(style, java.util.Locale.getDefault())
+
+/** "Weekend" on an alarm that rings on "Weekends" says it twice. */
+internal fun sameWords(label: String, days: String) = label.trim().trimEnd('s', 'S').equals(days.trimEnd('s'), ignoreCase = true)
 
 @Composable
 fun daysText(days: Int): String = when (days) {
@@ -166,6 +170,7 @@ fun AlarmListScreen(
             Scaffold(
                 Modifier.background(Wall).sunburst(0.78f, HERO_SUN, 190.dp, Glow, RayLight) { horizon },
                 containerColor = Color.Transparent,
+                contentColor = Ink, // Material can't guess it from a see-through one and falls back to black
                 topBar = {
                     TopAppBar(
                         title = { Text(stringResource(R.string.app_name)) },
@@ -318,15 +323,19 @@ private fun ProblemCard(items: List<PermissionState.Item>, modifier: Modifier = 
 @Composable
 private fun TestRow(onClick: () -> Unit) {
     val (text, fine) = lastTestText()
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Color.Transparent) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Quiet) {
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().clickable(
+                role = Role.Button,
+                onClick = onClick
+            ).heightIn(min = 64.dp).padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.test_title), style = MaterialTheme.typography.titleMedium, color = Accent)
+                Text(stringResource(R.string.test_title), style = MaterialTheme.typography.titleMedium)
                 Text(text, style = MaterialTheme.typography.bodyMedium, color = if (fine) Soft else Warn)
             }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(28.dp), tint = Soft)
         }
     }
 }
@@ -368,7 +377,7 @@ private fun AlarmRow(
                     // One line says what it is and when: "Gym, weekdays".
                     val days = daysText(alarm.days)
                     Text(
-                        if (alarm.label.isBlank()) days else stringResource(R.string.label_days, alarm.label, days),
+                        if (alarm.label.isBlank() || sameWords(alarm.label, days)) days else stringResource(R.string.label_days, alarm.label, days),
                         style = MaterialTheme.typography.bodyLarge,
                         color = if (alarm.enabled) Soft else ink,
                         maxLines = 2,

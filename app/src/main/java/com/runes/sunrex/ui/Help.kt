@@ -11,12 +11,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,12 +33,12 @@ import kotlinx.coroutines.withContext
 
 /** "Something wrong?": pick what happened; Sunrex has already looked at this phone for what causes it. */
 @Composable
-internal fun HelpPage(tick: Int, onChecks: () -> Unit, onTest: () -> Unit, onChanged: () -> Unit) {
+internal fun HelpPage(tick: Int, opened: MutableIntState, onChecks: () -> Unit, onTest: () -> Unit, onChanged: () -> Unit) {
     val context = LocalContext.current
     val perms = PermissionState.read(context)
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onChanged() }
-    Headline(stringResource(R.string.help_what), Mood.BETRAYED)
-    var open by rememberSaveable { mutableIntStateOf(-1) }
+    Headline(stringResource(R.string.help_what), Mood.DETECTIVE)
+    var open by opened
     Symptom.entries.forEachIndexed { i, s ->
         val found = s.causes.filter { perms[it] == PermissionState.Status.MISSING }
         Fold(

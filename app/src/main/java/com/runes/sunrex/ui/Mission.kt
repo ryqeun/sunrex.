@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +56,7 @@ import com.runes.sunrex.alarm.MathMission
 import com.runes.sunrex.alarm.MissionPick
 import com.runes.sunrex.alarm.MissionProgress
 import com.runes.sunrex.alarm.Snooze
+import com.runes.sunrex.alarm.canShake
 import com.runes.sunrex.alarm.clockText
 import java.time.LocalTime
 import kotlinx.coroutines.delay
@@ -75,8 +77,11 @@ fun Mission(label: String, snooze: Snooze, ringKey: String?, chosen: MissionPick
     var snoozing by rememberSaveable { mutableStateOf(false) }
     // Shaking or memory can be impossible for someone, or on some phone: sums always are the way out, never a shorter one.
     var sumsInstead by rememberSaveable { mutableStateOf(false) }
-    val kind = if (snoozing || sumsInstead) MissionPick.Kind.MATH else pick.kind
-    val level = if (snoozing || (sumsInstead && pick.level < MissionPick.NORMAL)) MissionPick.NORMAL else pick.level
+    // A phone that can't feel shaking gets the sums by itself: nobody half asleep should have to find that out.
+    var noShake by rememberSaveable { mutableStateOf(pick.kind == MissionPick.Kind.SHAKE && !canShake(context)) }
+    val swapped = sumsInstead || noShake
+    val kind = if (snoozing || swapped) MissionPick.Kind.MATH else pick.kind
+    val level = if (snoozing || (swapped && pick.level < MissionPick.NORMAL)) MissionPick.NORMAL else pick.level
     val needed = if (snoozing) 1 else MissionKinds.needed(kind, level)
     // Also on disk per ring: after the app is killed the screen may come back without its saved state.
     var solved by rememberSaveable { mutableIntStateOf(ringKey?.let { MissionProgress.load(context, it) } ?: 0) }
@@ -160,16 +165,31 @@ fun Mission(label: String, snooze: Snooze, ringKey: String?, chosen: MissionPick
                                 if (kind == MissionPick.Kind.SHAKE) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                             )
                         )
+                        if (noShake && !snoozing) {
+                            Text(
+                                stringResource(R.string.mission_no_sensor),
+                                Modifier.padding(top = 4.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Soft,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                         androidx.compose.runtime.key(kind, snoozing) {
                             when (kind) {
                                 MissionPick.Kind.MATH -> Sums(level, tight, going, { going = it }) { step() }
-                                MissionPick.Kind.SHAKE -> Shakes(solved, needed, tight) { step() }
+
+                                MissionPick.Kind.SHAKE -> Shakes(solved, needed, tight, {
+                                    solved = 0
+                                    noShake = true
+                                }) { step() }
+
                                 MissionPick.Kind.MEMORY -> Memory(level, tight, going, { going = it }) { step() }
+
                                 else -> Typing(tight, { going = it }) { step() }
                             }
                         }
                         if (kind != MissionPick.Kind.MATH) {
-                            TextButton(onClick = {
+                            OutlinedButton(onClick = {
                                 sumsInstead = true
                                 solved = 0
                                 going = Going.NONE
@@ -177,11 +197,24 @@ fun Mission(label: String, snooze: Snooze, ringKey: String?, chosen: MissionPick
                         }
                         if (snooze.max > 0 && !snoozing) {
                             if (snooze.left > 0) {
-                                TextButton(onClick = {
-                                    snoozing = true
-                                    solved = 0
-                                    going = Going.NONE
-                                }, Modifier.heightIn(min = 48.dp)) {
+                                // A real button, well clear of the other one: found without reading, not hit by accident.
+                                Button(
+                                    onClick = {
+                                        snoozing = true
+                                        solved = 0
+                                        going = Going.NONE
+                                    },
+                                    Modifier.padding(
+                                        top = if (tight &&
+                                            kind == MissionPick.Kind.MATH
+                                        ) {
+                                            4.dp
+                                        } else {
+                                            16.dp
+                                        }
+                                    ).fillMaxWidth().heightIn(min = 48.dp),
+                                    colors = quietButton()
+                                ) {
                                     Text(
                                         if (snooze.isLast) {
                                             stringResource(R.string.mission_snooze_last, snooze.minutes)
@@ -201,7 +234,7 @@ fun Mission(label: String, snooze: Snooze, ringKey: String?, chosen: MissionPick
                                 going = Going.NONE
                             }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.mission_never_mind)) }
                         }
-                        Spacer(Modifier.height(if (tight) 4.dp else 12.dp))
+                        Spacer(Modifier.height(if (tight) 8.dp else 20.dp)) // up from the swipe-home bar
                     }
                 }
             }
@@ -247,8 +280,8 @@ private fun Modifier.safeBottom(): Modifier = windowInsetsPadding(WindowInsets.s
 
 private val PanelShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 private val STATUS_BAR = 40.dp
-private val PANEL_NEEDS: Dp = 620.dp
-private val TIGHT_PANEL_NEEDS = 515.dp
+private val PANEL_NEEDS: Dp = 648.dp
+private val TIGHT_PANEL_NEEDS = 523.dp
 private val ART_MAX = 190.dp
 private val ART_MIN = 56.dp
 private val TIGHT_BELOW = 700.dp

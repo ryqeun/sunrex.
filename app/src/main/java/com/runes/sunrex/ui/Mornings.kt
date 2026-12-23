@@ -93,8 +93,8 @@ fun MorningsScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
                 MILESTONES.forEach { m ->
                     val won = wins.best >= m
                     Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(72.dp).background(if (won) Action else Quiet, CircleShape), contentAlignment = Alignment.Center) {
-                            BigTime("$m", 24.sp, if (won) OnAction else Soft)
+                        Box(Modifier.size(72.dp).background(if (won) Good else Quiet, CircleShape), contentAlignment = Alignment.Center) {
+                            BigTime("$m", 24.sp, if (won) Wall else Soft)
                         }
                         Text(
                             when {

@@ -80,7 +80,7 @@ make an alarm less likely to ring. No feature here needs the internet, an accoun
 |---|---|---|---|
 | 51 | Light, dark or like the phone; the ring screen is always dark | Settings | Done |
 | 52 | "Something wrong?": pick what happened, see what causes it on this phone | Settings | Done |
-| 53 | New alarms start with your sound, mission and snooze | Settings | Done |
+| 53 | Default alarm settings: your sound, mission and snooze for every new alarm | Settings | Done |
 | 54 | Repeat shortcuts: Weekdays, Weekends, Every day | Alarm | Done |
 
 **Left out on purpose:** ads, accounts, sleep tracking, news or weather, a feed, coins, leaderboards, themes to pick from.

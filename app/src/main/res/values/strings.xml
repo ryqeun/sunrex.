@@ -106,6 +106,7 @@
     <string name="key_submit">Submit</string>
     <string name="still_up_title">Still up?</string>
     <string name="still_up_body">Eyes closed again? Sunrex will know.</string>
+    <string name="still_up_left">I ring again in %1$d s</string>
     <string name="still_up_confirm">I\'m up, I swear</string>
 
     <!-- First-run setup -->
@@ -198,10 +199,11 @@
     <string name="still_up_about">I check on you 3 minutes later. No answer, and I ring again.</string>
     <string name="mission_shake">Shake it like you mean it.</string>
     <string name="mission_shakes_left">shakes to go</string>
-    <string name="mission_no_sensor">This phone can\'t feel shaking. Do the sums.</string>
+    <string name="mission_no_shake_here">Shake needs a motion sensor, and this phone has none.</string>
+    <string name="mission_no_sensor">This phone can\'t feel shaking, so it\'s sums.</string>
     <string name="mission_memory">Memory: %1$d/%2$d</string>
-    <string name="mission_memory_look">Look. Remember.</string>
-    <string name="mission_memory_tap">Now tap the ones that lit up.</string>
+    <string name="mission_memory_look">Remember these %1$d.</string>
+    <string name="mission_memory_tap">Now tap all %1$d. Any order.</string>
     <string name="mission_memory_wrong">Nope. New tiles. Look closer.</string>
     <string name="mission_sums_instead">I can\'t do this one, give me sums</string>
     <string name="mission_sum_times">What is %1$d times %2$d?</string>
@@ -256,7 +258,7 @@
     <string name="mornings_streak">in a row</string>
     <string name="mornings_total">Mornings won</string>
     <string name="mornings_best">Longest run</string>
-    <string name="mornings_time">Usual time to get up</string>
+    <string name="mornings_time">Usually up in</string>
     <string name="mornings_grid">%1$d mornings won in the last five weeks</string>
     <string name="seconds">%1$d s</string>
     <string name="minutes_seconds">%1$d min %2$d s</string>
@@ -277,7 +279,7 @@
         <item quantity="one">%1$d thing is off</item>
         <item quantity="other">%1$d things are off</item>
     </plurals>
-    <string name="privacy_short">Nothing leaves this phone</string>
+    <string name="privacy_short">I collect nothing</string>
 
     <!-- Notifications -->
     <string name="channel_ringing">Ringing alarms</string>
@@ -355,6 +357,7 @@
     <string name="state_optional">Optional</string>
     <string name="state_last_time">Last time</string>
     <string name="check_battery">Battery saver leaves me alone</string>
+    <string name="check_battery_how">App battery usage → \"Unrestricted\" (or \"Don\'t optimize\").</string>
     <string name="check_background">Allowed in the background</string>
     <string name="check_last_ring">Your phone hid the alarm screen</string>
     <string name="check_last_ring_why">I rang, but you couldn\'t see me. Turn on everything in this list, then test me. This goes away once my screen shows up.</string>
@@ -368,6 +371,8 @@
     <string name="test_worked">Worked, %1$s</string>
     <string name="test_went_wrong">Had a problem, %1$s</string>
     <string name="test_never_title">Don\'t trust me. Test me.</string>
+    <string name="test_overdue">I should be ringing by now.</string>
+    <string name="test_overdue_about">Give it a minute: if the first ring was blocked, a backup tries again. If nothing comes, I\'ll tell you why.</string>
     <string name="test_passed_title">Told you I\'d ring.</string>
     <string name="test_failed_title">That didn\'t go well.</string>
     <string name="test_quick">Ring in 10 seconds</string>
@@ -406,15 +411,15 @@
     <string name="help_quiet">No sound, or too quiet</string>
     <string name="help_quiet_advice">Try the Siren under Sound, switch off \"Start quietly\", and check that the sound isn\'t playing in headphones or on a speaker somewhere else.</string>
     <string name="help_tell">None of these</string>
-    <string name="help_tell_short">Send my log to the developer</string>
+    <string name="help_tell_short">Read my log, and send it if you want</string>
 
     <!-- Look, new alarms, about -->
     <string name="look_title">Look</string>
     <string name="look_phone">Auto</string>
     <string name="look_light">Light</string>
     <string name="look_dark">Dark</string>
-    <string name="defaults_title">New alarms start with</string>
-    <string name="defaults_short">New alarms</string>
+    <string name="defaults_title">Default alarm settings</string>
+    <string name="defaults_short">Defaults</string>
     <string name="defaults_about">Every new alarm starts like this. The ones you already have stay as they are.</string>
     <string name="defaults_phone_sound">Phone sound</string>
     <string name="about_title">About and privacy</string>
